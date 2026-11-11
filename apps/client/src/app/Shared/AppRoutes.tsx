@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { Season } from '@seasonal-manager/shared-types';
+import { CustomersPage } from '../Customer/View/CustomersPage';
+import { CUSTOMERS_PATH } from '../Customer/Route/Customer.route';
 import { GoodsReceiptForm } from '../GoodsReceipt/View/GoodsReceiptForm';
 import { InventoryPage } from '../Inventory/View/InventoryPage';
 import { SeasonSelectView } from '../Season/View/SeasonSelect.view';
@@ -31,6 +33,7 @@ export function AppRoutes({ season, onChoose, notice, onSaved }: {
           path={GOODS_RECEIPT_PATH()}
           element={<GoodsReceiptForm season={season} onSaved={(n) => { onSaved(n); navigate(INVENTORY_PATH(season.id)); }} />}
         />
+        <Route path={CUSTOMERS_PATH} element={<CustomersPage />} />
         <Route path="*" element={<Navigate to={INVENTORY_PATH(season.id)} replace />} />
       </Routes>
     </>

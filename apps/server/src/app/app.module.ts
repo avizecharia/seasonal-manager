@@ -3,6 +3,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { buildDataSourceOptions } from './database/data-source';
 import { SeedService } from './database/seed.service';
 import { ALL_ENTITIES } from './entities/entities';
+import { CustomerController } from './Customer/Control/Customer.controll';
+import { CustomerDal } from './Customer/Dal/Customer.dal';
+import { CustomerService } from './Customer/Service/Customer.servise';
 import { GoodsReceiptController } from './GoodsReceipt/Control/GoodsReceipt.controll';
 import { GoodsReceiptDal } from './GoodsReceipt/Dal/GoodsReceipt.dal';
 import { GoodsReceiptService } from './GoodsReceipt/Service/GoodsReceipt.servise';
@@ -21,8 +24,9 @@ import { SupplierService } from './Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+  controllers: [CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
   providers: [
+    CustomerService, CustomerDal,
     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
     InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
   ],
