@@ -1,17 +1,18 @@
 import { FormEvent, useState } from 'react';
-import { CreatedSale, Season, validateSaleInput } from '@seasonal-manager/shared-types';
+import { CreatedSale, SaleMode, Season, validateSaleInput } from '@seasonal-manager/shared-types';
 import { fetchCustomers } from '../../Customer/Service/Customer.servise';
 import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { SaleLineState, emptySaleLine, saleFormToInput } from '../Helpers/Sale.helpers';
-import { createSale, fetchSales } from '../Service/Sale.servise';
+import { createSale, fetchOrders, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
 
 export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void) {
   const [reloadKey, setReloadKey] = useState(0);
   const customers = useAsync(fetchCustomers, []);
   const inventory = useAsync(() => fetchInventory(season.id), [season.id, reloadKey]);
   const [customerId, setCustomerId] = useState('');
+  const [mode, setMode] = useState<SaleMode>(SaleMode.OnSpot);
   const [lines, setLines] = useState<SaleLineState[]>([emptySaleLine()]);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -23,7 +24,7 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const checked = validateSaleInput(saleFormToInput({ seasonId: season.id, customerId, lines }));
+    const checked = validateSaleInput(saleFormToInput({ seasonId: season.id, customerId, mode, lines }));
     if ('errors' in checked) return setErrors(checked.errors);
     setErrors([]);
     setSaving(true);
@@ -41,8 +42,26 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
 
   return {
     customers: customers.data, rows: inventory.data, loadError: customers.error || inventory.error,
-    customerId, setCustomerId, lines, setLine, addLine, removeLine, errors, saving, submit,
+    customerId, setCustomerId, mode, setMode, lines, setLine, addLine, removeLine, errors, saving, submit,
   };
 }
 
 export const useSales = (seasonId: number) => useAsync(() => fetchSales(seasonId), [seasonId]);
+
+export function useOrders(seasonId: number) {
+  const [reloadKey, setReloadKey] = useState(0);
+  const [actionError, setActionError] = useState(false);
+  const { data, error } = useAsync(() => fetchOrders(seasonId), [seasonId, reloadKey]);
+
+  async function markPickedUp(saleId: number) {
+    setActionError(false);
+    try {
+      await markOrderPickedUp(saleId);
+      setReloadKey((k) => k + 1);
+    } catch {
+      setActionError(true);
+    }
+  }
+
+  return { orders: data, error, actionError, markPickedUp };
+}

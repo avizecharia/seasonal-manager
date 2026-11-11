@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InventoryRow, GoodsType } from '@seasonal-manager/shared-types';
+import { InventoryRow, GoodsType, SaleMode } from '@seasonal-manager/shared-types';
 import { inventoryLabel, lineTotal, saleFormToInput, saleTotal } from '../Helpers/Sale.helpers';
 
 const row: InventoryRow = {
@@ -23,7 +23,7 @@ describe('חישובי מכירה', () => {
   });
 
   it('ממיר את הטופס לקלט לשרת בלי מחיר ריק', () => {
-    const input = saleFormToInput({ seasonId: 1, customerId: '3', lines: [{ boxId: '7', quantity: '2', overridePrice: '' }] });
+    const input = saleFormToInput({ seasonId: 1, customerId: '3', mode: SaleMode.OnSpot, lines: [{ boxId: '7', quantity: '2', overridePrice: '' }] });
     expect(input).toEqual({ seasonId: 1, customerId: 3, mode: 'on_spot', lines: [{ boxId: 7, quantity: 2, overridePrice: undefined }] });
   });
 

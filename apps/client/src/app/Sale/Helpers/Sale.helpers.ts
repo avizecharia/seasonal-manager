@@ -9,6 +9,7 @@ export interface SaleLineState {
 export interface SaleFormState {
   seasonId: number;
   customerId: string;
+  mode: SaleMode;
   lines: SaleLineState[];
 }
 
@@ -16,11 +17,11 @@ export const emptySaleLine = (): SaleLineState => ({ boxId: '', quantity: '', ov
 
 const toNumberOrUndefined = (text: string) => (text.trim() === '' ? undefined : Number(text));
 
-export function saleFormToInput({ seasonId, customerId, lines }: SaleFormState): CreateSaleInput {
+export function saleFormToInput({ seasonId, customerId, mode, lines }: SaleFormState): CreateSaleInput {
   return {
     seasonId,
     customerId: Number(customerId),
-    mode: SaleMode.OnSpot,
+    mode,
     lines: lines.map((line) => ({
       boxId: Number(line.boxId),
       quantity: Number(line.quantity),
