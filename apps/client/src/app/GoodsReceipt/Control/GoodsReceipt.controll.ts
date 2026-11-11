@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
-  CreateGoodsReceiptInput, GoodsType, Product, Season, Supplier, validateGoodsReceiptInput,
+  CreateGoodsReceiptInput, GoodsType, ProductRow, Season, Supplier, validateGoodsReceiptInput,
 } from '@seasonal-manager/shared-types';
 import { ApiError } from '../../Shared/Dal/Http';
 import { LineState, emptyLine, formToInput, today } from '../Helpers/GoodsReceipt.helpers';
@@ -15,7 +15,7 @@ export const usePurchases = (seasonId: number) => useAsync(() => fetchPurchases(
 export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: Season) {
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<ProductRow[]>([]);
   const [seasonId, setSeasonId] = useState(season ? String(season.id) : '');
   const [supplierId, setSupplierId] = useState('');
   const [type, setType] = useState<GoodsType>(GoodsType.Regular);
@@ -39,11 +39,11 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   }, []);
 
   useEffect(() => {
-    if (!seasonId) return;
     setProducts([]);
     setLines([emptyLine()]);
-    fetchProducts(Number(seasonId)).then(setProducts).catch(() => setLoadError(true));
-  }, [seasonId]);
+    if (!seasonId || !supplierId) return;
+    fetchProducts(Number(seasonId), Number(supplierId)).then(setProducts).catch(() => setLoadError(true));
+  }, [seasonId, supplierId]);
 
   const setLine = (i: number, patch: Partial<LineState>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));

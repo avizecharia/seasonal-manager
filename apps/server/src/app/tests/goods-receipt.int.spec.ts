@@ -84,7 +84,7 @@ d('API מול PostgreSQL', () => {
 
   it('קבלה רגילה יוצרת קרטונים ומופיעה במלאי', async () => {
     const res = await post({
-      seasonId: 1, supplierId: 1, type: 'regular', unitCost: 75, receivedAt: '2026-09-20',
+      seasonId: 1, supplierId: 2, type: 'regular', unitCost: 75, receivedAt: '2026-09-20',
       lines: [{ productId: 3, boxCount: 3, itemsPerBox: 25 }],
     });
     expect(res.status).toBe(201);
@@ -278,6 +278,56 @@ d('API מול PostgreSQL', () => {
       expect((await call('DELETE', onSpot.id)).status).toBe(400);
       expect((await call('DELETE', 999999)).status).toBe(404);
       expect((await call('DELETE', 'abc')).status).toBe(400);
+    });
+  });
+
+  describe('מוצר שייך לספק אחד', () => {
+    const json = { 'content-type': 'application/json' };
+    const postProduct = (body: unknown) => fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+    const receipt = (supplierId: number, productId: number) =>
+      post({ seasonId: 1, supplierId, type: 'regular', receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 5 }] });
+
+    it('רשימת המוצרים מסוננת לפי ספק וכוללת את שם הספק', async () => {
+      const all = await (await fetch(`${base}/products?seasonId=1`)).json();
+      const ofSupplier = await (await fetch(`${base}/products?seasonId=1&supplierId=1`)).json();
+      expect(all.length).toBeGreaterThan(ofSupplier.length);
+      expect(ofSupplier.every((p: { supplierId: number }) => p.supplierId === 1)).toBe(true);
+      expect(ofSupplier[0].supplierName).toBe('משה כהן - מושב');
+    });
+
+    it('אותו אתרוג אצל ספק אחר הוא מוצר נפרד', async () => {
+      const all = await (await fetch(`${base}/products?seasonId=1`)).json();
+      const etrogs = all.filter((p: { name: string; grade: string }) => p.name === 'אתרוג' && p.grade === 'mehudar');
+      expect(new Set(etrogs.map((p: { supplierId: number }) => p.supplierId)).size).toBe(etrogs.length);
+      expect(etrogs.length).toBe(2);
+    });
+
+    it('רכישה של מוצר מספק אחר נדחית ולא נשמרת', async () => {
+      const [lulavOfSupplier2] = (await (await fetch(`${base}/products?seasonId=1&supplierId=2`)).json()).filter((p: { name: string }) => p.name === 'לולב');
+      const before = (await inventory(1)).length;
+      expect((await receipt(1, lulavOfSupplier2.id)).status).toBe(400);
+      expect((await inventory(1)).length).toBe(before);
+      expect((await receipt(2, lulavOfSupplier2.id)).status).toBe(201);
+    });
+
+    it('יוצר מוצר חדש לספק, ודוחה כפילות אצל אותו ספק אבל מאשר אצל ספק אחר', async () => {
+      const input = { seasonId: 1, supplierId: 1, name: 'אתרוג חדש', grade: 'b', species: 'etrog', basePrice: 55 };
+      const created = await postProduct(input);
+      expect(created.status).toBe(201);
+      expect(await created.json()).toMatchObject({ name: 'אתרוג חדש', supplierId: 1, supplierName: 'משה כהן - מושב', basePrice: 55 });
+      expect((await postProduct(input)).status).toBe(400);
+      expect((await postProduct({ ...input, supplierId: 2 })).status).toBe(201);
+      expect((await postProduct({ ...input, grade: undefined })).status).toBe(201);
+    });
+
+    it('מוצר חדש בלי ספק, עם מחיר שלילי, ספק או עונה לא קיימים נדחים', async () => {
+      const ok = { seasonId: 1, supplierId: 1, name: 'מוצר בדיקה', basePrice: 10 };
+      expect((await postProduct({ ...ok, supplierId: undefined })).status).toBe(400);
+      expect((await postProduct({ ...ok, basePrice: -1 })).status).toBe(400);
+      expect((await postProduct({ ...ok, name: 'א' })).status).toBe(400);
+      expect((await postProduct({ ...ok, supplierId: 999 })).status).toBe(404);
+      expect((await postProduct({ ...ok, seasonId: 999 })).status).toBe(404);
+      expect((await fetch(`${base}/products?seasonId=1&supplierId=x`)).status).toBe(400);
     });
   });
 });

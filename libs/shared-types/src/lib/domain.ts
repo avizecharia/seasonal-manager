@@ -53,6 +53,20 @@ export interface Supplier {
 export interface Product {
   id: number;
   categoryId: number;
+  supplierId: number;
+  name: string;
+  species?: Species;
+  grade?: Grade;
+  basePrice: number;
+}
+
+export interface ProductRow extends Product {
+  supplierName: string;
+}
+
+export interface CreateProductInput {
+  seasonId: number;
+  supplierId: number;
   name: string;
   species?: Species;
   grade?: Grade;

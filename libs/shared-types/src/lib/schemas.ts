@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { CreateCustomerInput, CreateGoodsReceiptInput, CreateSaleInput, GoodsType, SaleMode, ValidationResult } from './domain';
+import { CreateCustomerInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -66,15 +66,34 @@ export const idParamSchema = Joi.object<{ id: number }>({
   id: Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v)).required(),
 });
 
+const queryId = () => Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v));
+
 export const seasonIdQuerySchema = Joi.object<{ seasonId: number }>({
-  seasonId: Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v)).default(1),
+  seasonId: queryId().default(1),
+});
+
+export const productQuerySchema = Joi.object<{ seasonId: number; supplierId?: number }>({
+  seasonId: queryId().default(1),
+  supplierId: queryId(),
+});
+
+export const createProductSchema = Joi.object<CreateProductInput>({
+  seasonId: id(),
+  supplierId: id(),
+  name: Joi.string().trim().min(2).max(100).required(),
+  species: Joi.string().valid(...Object.values(Species)),
+  grade: Joi.string().valid(...Object.values(Grade)),
+  basePrice: Joi.number().min(0).max(1_000_000).required(),
 });
 
 export const JOI_OPTIONS: Joi.ValidationOptions = { abortEarly: false, convert: false, stripUnknown: true };
 
 const FIELD_MESSAGES: Record<string, string> = {
   seasonId: 'חובה לבחור עונה',
-  name: 'שם לקוח חייב להיות 2-100 תווים',
+  name: 'שם חייב להיות 2-100 תווים',
+  species: 'סוג מין לא תקין',
+  grade: 'דרגה לא תקינה',
+  basePrice: 'מחיר בסיס חייב להיות מספר חיובי',
   phone: 'מספר טלפון לא תקין',
   supplierId: 'חובה לבחור ספק',
   type: 'סוג סחורה חייב להיות רגיל או קונסיגנציה',
@@ -119,3 +138,6 @@ export const validateCustomerInput = (raw: unknown): ValidationResult<CreateCust
 
 export const validateSaleInput = (raw: unknown): ValidationResult<CreateSaleInput> =>
   validateWithSchema(createSaleSchema, raw);
+
+export const validateProductInput = (raw: unknown): ValidationResult<CreateProductInput> =>
+  validateWithSchema(createProductSchema, raw);

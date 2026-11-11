@@ -10,7 +10,7 @@ describe('CustomerForm', () => {
     render(<CustomerForm onCreated={vi.fn()} />);
     fireEvent.change(screen.getByLabelText(/שם/), { target: { value: 'א' } });
     fireEvent.click(screen.getByRole('button', { name: 'הוסף לקוח' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('שם לקוח חייב להיות 2-100 תווים');
+    expect((await screen.findByRole('alert')).textContent).toContain('שם חייב להיות 2-100 תווים');
     expect(send).not.toHaveBeenCalled();
   });
 

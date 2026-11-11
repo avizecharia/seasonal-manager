@@ -27,13 +27,14 @@ export class SeedService implements OnApplicationBootstrap {
         { name: 'משה כהן - מושב' }, { name: 'מטעי הגליל' }, { name: 'יבוא מקורפו' }, { name: 'מאפיית המצות' },
       ]);
       const p = await m.save(ProductEntity, [
-        { categoryId: arba.id, name: 'אתרוג', species: Species.Etrog, grade: Grade.Mehudar, basePrice: 120 },
-        { categoryId: arba.id, name: 'אתרוג', species: Species.Etrog, grade: Grade.A, basePrice: 70 },
-        { categoryId: arba.id, name: 'לולב', species: Species.Lulav, grade: Grade.Mehudar, basePrice: 45 },
-        { categoryId: arba.id, name: 'הדס', species: Species.Hadas, grade: Grade.A, basePrice: 15 },
-        { categoryId: arba.id, name: 'ערבה', species: Species.Aravah, grade: Grade.Regular, basePrice: 8 },
-        { categoryId: matzot.id, name: 'מצה שמורה', basePrice: 90 },
-        { categoryId: matzot.id, name: 'מצה מכונה', basePrice: 18 },
+        { categoryId: arba.id, supplierId: sup1.id, name: 'אתרוג', species: Species.Etrog, grade: Grade.Mehudar, basePrice: 120 },
+        { categoryId: arba.id, supplierId: sup1.id, name: 'אתרוג', species: Species.Etrog, grade: Grade.A, basePrice: 70 },
+        { categoryId: arba.id, supplierId: sup2.id, name: 'לולב', species: Species.Lulav, grade: Grade.Mehudar, basePrice: 45 },
+        { categoryId: arba.id, supplierId: sup2.id, name: 'הדס', species: Species.Hadas, grade: Grade.A, basePrice: 15 },
+        { categoryId: arba.id, supplierId: sup3.id, name: 'ערבה', species: Species.Aravah, grade: Grade.Regular, basePrice: 8 },
+        { categoryId: matzot.id, supplierId: sup4.id, name: 'מצה שמורה', basePrice: 90 },
+        { categoryId: matzot.id, supplierId: sup4.id, name: 'מצה מכונה', basePrice: 18 },
+        { categoryId: arba.id, supplierId: sup3.id, name: 'אתרוג', species: Species.Etrog, grade: Grade.Mehudar, basePrice: 120 },
       ]);
       const [r1, r2, r3, r4] = await m.save(GoodsReceiptEntity, [
         { seasonId: s1.id, supplierId: sup1.id, type: GoodsType.Regular, unitCost: 80, receivedAt: '2026-09-10' },
@@ -46,7 +47,7 @@ export class SeedService implements OnApplicationBootstrap {
       });
       await m.save(BoxEntity, [
         box(s1, p[0], r1, 12), box(s1, p[1], r1, 20), box(s1, p[2], r2, 50),
-        box(s1, p[3], r2, 100), box(s1, p[4], r3, 200), box(s1, p[0], r3, 10),
+        box(s1, p[3], r2, 100), box(s1, p[4], r3, 200), box(s1, p[7], r3, 10),
         box(s2, p[5], r4, 10), box(s2, p[6], r4, 40),
       ]);
       this.log.log('נתוני דמה נטענו');
