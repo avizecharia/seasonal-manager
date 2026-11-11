@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Season } from '@seasonal-manager/shared-types';
-import { useSeasonSession } from './controllers/season.controller';
-import { PATHS } from './routes/paths';
-import { AppRoutes } from './routes/app-routes';
+import { useSeasonSession } from './Season/Control/Season.controll';
+import { GOODS_RECEIPT_PATH } from './GoodsReceipt/Route/GoodsReceipt.route';
+import { INVENTORY_PATH } from './Inventory/Route/Inventory.route';
+import { SEASON_PATH } from './Season/Route/Season.route';
+import { AppRoutes } from './Shared/AppRoutes';
 
 export function App() {
   const { season, choose } = useSeasonSession();
@@ -13,7 +15,7 @@ export function App() {
   const pick = (s: Season | null) => {
     choose(s);
     setNotice('');
-    if (!s) navigate(PATHS.seasons);
+    if (!s) navigate(SEASON_PATH);
   };
 
   return (
@@ -29,8 +31,8 @@ export function App() {
       </header>
       {season && (
         <nav className="tabs">
-          <NavLink to={PATHS.inventory(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מלאי</NavLink>
-          <NavLink to={PATHS.receipt(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>קבלת סחורה</NavLink>
+          <NavLink to={INVENTORY_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מלאי</NavLink>
+          <NavLink to={GOODS_RECEIPT_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>קבלת סחורה</NavLink>
         </nav>
       )}
       <main className="container">
