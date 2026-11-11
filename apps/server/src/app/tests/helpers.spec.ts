@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { goodsReceiptSchema, GoodsType, seasonIdQuerySchema } from '@seasonal-manager/shared-types';
-import { JoiValidationPipe } from '../helpers/joi-validation.pipe';
-import { buildBoxes, chunk, toReceiptRecord } from '../helpers/receipt.helper';
+import { JoiValidationPipe } from '../Shared/Helpers/JoiValidation.pipe';
+import { buildBoxes, chunk, toReceiptRecord } from '../GoodsReceipt/Helpers/GoodsReceipt.helpers';
 
 const input = {
   seasonId: 1, supplierId: 2, type: GoodsType.Consignment, consignmentPercent: 25, receivedAt: '2026-09-10',

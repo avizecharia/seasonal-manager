@@ -5,7 +5,6 @@ import {
   BoxEntity, GoodsReceiptEntity, ProductCategoryEntity, ProductEntity, SeasonEntity, SupplierEntity,
 } from '../entities/entities';
 
-/** נתוני דמה למסד ריק. כבוי עם SEED_DEMO=false (למשל בפרודקשן). */
 @Injectable()
 export class SeedService implements OnApplicationBootstrap {
   private readonly log = new Logger(SeedService.name);

@@ -1,7 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
 import { Grade, GoodsType, PaymentDirection, SaleMode, Species } from '@seasonal-manager/shared-types';
 
-/** PostgreSQL מחזיר numeric כמחרוזת; ממירים למספר. */
 const num: ValueTransformer = {
   to: (v?: number | null) => v,
   from: (v?: string | null) => (v === null || v === undefined ? v : Number(v)),

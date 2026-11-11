@@ -13,7 +13,6 @@ const realDate = (value: string, helpers: Joi.CustomHelpers) => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : helpers.error('any.invalid');
 };
 
-/** סכמת Joi אחת לקבלת סחורה: משמשת את השרת (Joi pipe) ואת הטופס. */
 export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
   seasonId: id(),
   supplierId: id(),
@@ -42,13 +41,10 @@ export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
     .required(),
 });
 
-/** מזהה עונה בשאילתה: מספר שלם חיובי. */
 export const seasonIdQuerySchema = Joi.object<{ seasonId: number }>({
-  // בשאילתה הערך מגיע כמחרוזת: ספרות בלבד (בלי 1e2, רווחים או אפס מוביל), ואז הופך למספר.
   seasonId: Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v)).default(1),
 });
 
-/** אפשרויות ברירת מחדל: בלי המרת טיפוסים, כל השגיאות, ושדות עודפים נזרקים (mass assignment). */
 export const JOI_OPTIONS: Joi.ValidationOptions = { abortEarly: false, convert: false, stripUnknown: true };
 
 const FIELD_MESSAGES: Record<string, string> = {
@@ -78,7 +74,6 @@ export function toHebrewErrors(error: Joi.ValidationError): string[] {
   return [...new Set(error.details.map(hebrewMessage))];
 }
 
-/** מאמת בעזרת סכמת Joi ומחזיר תוצאה אחידה: ok+value או רשימת שגיאות בעברית. */
 export function validateWithSchema<T>(schema: Joi.Schema<T>, raw: unknown): ValidationResult<T> {
   const { error, value } = schema.validate(raw, JOI_OPTIONS);
   return error ? { ok: false, errors: toHebrewErrors(error) } : { ok: true, value: value as T };

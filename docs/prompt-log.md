@@ -123,3 +123,11 @@ api: 17 passed (כולל 11 מול PostgreSQL 18), web: 8 passed, shared-types: 
 Joi עם `stripUnknown` מונע הזרקת שדות עודפים; ID בשאילתה מקבל ספרות בלבד (נתפס בבדיקה שכתבנו: `1e2` נדחה).
 ### הערות סקירה אנושית
 יש לבדוק שאין לוגיקה עסקית ב-Controller ושאין שימוש ב-TypeORM או ב-fetch מחוץ ל-DAL.
+
+## משימה 5: ארגון ישות-ראשון (2026-11-11)
+### פרומפט
+"מבנה לכל ישות: Customer/Route/Customer.route.ts, Control/Customer.controll.ts, Service/Customer.servise.ts, Dal/Customer.dal.ts, Helpers/Customer.helpers.ts, בשרת ובלקוח."
+### צעדים
+העברת קבצים עם `git mv` (היסטוריה נשמרת), פיצול השירות הכללי ל-Season/Supplier/Product/Inventory, תיקון ייבואים, והרצת build ו-test אחרי כל חלק. 23 בדיקות שרת (כולל אינטגרציה) ו-12 בדיקות לקוח ירוקות.
+### סקירה אנושית
+לבדוק שלא נשארה לוגיקה בקבצי Control ושקבצי שכבה ריקים (`export {}`) מסומנים בהערה ולא מכילים קוד מת.

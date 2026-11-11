@@ -4,10 +4,6 @@ import { InitialSchema1731340800000 } from './1731340800000-InitialSchema';
 
 export const MIGRATIONS = [InitialSchema1731340800000];
 
-/**
- * חיבור למסד. מגדירים DATABASE_URL (למשל מ-Neon) או DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME.
- * אין סיסמאות בקוד: בלי הגדרה השרת נכשל בהפעלה עם הודעה ברורה.
- */
 export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
   const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, migrationsRun: true, synchronize: false };
   if (env['DATABASE_URL']) {

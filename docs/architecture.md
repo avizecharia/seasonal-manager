@@ -1,26 +1,57 @@
-# ארכיטקטורה: חמש שכבות, בשרת ובלקוח
+# ארכיטקטורה: ישות לפי ישות, חמש שכבות בכל ישות
 
-בשני צדי המערכת אותו סדר שכבות. הקריאה זורמת רק כלפי מטה: **Route → Controller → Service → DAL → Helpers**. שם התיקייה זהה לשם השכבה כדי שיהיה קל להראות למורה.
+בשרת ובלקוח אותו מבנה. לכל ישות (Season, Supplier, Product, Inventory, GoodsReceipt, ובהמשך Customer, Sale) תיקייה משלה, ובתוכה חמש תיקיות שכבה. הקריאה זורמת רק כלפי מטה: **Route → Control → Service → Dal → Helpers**. כינויי הקבצים (`.route`, `.controll`, `.servise`, `.dal`, `.helpers`) לפי המוסכמה שנלמדה בקורס.
 
-| שכבה | תפקיד | שרת (`apps/server/src/app/`) | לקוח (`apps/client/src/app/`) |
-|---|---|---|---|
-| Route | מיפוי כתובת לדף/בקר | `routes/routes.ts` (כתובות ה-API) | `routes/paths.ts`, `routes/app-routes.tsx` (react-router) |
-| Controller | מקבל קלט, מאמת, קורא ל-Service | `controllers/*.controller.ts` | `controllers/*.controller.ts` (hooks עם מצב הטופס והטעינה) |
-| Service | חוקי העסק | `services/*.service.ts` (404/400, בדיקות שייכות) | `services/*.service.ts` (פעולות מול ה-API) |
-| DAL | הגישה היחידה למסד / לרשת | `dal/*.dal.ts` (TypeORM, טרנזקציה) | `dal/http.ts` (getJson, postJson) |
-| Helpers | פונקציות קטנות טהורות | `helpers/` (ממפים, חלוקה לחבילות, `JoiValidationPipe`) | `helpers/` (המרת טופס, אחסון מקומי) |
+```
+Customer/
+  Route/Customer.route.ts
+  Control/Customer.controll.ts
+  Service/Customer.servise.ts
+  Dal/Customer.dal.ts
+  Helpers/Customer.helpers.ts
+```
 
-רכיבי תצוגה: `components/` (כולל `components/ui/` לרכיבים גנריים: `DataTable` (תיקייה: DataTable, TableHead, TableBody, use-sort), `ComboBox`) ו-`views/` (דפים שמחברים בקר לרכיבים). מודל נתונים: `entities/` ו-`database/` בשרת.
+## שרת: `apps/server/src/app/`
+```
+Season/ Supplier/ Product/ Inventory/ GoodsReceipt/   (כל אחת עם Route, Control, Service, Dal, Helpers)
+Shared/Helpers/        JoiValidation.pipe.ts, SeasonQuery.helpers.ts (משותף לכל הישויות)
+entities/ database/    מודל הנתונים (TypeORM), מיגרציה ו-seed
+tests/                 בדיקות Helpers ובדיקות אינטגרציה על PostgreSQL אמיתי
+```
+| שכבה | תפקיד בשרת |
+|---|---|
+| Route | שם הנתיב של הישות (למשל `inventory`) |
+| Control | מקבל בקשה, מאמת עם Joi, קורא ל-Service |
+| Service | חוקי העסק (404/400, בדיקות שייכות) |
+| Dal | גישה למסד (TypeORM, טרנזקציות) |
+| Helpers | פונקציות קטנות טהורות (מיפוי, חלוקה לחבילות) |
+
+## לקוח: `apps/client/src/app/`
+```
+Season/ Supplier/ Product/ Inventory/ GoodsReceipt/    (Route, Control, Service, Dal, Helpers + View)
+Shared/Dal/Http.ts            כל קריאות הרשת עוברות כאן
+Shared/Helpers/UseAsync.ts    טעינה אסינכרונית משותפת
+Shared/Components/ui/         רכיבים גנריים: DataTable (תיקייה), ComboBox
+Shared/AppRoutes.tsx          חיבור כתובות לדפים (react-router)
+```
+| שכבה | תפקיד בלקוח |
+|---|---|
+| Route | כתובת המסך (למשל `/season/:id/inventory`) |
+| Control | hook עם מצב המסך, הטעינה והשליחה |
+| Service | פעולות עסקיות מול ה-API |
+| Dal | `fetch` בפועל |
+| Helpers | המרות, אחסון מקומי, תוויות |
+| View | רכיבי תצוגה בלבד (נוסף על חמש השכבות) |
 
 ## כללי השכבות
-- Controller לא מדבר עם TypeORM ולא מכיל חוקי עסק. Service לא יודע על HTTP.
-- רק DAL נוגע במסד (שרת) או ב-`fetch` (לקוח).
-- רכיב React מציג בלבד; הלוגיקה בבקר.
+- Control לא מדבר עם TypeORM ולא מכיל חוקי עסק. Service לא יודע על HTTP.
+- רק Dal נוגע במסד (שרת) או ב-`fetch` (לקוח).
+- רכיב View מציג בלבד; הלוגיקה בבקר.
+- ישות שמשתמשת בישות אחרת קוראת ל-Service או ל-Dal שלה, לא לטבלאות שלה (למשל Product מול Season).
 
 ## Joi
-סכמות Joi חיות ב-`libs/shared-types/src/lib/schemas.ts` ומשותפות: השרת מאמת בעזרת `JoiValidationPipe` (שדות עודפים נזרקים, כשל = 400 עם הודעות בעברית), והטופס בלקוח משתמש באותה סכמה דרך `validateGoodsReceiptInput`. ה-ID בשאילתה מאומת כמחרוזת ספרות בלבד.
+סכמות Joi ב-`libs/shared-types/src/lib/schemas.ts` משותפות: השרת מאמת עם `JoiValidationPipe` (שדות עודפים נזרקים, כשל = 400 בעברית), והטופס בלקוח משתמש באותה סכמה דרך `validateGoodsReceiptInput`. מזהה בשאילתה מאומת כמחרוזת ספרות בלבד.
 
-## בדיקות לפי שכבה
-- Helpers ו-Pipe: `apps/server/src/app/tests/helpers.spec.ts`.
-- Controller + Service + DAL יחד על PostgreSQL אמיתי: `tests/goods-receipt.int.spec.ts`.
-- לקוח: בדיקות רכיבים, ניתוב (`app.spec.tsx`) וטופס.
+## בדיקות
+- Helpers ו-Pipe: `tests/helpers.spec.ts`. אינטגרציה (Control+Service+Dal על PostgreSQL): `tests/goods-receipt.int.spec.ts`.
+- לקוח: בדיקת ניתוב (`app.spec.tsx`), טבלה, בורר עונה, טופס, בהתאם לתיקיית הישות.
