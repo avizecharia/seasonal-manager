@@ -25,7 +25,7 @@
 
 ### פקודות אימות ופלט
 ```
-npx nx run-many -t build,test -p web api shared-types
+npx nx run-many -t build,test -p client server shared-types
  ✔ web:build  ✔ web:test  ✔ shared-types:test  ✔ api:build  ✔ api:test
 ```
 צילום מסך של מסך המלאי ברוחב טלפון (390px) נבדק ידנית: כל 6 הקרטונים מוצגים, RTL תקין.
@@ -110,3 +110,16 @@ api: 17 passed (כולל 11 מול PostgreSQL 18), web: 8 passed, shared-types: 
 
 ### הערות סקירה אנושית
 ממתין לסקירת אביאל.
+
+## משימה 4: שכבות, Joi ושינוי שמות (2026-11-11)
+### פרומפט
+"הארכיטקטורה בשרת ובלקוח: Route, Controller, Service, DAL, Helpers, עם Joi לוולידציה. השכבות צריכות להיראות בשמות התיקיות והקבצים. שרת = server, לקוח = client."
+### שלבים (כל אחד עם בדיקה)
+1. שינוי שמות הפרויקטים ובדיקה ש-build ו-test עוברים.
+2. סכמות Joi ב-`shared-types` + בדיקות יחידה.
+3. שרת: פיצול לשכבות; בדיקות האינטגרציה על PostgreSQL אמיתי נשארו זהות (אותה התנהגות, אותו 400).
+4. לקוח: שכבות, react-router, בדיקת ניתוב.
+### אבטחה
+Joi עם `stripUnknown` מונע הזרקת שדות עודפים; ID בשאילתה מקבל ספרות בלבד (נתפס בבדיקה שכתבנו: `1e2` נדחה).
+### הערות סקירה אנושית
+יש לבדוק שאין לוגיקה עסקית ב-Controller ושאין שימוש ב-TypeORM או ב-fetch מחוץ ל-DAL.

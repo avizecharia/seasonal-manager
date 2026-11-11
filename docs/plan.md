@@ -5,16 +5,16 @@
 ## שלב 1 - שלד ומסך מלאי (הושלם)
 | # | משימה | קבצים | בדיקה |
 |---|-------|-------|-------|
-| 1 | Nx workspace עם apps/web, apps/api, libs/shared-types | שורש הפרויקט | `npx nx run-many -t build` |
+| 1 | Nx workspace עם apps/client, apps/server, libs/shared-types | שורש הפרויקט | `npx nx run-many -t build` |
 | 2 | מודל נתונים משותף (טיפוסים, enums, תוויות בעברית). כולל קטגוריית מוצרים ועונה = קטגוריה + שנה | libs/shared-types | `npx nx test shared-types` |
-| 3 | ישויות TypeORM לכל הטבלאות במפרט | apps/api/src/app/entities | קומפילציה (`nx build api`) |
-| 4 | שירות מלאי עם נתוני דמה ו-endpoint `GET /api/inventory` | apps/api/src/app/inventory | `npx nx test api` |
-| 5 | מסך מלאי: טבלה בדסקטופ, כרטיסים בטלפון, RTL | apps/web/src/app | `npx nx test web` + צילום מסך |
+| 3 | ישויות TypeORM לכל הטבלאות במפרט | apps/server/src/app/entities | קומפילציה (`nx build server`) |
+| 4 | שירות מלאי עם נתוני דמה ו-endpoint `GET /api/inventory` | apps/server/src/app/inventory | `npx nx test server` |
+| 5 | מסך מלאי: טבלה בדסקטופ, כרטיסים בטלפון, RTL | apps/client/src/app | `npx nx test client` + צילום מסך |
 | 6 | README ומסמכי תהליך | README.md, docs/ | קריאה ידנית |
 
 **קבצים שלא משנים בשלב הזה:** הגדרות Nx שנוצרו, חוזה ה-API אחרי שנקבע.
 
-| 7 | ולידציית קלט ל-`seasonId`, הקשחה, נעילת תלויות, CI | apps/api, package.json, .github | `nx test api`, `npm audit --omit=dev` |
+| 7 | ולידציית קלט ל-`seasonId`, הקשחה, נעילת תלויות, CI | apps/server, package.json, .github | `nx test server`, `npm audit --omit=dev` |
 
 ## הנחות
 - מזהה עונה ברירת מחדל = 1.
@@ -28,7 +28,7 @@
 ## שלב 2 - מסד אמיתי וקבלת סחורה (הושלם)
 | # | משימה | בדיקה |
 |---|-------|-------|
-| 8 | PostgreSQL: מיגרציה ראשונית ב-SQL מפורש עם CHECK (אחוז 1-100, תשלום עד 90 יום, כמויות חיוביות), חיבור דרך `DATABASE_URL`, seed למסד ריק | `nx test api` עם DATABASE_URL |
+| 8 | PostgreSQL: מיגרציה ראשונית ב-SQL מפורש עם CHECK (אחוז 1-100, תשלום עד 90 יום, כמויות חיוביות), חיבור דרך `DATABASE_URL`, seed למסד ריק | `nx test server` עם DATABASE_URL |
 | 9 | docker-compose, אפשרות Neon, npm run db:embedded, `.env.example` | הרצה ידנית מאפס |
 | 10 | מסך מלאי מחובר למסד (שאילתות, לא נתוני דמה בקוד) | בדיקת אינטגרציה + צילום מסך |
 | 11 | ולידציה משותפת `validateGoodsReceiptInput` ב-shared-types (שרת וטופס) | 20 בדיקות יחידה |
@@ -49,6 +49,12 @@
 7. אימות משתמשים והרשאות לפני שימוש אמיתי (כרגע האתר פתוח).
 
 ## החלטות עיצוב
-- **רכיבים גנריים ומובנים (בהוראת המשתמש):** לוגיקה ותצוגה חוזרות נכנסות לרכיב אחד לשימוש חוזר. הראשון: `DataTable<T>` ב-`apps/web/src/app/ui/data-table.tsx` - הגדרת עמודות (כותרת, פונקציית תצוגה, מיון אופציונלי), טבלה בדסקטופ וכרטיסים בטלפון. מסך המלאי משתמש בו, ומסך הלקוחות (שלב 3) ישתמש באותו רכיב.
+- **רכיבים גנריים ומובנים (בהוראת המשתמש):** לוגיקה ותצוגה חוזרות נכנסות לרכיב אחד לשימוש חוזר. הראשון: `DataTable<T>` ב-`apps/client/src/app/ui/data-table.tsx` - הגדרת עמודות (כותרת, פונקציית תצוגה, מיון אופציונלי), טבלה בדסקטופ וכרטיסים בטלפון. מסך המלאי משתמש בו, ומסך הלקוחות (שלב 3) ישתמש באותו רכיב.
 - **מקור השראה:** המשתמש שיתף את https://gitlab.com/david.yakin/generic-table. בבדיקה (18:14) הריפו לא נגיש בלי התחברות (git ו-API של GitLab החזירו 404/דרישת התחברות), ולכן לא ניתן היה לבדוק רישיון ולא נלקח ממנו קוד. הרכיב נכתב מאפס לפי עיקרון העמודות הגנריות. אם יתברר שהריפו ציבורי ובעל רישיון מתאים, אפשר לבחון שוב.
 - **פריסה רספונסיבית:** רוחב מלא בדסקטופ (מעל 900px), עמודה צרה וכרטיסים בטלפון.
+
+## שלב 2.6 - ארכיטקטורת שכבות ושמות (בהוראת המשתמש)
+- שינוי שמות: `apps/api` → `apps/server`, `apps/web` → `apps/client`.
+- שכבות Route → Controller → Service → DAL → Helpers בשרת ובלקוח, מתועדות ב-[architecture.md](architecture.md).
+- אימות קלט עם Joi משותף (`libs/shared-types`), ניתוב בלקוח עם react-router-dom.
+- שער איכות: `nx run-many -t build,test` ירוק לפני כל דחיפה.

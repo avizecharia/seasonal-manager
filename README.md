@@ -5,13 +5,14 @@
 **שלב נוכחי (2):** PostgreSQL אמיתי עם מיגרציות ו-seed, מסך מלאי מחובר למסד, וטופס קבלת סחורה (רגילה / קונסיגנציה עם אחוז לכל קבלה) שיוצר קרטונים.
 
 ## מבנה
-- `apps/web` - React + TypeScript (Vite)
-- `apps/api` - NestJS + TypeScript
+- `apps/client` - React + TypeScript (Vite)
+- `apps/server` - NestJS + TypeScript
+- ארכיטקטורה ושכבות (Route → Controller → Service → DAL → Helpers): [docs/architecture.md](docs/architecture.md)
 - `libs/shared-types` - מודל הנתונים המשותף
 - `docs/` - בריף, תוכנית, יומן פרומפטים, רשימת סקירה (עבודה לפי מתודולוגיית הקורס)
 
 ## מודל הנתונים
-קטגוריית מוצרים, עונה (קטגוריה + שנה, למשל "מצות 2026"), ספק, מוצר (שייך לקטגוריה; בארבעת המינים: מין + דרגה), קרטון, קבלת סחורה (רגילה או קונסיגנציה עם אחוז), לקוח, מכירה (במקום / הזמנה מראש / באשראי, עם דריסת מחיר), תשלום (לקוחות וספקים עד 90 יום). מלאי ומכירות שייכים לעונה; לקוחות, ספקים ויתרות חוצים עונות. הטיפוסים ב-`libs/shared-types`, ישויות TypeORM ב-`apps/api/src/app/entities`.
+קטגוריית מוצרים, עונה (קטגוריה + שנה, למשל "מצות 2026"), ספק, מוצר (שייך לקטגוריה; בארבעת המינים: מין + דרגה), קרטון, קבלת סחורה (רגילה או קונסיגנציה עם אחוז), לקוח, מכירה (במקום / הזמנה מראש / באשראי, עם דריסת מחיר), תשלום (לקוחות וספקים עד 90 יום). מלאי ומכירות שייכים לעונה; לקוחות, ספקים ויתרות חוצים עונות. הטיפוסים ב-`libs/shared-types`, ישויות TypeORM ב-`apps/server/src/app/entities`.
 
 ## מסד נתונים
 צריך PostgreSQL. שלוש דרכים, כולן חינמיות:
@@ -27,8 +28,8 @@
 ```bash
 npm install
 export DATABASE_URL=postgres://seasonal:seasonal_dev_only@localhost:5432/seasonal
-npx nx serve api    # http://localhost:3000/api/inventory
-npx nx serve web    # http://localhost:4200 (מעביר /api ל-3000)
+npx nx serve server    # http://localhost:3000/api/inventory
+npx nx serve client    # http://localhost:4200 (מעביר /api ל-3000)
 ```
 פותחים את `http://localhost:4200` בדפדפן, או מהטלפון באותה רשת.
 
