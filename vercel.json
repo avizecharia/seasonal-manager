@@ -1,9 +1,9 @@
 {
   "framework": null,
   "installCommand": "npm ci",
-  "buildCommand": "npx nx build web && npx nx build api",
-  "outputDirectory": "dist/apps/web",
-  "functions": { "api/index.js": { "includeFiles": "dist/apps/api/**", "maxDuration": 30 } },
+  "buildCommand": "npx nx build client && npx nx build server",
+  "outputDirectory": "dist/apps/client",
+  "functions": { "api/index.js": { "includeFiles": "dist/apps/server/**", "maxDuration": 30 } },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

@@ -4,8 +4,8 @@ services:
     name: seasonal-manager
     runtime: node
     plan: free
-    buildCommand: npm ci && npx nx build web && npx nx build api
-    startCommand: node dist/apps/api/main.js
+    buildCommand: npm ci && npx nx build client && npx nx build server
+    startCommand: node dist/apps/server/main.js
     healthCheckPath: /api/seasons
     envVars:
       - key: DATABASE_URL
