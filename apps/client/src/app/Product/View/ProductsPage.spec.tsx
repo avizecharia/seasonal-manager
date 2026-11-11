@@ -1,0 +1,45 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ProductsPage } from './ProductsPage';
+
+const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
+const suppliers = [{ id: 7, name: 'ספק בדיקה' }];
+const products = [{ id: 3, categoryId: 1, supplierId: 7, supplierName: 'ספק בדיקה', name: 'לולב', basePrice: 45 }];
+
+function mockFetch(post: (body: unknown) => Response) {
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'POST') return post(JSON.parse(String(init.body)));
+    return new Response(JSON.stringify(String(url).includes('suppliers') ? suppliers : products));
+  }) as unknown as typeof fetch;
+}
+
+describe('ProductsPage', () => {
+  it('מציג מוצרים עם הספק שלהם', async () => {
+    mockFetch(() => new Response('{}'));
+    render(<ProductsPage season={season} />);
+    expect((await screen.findAllByText('לולב')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('ספק בדיקה').length).toBeGreaterThan(0);
+  });
+
+  it('מוצר בלי ספק נדחה בלקוח ולא נשלח', async () => {
+    const post = vi.fn(() => new Response('{}'));
+    mockFetch(post);
+    render(<ProductsPage season={season} />);
+    fireEvent.change(await screen.findByLabelText('שם המוצר'), { target: { value: 'מוצר חדש' } });
+    fireEvent.change(screen.getByLabelText(/מחיר ליחידה/), { target: { value: '10' } });
+    fireEvent.click(screen.getByText('הוסף מוצר'));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('מוצר תקין נשלח עם הספק שנבחר', async () => {
+    const post = vi.fn(() => new Response(JSON.stringify(products[0]), { status: 201 }));
+    mockFetch(post);
+    render(<ProductsPage season={season} />);
+    fireEvent.focus(await screen.findByLabelText(/ספק \(/));
+    fireEvent.mouseDown(await screen.findByRole('option', { name: 'ספק בדיקה' }));
+    fireEvent.change(screen.getByLabelText('שם המוצר'), { target: { value: 'מוצר חדש' } });
+    fireEvent.change(screen.getByLabelText(/מחיר ליחידה/), { target: { value: '10' } });
+    fireEvent.click(screen.getByText('הוסף מוצר'));
+    await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', basePrice: 10 }));
+  });
+});

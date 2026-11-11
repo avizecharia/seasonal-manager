@@ -41,6 +41,16 @@ describe('GoodsReceiptForm', () => {
     expect(screen.getByText(/אחוז לספק/)).toBeTruthy();
   });
 
+  it('מוצרים נטענים רק אחרי בחירת ספק ורק של הספק שנבחר', async () => {
+    mockFetch();
+    render(<GoodsReceiptForm onSaved={() => undefined} />);
+    const productCalls = () => (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0])).filter((u) => u.includes('/products'));
+    expect(screen.getByPlaceholderText('בחר ספק קודם')).toBeTruthy();
+    expect(productCalls().length).toBe(0);
+    await pick('ספק', 'ספק בדיקה');
+    await waitFor(() => expect(productCalls()).toEqual(['/api/products?seasonId=1&supplierId=7']));
+  });
+
   it('שליחה ריקה מציגה שגיאות ולא קוראת ל-API', async () => {
     mockFetch();
     render(<GoodsReceiptForm onSaved={() => undefined} />);

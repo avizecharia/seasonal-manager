@@ -29,6 +29,7 @@ export class GoodsReceiptService {
         const p = byId.get(id);
         if (!p) throw new NotFoundException(`מוצר ${id} לא נמצא`);
         if (p.categoryId !== season.categoryId) throw new BadRequestException(`המוצר "${p.name}" לא שייך לקטגוריית העונה`);
+        if (p.supplierId !== input.supplierId) throw new BadRequestException(`המוצר "${p.name}" שייך לספק אחר`);
       }
 
       const receipt = await tx.saveReceipt(toReceiptRecord(input));

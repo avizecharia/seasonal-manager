@@ -36,6 +36,8 @@ export class ProductEntity {
   @PrimaryGeneratedColumn() id!: number;
   @Column() categoryId!: number;
   @ManyToOne(() => ProductCategoryEntity) @JoinColumn({ name: 'categoryId' }) category!: ProductCategoryEntity;
+  @Column() supplierId!: number;
+  @ManyToOne(() => SupplierEntity) @JoinColumn({ name: 'supplierId' }) supplier!: SupplierEntity;
   @Column() name!: string;
   @Column({ type: 'varchar', nullable: true }) species?: Species | null;
   @Column({ type: 'varchar', nullable: true }) grade?: Grade | null;

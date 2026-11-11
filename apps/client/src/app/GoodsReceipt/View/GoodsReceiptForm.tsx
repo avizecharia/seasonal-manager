@@ -61,7 +61,7 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
         <div className="line" key={i}>
           <ComboBox
             ariaLabel={`מוצר בשורה ${i + 1}`}
-            placeholder="הקלד או בחר מוצר..."
+            placeholder={supplierId ? 'הקלד או בחר מוצר של הספק...' : 'בחר ספק קודם'}
             items={products}
             selectedKey={l.productId}
             getKey={(p) => p.id}
