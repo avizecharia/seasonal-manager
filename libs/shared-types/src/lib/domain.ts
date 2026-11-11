@@ -102,6 +102,15 @@ export interface CustomerWithBalance extends Customer {
   pendingChecks: number;
 }
 
+export interface CustomerSeasonReport {
+  customerId: number;
+  customerName: string;
+  seasonName?: string;
+  sales: SaleRow[];
+  totalAmount: number;
+  currentBalance: number;
+}
+
 export interface CreatePaymentInput {
   customerId: number;
   amount: number;

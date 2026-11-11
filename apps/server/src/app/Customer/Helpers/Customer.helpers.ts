@@ -1,4 +1,4 @@
-import { CustomerWithBalance } from '@seasonal-manager/shared-types';
+import { CustomerSeasonReport, CustomerWithBalance, SaleRow } from '@seasonal-manager/shared-types';
 import { CustomerEntity } from '../../entities/entities';
 
 export interface CustomerTotals {
@@ -23,3 +23,12 @@ export function toCustomerWithBalance(
     pendingChecks: roundToAgorot(totalOf(pendingChecksTotals)),
   };
 }
+
+export const toCustomerReport = (customer: CustomerWithBalance, seasonName: string | undefined, sales: SaleRow[]): CustomerSeasonReport => ({
+  customerId: customer.id,
+  customerName: customer.name,
+  seasonName,
+  sales,
+  totalAmount: roundToAgorot(sales.reduce((sum, sale) => sum + sale.lineTotal, 0)),
+  currentBalance: customer.balance,
+});

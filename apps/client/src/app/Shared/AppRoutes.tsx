@@ -49,7 +49,7 @@ export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
         <Route path={PURCHASES_PATH()} element={<PurchasesPage season={season} />} />
         <Route path={PRODUCTS_PATH()} element={<ProductsPage season={season} />} />
         <Route path={PAYMENTS_PATH} element={<PaymentsPage />} />
-        <Route path={CUSTOMERS_PATH} element={<CustomersPage />} />
+        <Route path={CUSTOMERS_PATH} element={<CustomersPage season={season} />} />
         <Route path="*" element={<Navigate to={INVENTORY_PATH(season.id)} replace />} />
       </Routes>
     </>
