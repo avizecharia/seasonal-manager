@@ -2,14 +2,14 @@ import { CreatedSale, SALE_MODE_LABELS, SaleMode, Season } from '@seasonal-manag
 import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 import { useSaleForm } from '../Control/Sale.controll';
-import { inventoryLabel, saleTotal } from '../Helpers/Sale.helpers';
+import { saleTotal, stockGroupLabel } from '../Helpers/Sale.helpers';
 
 export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: CreatedSale) => void }) {
   const form = useSaleForm(season, onSaved);
-  const { customers, rows, lines } = form;
+  const { customers, groups, lines } = form;
 
   if (form.loadError) return <div className="status error">שגיאה בטעינת הנתונים</div>;
-  if (!customers || !rows) return <div className="status">טוען...</div>;
+  if (!customers || !groups) return <div className="status">טוען...</div>;
 
   return (
     <form className="form" onSubmit={form.submit} noValidate>
@@ -37,19 +37,20 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
           <ComboBox
             ariaLabel={`פריט בשורה ${i + 1}`}
             placeholder="הקלד או בחר פריט..."
-            items={rows}
-            selectedKey={line.boxId}
-            getKey={(r) => r.boxId}
-            getLabel={inventoryLabel}
-            onSelect={(r) => form.setLine(i, { boxId: String(r.boxId) })}
-            onClear={() => form.setLine(i, { boxId: '' })}
+            items={groups}
+            selectedKey={line.groupKey}
+            getKey={(g) => g.key}
+            getLabel={stockGroupLabel}
+            onSelect={(g) => form.setLine(i, { groupKey: g.key })}
+            onClear={() => form.setLine(i, { groupKey: '' })}
           />
+          <input aria-label={`כמות קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={line.quantity} onChange={(e) => form.setLine(i, { quantity: e.target.value })} />
           <input aria-label={`מחיר ליחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="מחיר (אם שונה)" value={line.overridePrice} onChange={(e) => form.setLine(i, { overridePrice: e.target.value })} />
           {lines.length > 1 && <button type="button" className="link" onClick={() => form.removeLine(i)}>הסר</button>}
         </div>
       ))}
       <button type="button" className="secondary" onClick={form.addLine}>+ הוסף שורה</button>
-      <p className="sale-total">סה"כ: <strong>{formatMoney(saleTotal(lines, rows))}</strong></p>
+      <p className="sale-total">סה"כ: <strong>{formatMoney(saleTotal(lines, groups))}</strong></p>
       {form.errors.length > 0 && <ul className="errors" role="alert">{form.errors.map((message) => <li key={message}>{message}</li>)}</ul>}
       <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.mode === SaleMode.PreOrder ? 'שמור הזמנה' : 'שמור מכירה'}</button>
     </form>
