@@ -15,6 +15,17 @@ describe('InventoryView', () => {
   });
   it('מציג הודעה כשאין מלאי', () => {
     render(<InventoryView rows={[]} />);
-    expect(screen.getByText('אין מלאי בעונה הנוכחית')).toBeTruthy();
+    expect(screen.getByText('אין מלאי בעונה הזו')).toBeTruthy();
+  });
+});
+
+import { SeasonList } from './season-select';
+describe('SeasonList', () => {
+  it('מציג עונות וקורא ל-onSelect בלחיצה', () => {
+    const season = { id: 7, categoryId: 1, year: 2026, name: 'מצות 2026', startDate: '2026-02-15', endDate: '2026-04-05', active: true };
+    const onSelect = vi.fn();
+    render(<SeasonList seasons={[season]} onSelect={onSelect} />);
+    screen.getByText('מצות 2026').click();
+    expect(onSelect).toHaveBeenCalledWith(season);
   });
 });

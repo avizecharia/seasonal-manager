@@ -37,3 +37,11 @@ button.primary:disabled { opacity: .6; }
 button.secondary { padding: 8px 12px; background: #fff; border: 1px solid var(--green); color: var(--green); border-radius: 8px; cursor: pointer; }
 button.link { background: none; border: 0; color: #b00020; cursor: pointer; }
 .errors { color: #b00020; background: #fdecee; border-radius: 8px; padding: 10px 28px; margin: 12px 0 0; }
+.app-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.current-season { font-size: .95rem; display: flex; align-items: center; gap: 10px; }
+.link { background: none; border: 0; color: #fff; text-decoration: underline; cursor: pointer; font-size: .9rem; padding: 4px; }
+.season-list { display: grid; gap: 12px; margin-top: 16px; }
+.season-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; font-size: 1.1rem; cursor: pointer; text-align: start; }
+.season-card .dates { font-size: .85rem; color: #666; }
+.season-card:hover, .season-card:focus-visible { border-color: #1f6e43; outline: none; }
+.season-fixed { margin: 0 0 12px; }
