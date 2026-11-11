@@ -41,6 +41,14 @@ export class SaleDal {
     @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
   ) {}
 
+  findById(id: number) {
+    return this.sales.findOneBy({ id });
+  }
+
+  markPickedUp(id: number) {
+    return this.sales.update({ id }, { pickedUp: true });
+  }
+
   findBySeason(seasonId: number) {
     return this.sales.find({
       where: { seasonId },

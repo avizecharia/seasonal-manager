@@ -5,7 +5,7 @@ import { SaleTable } from './SaleTable';
 
 const sale: SaleRow = {
   id: 1, createdAt: '2026-09-21T10:00:00.000Z', customerName: 'דוד לוי', productName: 'אתרוג', gradeLabel: 'מהודר',
-  mode: SaleMode.OnSpot, quantity: 2, unitPrice: 120, lineTotal: 240,
+  mode: SaleMode.OnSpot, pickedUp: false, quantity: 2, unitPrice: 120, lineTotal: 240,
 };
 
 describe('SaleTable', () => {

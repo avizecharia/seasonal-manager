@@ -253,4 +253,30 @@ d('API מול PostgreSQL', () => {
       expect((await fetch(`${base}/goods-receipts?seasonId=abc`)).status).toBe(400);
     });
   });
+
+  describe('הזמנות מראש', () => {
+    const post = (body: unknown) =>
+      fetch(`${base}/sales`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const pickup = (id: string | number) => fetch(`${base}/sales/${id}/pickup`, { method: 'PATCH' });
+    const salesList = async () => (await fetch(`${base}/sales?seasonId=1`)).json();
+
+    it('הזמנה מראש שומרת את המלאי ומתחילה כלא נאספה, ואז אפשר לסמן אותה כנאספה', async () => {
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'מזמין' }) })).json()).id;
+      const row = (await inventory(1))[1];
+      expect((await post({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: row.boxId, quantity: 1 }] })).status).toBe(201);
+      expect((await inventory(1)).find((r: { boxId: number }) => r.boxId === row.boxId).itemCount).toBe(row.itemCount - 1);
+      const order = (await salesList()).find((s: { customerName: string }) => s.customerName === 'מזמין');
+      expect(order).toMatchObject({ mode: 'pre_order', pickedUp: false });
+      expect((await pickup(order.id)).status).toBe(204);
+      expect((await salesList()).find((s: { id: number }) => s.id === order.id).pickedUp).toBe(true);
+      expect((await pickup(order.id)).status).toBe(400);
+    });
+
+    it('מכירה במקום לא מסומנת כנאספה, מזהה לא קיים או לא תקין נדחה', async () => {
+      const onSpot = (await salesList()).find((s: { mode: string }) => s.mode === 'on_spot');
+      expect((await pickup(onSpot.id)).status).toBe(400);
+      expect((await pickup(999999)).status).toBe(404);
+      expect((await pickup('abc')).status).toBe(400);
+    });
+  });
 });

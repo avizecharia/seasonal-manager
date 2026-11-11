@@ -107,6 +107,7 @@ export interface SaleRow {
   productName: string;
   gradeLabel?: string;
   mode: SaleMode;
+  pickedUp: boolean;
   quantity: number;
   unitPrice: number;
   lineTotal: number;

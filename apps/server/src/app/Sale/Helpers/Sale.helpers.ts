@@ -42,6 +42,7 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
     productName: sale.box.product.name,
     gradeLabel: sale.box.product.grade ? GRADE_LABELS[sale.box.product.grade] : undefined,
     mode: sale.mode,
+    pickedUp: sale.pickedUp,
     quantity: sale.quantity,
     unitPrice,
     lineTotal: roundToAgorot(sale.quantity * unitPrice),

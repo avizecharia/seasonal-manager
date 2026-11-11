@@ -49,7 +49,7 @@ export const createCustomerSchema = Joi.object<CreateCustomerInput>({
 export const createSaleSchema = Joi.object<CreateSaleInput>({
   seasonId: id(),
   customerId: id(),
-  mode: Joi.string().valid(SaleMode.OnSpot).required(),
+  mode: Joi.string().valid(SaleMode.OnSpot, SaleMode.PreOrder).required(),
   lines: Joi.array()
     .items(
       Joi.object({
@@ -61,6 +61,10 @@ export const createSaleSchema = Joi.object<CreateSaleInput>({
     .min(1)
     .max(MAX_LINES)
     .required(),
+});
+
+export const idParamSchema = Joi.object<{ id: number }>({
+  id: Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v)).required(),
 });
 
 export const seasonIdQuerySchema = Joi.object<{ seasonId: number }>({

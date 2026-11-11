@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateSaleInput, CreatedSale, SaleRow } from '@seasonal-manager/shared-types';
+import { SaleMode } from '@seasonal-manager/shared-types';
 import { SaleDal } from '../Dal/Sale.dal';
 import { mergeQuantitiesByBox, remainingOf, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
 
@@ -9,6 +10,14 @@ export class SaleService {
 
   async list(seasonId: number): Promise<SaleRow[]> {
     return (await this.dal.findBySeason(seasonId)).map(toSaleRow);
+  }
+
+  async markPickedUp(id: number): Promise<void> {
+    const sale = await this.dal.findById(id);
+    if (!sale) throw new NotFoundException('ההזמנה לא נמצאה');
+    if (sale.mode !== SaleMode.PreOrder) throw new BadRequestException('רק הזמנה מראש אפשר לסמן כנאספה');
+    if (sale.pickedUp) throw new BadRequestException('ההזמנה כבר סומנה כנאספה');
+    await this.dal.markPickedUp(id);
   }
 
   create(input: CreateSaleInput): Promise<CreatedSale> {

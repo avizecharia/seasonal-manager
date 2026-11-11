@@ -1,4 +1,4 @@
-import { CreatedSale, Season } from '@seasonal-manager/shared-types';
+import { CreatedSale, SALE_MODE_LABELS, SaleMode, Season } from '@seasonal-manager/shared-types';
 import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 import { useSaleForm } from '../Control/Sale.controll';
 import { inventoryLabel, saleTotal } from '../Helpers/Sale.helpers';
@@ -19,6 +19,14 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
           {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </label>
+      <fieldset>
+        <legend>סוג מכירה</legend>
+        {[SaleMode.OnSpot, SaleMode.PreOrder].map((option) => (
+          <label className="inline" key={option}>
+            <input type="radio" name="mode" checked={form.mode === option} onChange={() => form.setMode(option)} /> {SALE_MODE_LABELS[option]}
+          </label>
+        ))}
+      </fieldset>
       {lines.map((line, i) => (
         <div className="line" key={i}>
           <select aria-label={`פריט בשורה ${i + 1}`} value={line.boxId} onChange={(e) => form.setLine(i, { boxId: e.target.value })}>
@@ -33,7 +41,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
       <button type="button" className="secondary" onClick={form.addLine}>+ הוסף שורה</button>
       <p className="sale-total">סה"כ: <strong>{formatMoney(saleTotal(lines, rows))}</strong></p>
       {form.errors.length > 0 && <ul className="errors" role="alert">{form.errors.map((message) => <li key={message}>{message}</li>)}</ul>}
-      <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : 'שמור מכירה'}</button>
+      <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.mode === SaleMode.PreOrder ? 'שמור הזמנה' : 'שמור מכירה'}</button>
     </form>
   );
 }
