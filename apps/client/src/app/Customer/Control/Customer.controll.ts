@@ -1,0 +1,40 @@
+import { FormEvent, useState } from 'react';
+import { validateCustomerInput } from '@seasonal-manager/shared-types';
+import { ApiError } from '../../Shared/Dal/Http';
+import { useAsync } from '../../Shared/Helpers/UseAsync';
+import { CustomerFormState, customerFormToInput, emptyCustomerForm } from '../Helpers/Customer.helpers';
+import { createCustomer, fetchCustomers } from '../Service/Customer.servise';
+
+export function useCustomers() {
+  const [reloadKey, setReloadKey] = useState(0);
+  const { data, error } = useAsync(fetchCustomers, [reloadKey]);
+  return { customers: data, error, reload: () => setReloadKey((k) => k + 1) };
+}
+
+export function useCustomerForm(onCreated: () => void) {
+  const [values, setValues] = useState<CustomerFormState>(emptyCustomerForm);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  const setField = (field: keyof CustomerFormState, value: string) =>
+    setValues((current) => ({ ...current, [field]: value }));
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const checked = validateCustomerInput(customerFormToInput(values));
+    if ('errors' in checked) return setErrors(checked.errors);
+    setErrors([]);
+    setSaving(true);
+    try {
+      await createCustomer(checked.value);
+      setValues(emptyCustomerForm);
+      onCreated();
+    } catch (err) {
+      setErrors(err instanceof ApiError && err.errors.length ? err.errors : ['שגיאה בשמירה']);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return { values, errors, saving, setField, submit };
+}

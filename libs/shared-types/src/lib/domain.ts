@@ -83,6 +83,15 @@ export interface Customer {
   phone?: string;
 }
 
+export interface CustomerWithBalance extends Customer {
+  balance: number;
+}
+
+export interface CreateCustomerInput {
+  name: string;
+  phone?: string;
+}
+
 export interface Sale {
   id: number;
   seasonId: number;

@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { CreateGoodsReceiptInput, GoodsType, ValidationResult } from './domain';
+import { CreateCustomerInput, CreateGoodsReceiptInput, GoodsType, ValidationResult } from './domain';
 
 export const MAX_RECEIPT_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -41,6 +41,11 @@ export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
     .required(),
 });
 
+export const createCustomerSchema = Joi.object<CreateCustomerInput>({
+  name: Joi.string().trim().min(2).max(100).required(),
+  phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/),
+});
+
 export const seasonIdQuerySchema = Joi.object<{ seasonId: number }>({
   seasonId: Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v)).default(1),
 });
@@ -49,6 +54,8 @@ export const JOI_OPTIONS: Joi.ValidationOptions = { abortEarly: false, convert: 
 
 const FIELD_MESSAGES: Record<string, string> = {
   seasonId: 'חובה לבחור עונה',
+  name: 'שם לקוח חייב להיות 2-100 תווים',
+  phone: 'מספר טלפון לא תקין',
   supplierId: 'חובה לבחור ספק',
   type: 'סוג סחורה חייב להיות רגיל או קונסיגנציה',
   receivedAt: 'תאריך קבלה לא תקין (YYYY-MM-DD)',
@@ -81,3 +88,6 @@ export function validateWithSchema<T>(schema: Joi.Schema<T>, raw: unknown): Vali
 
 export const validateGoodsReceiptInput = (raw: unknown): ValidationResult<CreateGoodsReceiptInput> =>
   validateWithSchema(goodsReceiptSchema, raw);
+
+export const validateCustomerInput = (raw: unknown): ValidationResult<CreateCustomerInput> =>
+  validateWithSchema(createCustomerSchema, raw);

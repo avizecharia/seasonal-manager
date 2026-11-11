@@ -6,6 +6,9 @@ import { DataSource } from 'typeorm';
 import { buildDataSourceOptions } from '../database/data-source';
 import { SeedService } from '../database/seed.service';
 import { ALL_ENTITIES } from '../entities/entities';
+import { CustomerController } from '../Customer/Control/Customer.controll';
+import { CustomerDal } from '../Customer/Dal/Customer.dal';
+import { CustomerService } from '../Customer/Service/Customer.servise';
 import { GoodsReceiptController } from '../GoodsReceipt/Control/GoodsReceipt.controll';
 import { GoodsReceiptDal } from '../GoodsReceipt/Dal/GoodsReceipt.dal';
 import { GoodsReceiptService } from '../GoodsReceipt/Service/GoodsReceipt.servise';
@@ -44,9 +47,9 @@ d('API מול PostgreSQL', () => {
         TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
-      controllers: [SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+      controllers: [CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
       providers: [
-        SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
+        CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
         InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
       ],
     }).compile();
@@ -143,5 +146,36 @@ d('API מול PostgreSQL', () => {
 
   it('הטבלאות עדיין קיימות אחרי ניסיון ה-injection', async () => {
     expect((await inventory(1)).length).toBeGreaterThan(0);
+  });
+
+  describe('לקוחות', () => {
+    const postCustomer = (body: unknown) =>
+      fetch(`${base}/customers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const listCustomers = async () => (await fetch(`${base}/customers`)).json();
+
+    it('יוצר לקוח חדש עם יתרה אפס ומחזיר אותו ברשימה', async () => {
+      const res = await postCustomer({ name: 'דוד לוי', phone: '050-1234567' });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({ name: 'דוד לוי', balance: 0 });
+      expect((await listCustomers()).map((c: { name: string }) => c.name)).toContain('דוד לוי');
+    });
+
+    it('דוחה שם קצר מדי ושדות עודפים לא נשמרים', async () => {
+      expect((await postCustomer({ name: 'א' })).status).toBe(400);
+      const res = await postCustomer({ name: 'שרה כהן', isAdmin: true });
+      expect(Object.keys(await res.json())).not.toContain('isAdmin');
+    });
+
+    it('היתרה = מכירות לפי מחיר בפועל פחות תשלומים, בכל העונות', async () => {
+      const ds = app.get(DataSource);
+      const [{ id: customerId }] = await ds.query(`INSERT INTO customer (name) VALUES ('לקוח יתרה') RETURNING id`);
+      const [box] = await ds.query(`SELECT b.id, p."basePrice" FROM box b JOIN product p ON p.id = b."productId" WHERE b."seasonId" = 1 LIMIT 1`);
+      await ds.query(`INSERT INTO sale ("seasonId","customerId","boxId","mode",quantity) VALUES (1,$1,$2,'on_spot',2)`, [customerId, box.id]);
+      await ds.query(`INSERT INTO sale ("seasonId","customerId","boxId","mode",quantity,"overridePrice") VALUES (1,$1,$2,'on_credit',1,10)`, [customerId, box.id]);
+      await ds.query(`INSERT INTO payment (direction,"customerId",amount,"paidAt") VALUES ('from_customer',$1,50,'2026-09-30')`, [customerId]);
+      const expected = 2 * Number(box.basePrice) + 10 - 50;
+      const found = (await listCustomers()).find((c: { id: number }) => c.id === customerId);
+      expect(found.balance).toBe(expected);
+    });
   });
 });
