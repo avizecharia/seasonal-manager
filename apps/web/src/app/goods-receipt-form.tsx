@@ -23,11 +23,11 @@ export function formToInput(f: {
   return input;
 }
 
-export function GoodsReceiptForm({ onSaved }: { onSaved: (boxes: number) => void }) {
+export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number) => void; season?: Season }) {
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [seasonId, setSeasonId] = useState('');
+  const [seasonId, setSeasonId] = useState(season ? String(season.id) : '');
   const [supplierId, setSupplierId] = useState('');
   const [type, setType] = useState<GoodsType>(GoodsType.Regular);
   const [percent, setPercent] = useState('');
@@ -43,7 +43,7 @@ export function GoodsReceiptForm({ onSaved }: { onSaved: (boxes: number) => void
       .then(([s, sup]) => {
         setSeasons(s);
         setSuppliers(sup);
-        if (s[0]) setSeasonId(String(s[0].id));
+        if (!season && s[0]) setSeasonId(String(s[0].id));
       })
       .catch(() => setLoadError(true));
   }, []);
@@ -80,11 +80,15 @@ export function GoodsReceiptForm({ onSaved }: { onSaved: (boxes: number) => void
   return (
     <form className="form" onSubmit={submit} noValidate>
       <h2>קבלת סחורה</h2>
-      <label>עונה
-        <select value={seasonId} onChange={(e) => setSeasonId(e.target.value)}>
-          {seasons.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      </label>
+      {season ? (
+        <p className="season-fixed">עונה: <strong>{season.name}</strong></p>
+      ) : (
+        <label>עונה
+          <select value={seasonId} onChange={(e) => setSeasonId(e.target.value)}>
+            {seasons.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+      )}
       <label>ספק
         <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
           <option value="">בחר ספק</option>

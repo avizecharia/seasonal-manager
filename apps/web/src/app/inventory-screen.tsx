@@ -10,7 +10,7 @@ export function GoodsBadge({ type }: { type: GoodsType }) {
 }
 
 export function InventoryView({ rows }: { rows: InventoryRow[] }) {
-  if (rows.length === 0) return <div className="status">אין מלאי בעונה הנוכחית</div>;
+  if (rows.length === 0) return <div className="status">אין מלאי בעונה הזו</div>;
   return (
     <>
       <table>
@@ -39,44 +39,22 @@ export function InventoryView({ rows }: { rows: InventoryRow[] }) {
   );
 }
 
-export function InventoryScreen() {
-  const [seasons, setSeasons] = useState<Season[]>([]);
-  const [seasonId, setSeasonId] = useState<number | null>(null);
+export function InventoryScreen({ season }: { season: Season }) {
   const [rows, setRows] = useState<InventoryRow[] | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    fetch('/api/seasons')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
-      .then((list: Season[]) => {
-        setSeasons(list);
-        setSeasonId(list[0]?.id ?? null);
-      })
-      .catch(() => setError(true));
-  }, []);
-
-  useEffect(() => {
-    if (seasonId === null) return;
     setRows(null);
-    fetch(`/api/inventory?seasonId=${seasonId}`)
+    setError(false);
+    fetch(`/api/inventory?seasonId=${season.id}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then(setRows)
       .catch(() => setError(true));
-  }, [seasonId]);
+  }, [season.id]);
 
   return (
     <section>
-      <h2>מלאי</h2>
-      {seasons.length > 0 && (
-        <label className="season-picker">
-          עונה:{' '}
-          <select value={seasonId ?? ''} onChange={(e) => setSeasonId(Number(e.target.value))}>
-            {seasons.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-        </label>
-      )}
+      <h2>מלאי - {season.name}</h2>
       {error && <div className="status error">שגיאה בטעינת המלאי</div>}
       {!error && rows === null && <div className="status">טוען...</div>}
       {rows && <InventoryView rows={rows} />}
