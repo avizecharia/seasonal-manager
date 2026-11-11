@@ -382,4 +382,32 @@ d('API מול PostgreSQL', () => {
       expect((await pay({ ...ok, customerId: 999999 })).status).toBe(404);
     });
   });
+
+  describe('דו"ח לקוח לעונה שעברה', () => {
+    const json = { 'content-type': 'application/json' };
+    const report = (customerId: number, seasonId: number) => fetch(`${base}/customers/${customerId}/last-season-report?seasonId=${seasonId}`);
+
+    it('מחזיר את מכירות העונה של השנה הקודמת באותה קטגוריה, ולא את העונה הנוכחית', async () => {
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח דו"ח' }) })).json()).id as number;
+      const ds = app.get(DataSource);
+      await ds.query(`INSERT INTO season ("categoryId", year, name, "startDate", "endDate", active) SELECT "categoryId", year - 1, 'ארבעת המינים 2025', '2025-09-01', '2025-10-10', false FROM season WHERE id = 1`);
+      const [{ id: lastSeasonId }] = await ds.query(`SELECT id FROM season WHERE name = 'ארבעת המינים 2025'`);
+      const [{ id: boxId }] = await ds.query(`INSERT INTO box ("seasonId", "productId", "goodsReceiptId", "itemCount") SELECT ${lastSeasonId}, "productId", "goodsReceiptId", 10 FROM box WHERE "seasonId" = 1 LIMIT 1 RETURNING id`);
+      await ds.query(`INSERT INTO sale ("seasonId", "customerId", "boxId", mode, quantity, "overridePrice", "pickedUp", "createdAt") VALUES (${lastSeasonId}, ${customerId}, ${boxId}, 'on_spot', 10, 7, true, '2025-09-20')`);
+
+      const res = await report(customerId, 1);
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data).toMatchObject({ customerId, customerName: 'לקוח דו"ח', seasonName: 'ארבעת המינים 2025', totalAmount: 70 });
+      expect(data.sales).toHaveLength(1);
+      expect(data.currentBalance).toBe(70);
+    });
+
+    it('בלי עונה קודמת מחזיר דו"ח ריק, ולקוח או מזהה לא תקינים נדחים', async () => {
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח חדש' }) })).json()).id as number;
+      expect(await (await report(customerId, 2)).json()).toMatchObject({ sales: [], totalAmount: 0 });
+      expect((await report(999999, 1)).status).toBe(404);
+      expect((await fetch(`${base}/customers/x/last-season-report?seasonId=1`)).status).toBe(400);
+    });
+  });
 });

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateCustomerInput } from '@seasonal-manager/shared-types';
-import { CustomerEntity, PaymentEntity, SaleEntity } from '../../entities/entities';
+import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { CustomerTotals } from '../Helpers/Customer.helpers';
 
 @Injectable()
@@ -10,11 +10,29 @@ export class CustomerDal {
   constructor(
     @InjectRepository(CustomerEntity) private readonly customers: Repository<CustomerEntity>,
     @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
+    @InjectRepository(SeasonEntity) private readonly seasons: Repository<SeasonEntity>,
     @InjectRepository(PaymentEntity) private readonly payments: Repository<PaymentEntity>,
   ) {}
 
   findAll() {
     return this.customers.find({ order: { name: 'ASC' } });
+  }
+
+  findById(id: number) {
+    return this.customers.findOneBy({ id });
+  }
+
+  async findPreviousSeason(seasonId: number) {
+    const current = await this.seasons.findOneBy({ id: seasonId });
+    return current ? this.seasons.findOneBy({ categoryId: current.categoryId, year: current.year - 1 }) : null;
+  }
+
+  findSales(customerId: number, seasonId: number) {
+    return this.sales.find({
+      where: { customerId, seasonId },
+      relations: { customer: true, box: { product: true } },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
   }
 
   create(input: CreateCustomerInput) {

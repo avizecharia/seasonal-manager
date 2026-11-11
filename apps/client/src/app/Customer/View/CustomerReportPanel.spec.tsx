@@ -1,0 +1,34 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { SaleMode } from '@seasonal-manager/shared-types';
+import { CustomerReportPanel } from './CustomerReportPanel';
+import { CustomersPage } from './CustomersPage';
+
+const sale = { id: 1, createdAt: '2025-09-20T10:00:00.000Z', customerName: 'דוד', productName: 'לולב', mode: SaleMode.OnSpot, pickedUp: true, quantity: 10, unitPrice: 7, lineTotal: 70 };
+const report = { customerId: 4, customerName: 'דוד', seasonName: 'ארבעת המינים 2025', sales: [sale], totalAmount: 70, currentBalance: 30 };
+const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
+
+describe('דו"ח לקוח', () => {
+  it('מציג את שם העונה הקודמת, המכירות, הסכום והיתרה הנוכחית', () => {
+    render(<CustomerReportPanel report={report} onClose={() => undefined} />);
+    expect(screen.getByText(/ארבעת המינים 2025/)).toBeTruthy();
+    expect(screen.getAllByText('לולב').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/70/).length).toBeGreaterThan(0);
+  });
+
+  it('בלי עונה קודמת מציג הודעה במקום טבלה', () => {
+    render(<CustomerReportPanel report={{ ...report, seasonName: undefined, sales: [], totalAmount: 0 }} onClose={() => undefined} />);
+    expect(screen.getByText('לא נמצאה עונה מאותה קטגוריה בשנה הקודמת.')).toBeTruthy();
+  });
+
+  it('לחיצה על כפתור הדו"ח בטבלת הלקוחות פותחת את הדו"ח של אותו לקוח לפי העונה הנוכחית', async () => {
+    const urls: string[] = [];
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify(String(url).includes('last-season') ? report : [{ id: 4, name: 'דוד', balance: 30, pendingChecks: 0 }]));
+    }) as unknown as typeof fetch;
+    render(<CustomersPage season={season} />);
+    fireEvent.click((await screen.findAllByText('דו"ח עונה קודמת'))[0]);
+    expect(await screen.findByRole('region', { name: 'דו״ח לקוח' })).toBeTruthy();
+    expect(urls).toContain('/api/customers/4/last-season-report?seasonId=1');
+  });
+});

@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { CreateCustomerInput, CustomerWithBalance } from '@seasonal-manager/shared-types';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { CreateCustomerInput, CustomerSeasonReport, CustomerWithBalance } from '@seasonal-manager/shared-types';
 import { CustomerDal } from '../Dal/Customer.dal';
 import { todayInIsrael } from '../../Payment/Helpers/Payment.helpers';
-import { toCustomerWithBalance } from '../Helpers/Customer.helpers';
+import { toSaleRow } from '../../Sale/Helpers/Sale.helpers';
+import { toCustomerReport, toCustomerWithBalance } from '../Helpers/Customer.helpers';
 
 @Injectable()
 export class CustomerService {
@@ -16,6 +17,14 @@ export class CustomerService {
       this.dal.paymentsTotals(todayInIsrael()),
     ]);
     return customers.map((customer) => toCustomerWithBalance(customer, salesTotals, paymentsTotals, pendingChecks));
+  }
+
+  async lastSeasonReport(customerId: number, currentSeasonId: number): Promise<CustomerSeasonReport> {
+    const customer = (await this.listWithBalances()).find((c) => c.id === customerId);
+    if (!customer) throw new NotFoundException('הלקוח לא נמצא');
+    const previous = await this.dal.findPreviousSeason(currentSeasonId);
+    const sales = previous ? (await this.dal.findSales(customerId, previous.id)).map(toSaleRow) : [];
+    return toCustomerReport(customer, previous?.name, sales);
   }
 
   async create(input: CreateCustomerInput): Promise<CustomerWithBalance> {

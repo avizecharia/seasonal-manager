@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { CreateCustomerInput, createCustomerSchema } from '@seasonal-manager/shared-types';
+import { idParam, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
 import { CUSTOMER_ROUTE } from '../Route/Customer.route';
 import { CustomerService } from '../Service/Customer.servise';
@@ -11,6 +12,11 @@ export class CustomerController {
   @Get()
   list() {
     return this.service.listWithBalances();
+  }
+
+  @Get(':id/last-season-report')
+  lastSeasonReport(@Param(idParam) p: { id: number }, @Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.lastSeasonReport(p.id, q.seasonId);
   }
 
   @Post()
