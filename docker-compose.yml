@@ -1,0 +1,14 @@
+# מסד PostgreSQL מקומי לפיתוח. הרצה: docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: seasonal
+      POSTGRES_PASSWORD: seasonal_dev_only   # סיסמת פיתוח מקומי בלבד
+      POSTGRES_DB: seasonal
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

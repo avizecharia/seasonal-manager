@@ -2,7 +2,7 @@
 
 מערכת ניהול לעסק סיטונאי של ארבעת המינים, מצות ומוצרי חג נוספים. ממשק בעברית (RTL), עובד בטלפון ובמחשב.
 
-**שלב נוכחי:** שלד הפרויקט ומסך אחד עובד - מלאי (נתוני דמה).
+**שלב נוכחי (2):** PostgreSQL אמיתי עם מיגרציות ו-seed, מסך מלאי מחובר למסד, וטופס קבלת סחורה (רגילה / קונסיגנציה עם אחוז לכל קבלה) שיוצר קרטונים.
 
 ## מבנה
 - `apps/web` - React + TypeScript (Vite)
@@ -13,11 +13,20 @@
 ## מודל הנתונים
 קטגוריית מוצרים, עונה (קטגוריה + שנה, למשל "מצות 2026"), ספק, מוצר (שייך לקטגוריה; בארבעת המינים: מין + דרגה), קרטון, קבלת סחורה (רגילה או קונסיגנציה עם אחוז), לקוח, מכירה (במקום / הזמנה מראש / באשראי, עם דריסת מחיר), תשלום (לקוחות וספקים עד 90 יום). מלאי ומכירות שייכים לעונה; לקוחות, ספקים ויתרות חוצים עונות. הטיפוסים ב-`libs/shared-types`, ישויות TypeORM ב-`apps/api/src/app/entities`.
 
+## מסד נתונים
+צריך PostgreSQL. שלוש דרכים, כולן חינמיות:
+1. **Docker:** `docker compose up -d` (משתמש ב-`docker-compose.yml`).
+2. **בלי Docker:** `npm run db:embedded` (PostgreSQL מקומי לפיתוח, משאיר חלון פתוח).
+3. **ענן, Neon (שכבה חינמית):** נרשמים ב-neon.tech, יוצרים פרויקט, מעתיקים את ה-connection string.
+
+מגדירים משתנה סביבה `DATABASE_URL` (דוגמאות ב-`.env.example`). בהפעלה הראשונה השרת מריץ את המיגרציות לבד וטוען נתוני דמה למסד ריק (כבוי עם `SEED_DEMO=false`). אין סיסמאות בקוד: בלי הגדרה השרת נעצר עם הודעה ברורה.
+
 ## הרצה
 דרישות: Node 20+ ו-npm.
 
 ```bash
 npm install
+export DATABASE_URL=postgres://seasonal:seasonal_dev_only@localhost:5432/seasonal
 npx nx serve api    # http://localhost:3000/api/inventory
 npx nx serve web    # http://localhost:4200 (מעביר /api ל-3000)
 ```
@@ -27,6 +36,9 @@ npx nx serve web    # http://localhost:4200 (מעביר /api ל-3000)
 ```bash
 npx nx run-many -t build,test
 ```
+בדיקות האינטגרציה מול PostgreSQL רצות רק כש-`DATABASE_URL` מוגדר (כל אחת בסכמה זמנית משלה שנמחקת בסוף). בלי המשתנה הן מדולגות.
 
-## PostgreSQL
-עדיין לא מחובר. הישויות מוגדרות, והחיבור הוא שלב 2 בתוכנית (`docs/plan.md`). אפשר להשתמש בשכבה חינמית כמו Neon או Supabase.
+## API
+- `GET /api/seasons`, `GET /api/suppliers`, `GET /api/products?seasonId=`
+- `GET /api/inventory?seasonId=`
+- `POST /api/goods-receipts` - יוצר קבלה וקרטונים בטרנזקציה. הוולידציה משותפת לשרת ולטופס (`libs/shared-types`).

@@ -19,6 +19,16 @@ export class InventoryController {
     return this.inventory.seasons();
   }
 
+  @Get('suppliers')
+  suppliers() {
+    return this.inventory.suppliers();
+  }
+
+  @Get('products')
+  products(@Query('seasonId') seasonId?: string) {
+    return this.inventory.productsForSeason(parseSeasonId(seasonId));
+  }
+
   @Get('inventory')
   list(@Query('seasonId') seasonId?: string) {
     return this.inventory.list(parseSeasonId(seasonId));

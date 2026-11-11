@@ -1,14 +1,23 @@
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
 import { Grade, GoodsType, PaymentDirection, SaleMode, Species } from '@seasonal-manager/shared-types';
 
-@Entity() export class ProductCategoryEntity {
+/** PostgreSQL מחזיר numeric כמחרוזת; ממירים למספר. */
+const num: ValueTransformer = {
+  to: (v?: number | null) => v,
+  from: (v?: string | null) => (v === null || v === undefined ? v : Number(v)),
+};
+
+@Entity('product_category')
+export class ProductCategoryEntity {
   @PrimaryGeneratedColumn() id!: number;
   @Column() name!: string;
 }
 
-@Entity() export class SeasonEntity {
+@Entity('season')
+export class SeasonEntity {
   @PrimaryGeneratedColumn() id!: number;
-  @ManyToOne(() => ProductCategoryEntity) category!: ProductCategoryEntity;
+  @Column() categoryId!: number;
+  @ManyToOne(() => ProductCategoryEntity) @JoinColumn({ name: 'categoryId' }) category!: ProductCategoryEntity;
   @Column() year!: number;
   @Column() name!: string;
   @Column({ type: 'date' }) startDate!: string;
@@ -16,68 +25,86 @@ import { Grade, GoodsType, PaymentDirection, SaleMode, Species } from '@seasonal
   @Column({ default: false }) active!: boolean;
 }
 
-@Entity() export class SupplierEntity {
+@Entity('supplier')
+export class SupplierEntity {
   @PrimaryGeneratedColumn() id!: number;
   @Column() name!: string;
-  @Column({ nullable: true }) phone?: string;
+  @Column({ type: 'varchar', nullable: true }) phone?: string | null;
 }
 
-@Entity() export class ProductEntity {
+@Entity('product')
+export class ProductEntity {
   @PrimaryGeneratedColumn() id!: number;
-  @ManyToOne(() => ProductCategoryEntity) category!: ProductCategoryEntity;
+  @Column() categoryId!: number;
+  @ManyToOne(() => ProductCategoryEntity) @JoinColumn({ name: 'categoryId' }) category!: ProductCategoryEntity;
   @Column() name!: string;
-  @Column({ type: 'enum', enum: Species, nullable: true }) species?: Species;
-  @Column({ type: 'enum', enum: Grade, nullable: true }) grade?: Grade;
-  @Column({ type: 'numeric', precision: 10, scale: 2 }) basePrice!: number;
+  @Column({ type: 'varchar', nullable: true }) species?: Species | null;
+  @Column({ type: 'varchar', nullable: true }) grade?: Grade | null;
+  @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) basePrice!: number;
 }
 
-@Entity() export class GoodsReceiptEntity {
+@Entity('goods_receipt')
+export class GoodsReceiptEntity {
   @PrimaryGeneratedColumn() id!: number;
-  @ManyToOne(() => SeasonEntity) season!: SeasonEntity;
-  @ManyToOne(() => SupplierEntity) supplier!: SupplierEntity;
-  @Column({ type: 'enum', enum: GoodsType }) type!: GoodsType;
-  @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true }) consignmentPercent?: number;
-  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true }) unitCost?: number;
+  @Column() seasonId!: number;
+  @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
+  @Column() supplierId!: number;
+  @ManyToOne(() => SupplierEntity) @JoinColumn({ name: 'supplierId' }) supplier!: SupplierEntity;
+  @Column({ type: 'varchar' }) type!: GoodsType;
+  @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
   @Column({ type: 'date' }) receivedAt!: string;
 }
 
-@Entity() export class BoxEntity {
+@Entity('box')
+export class BoxEntity {
   @PrimaryGeneratedColumn() id!: number;
-  @ManyToOne(() => SeasonEntity) season!: SeasonEntity;
-  @ManyToOne(() => ProductEntity) product!: ProductEntity;
-  @ManyToOne(() => GoodsReceiptEntity) goodsReceipt!: GoodsReceiptEntity;
+  @Column() seasonId!: number;
+  @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
+  @Column() productId!: number;
+  @ManyToOne(() => ProductEntity) @JoinColumn({ name: 'productId' }) product!: ProductEntity;
+  @Column() goodsReceiptId!: number;
+  @ManyToOne(() => GoodsReceiptEntity) @JoinColumn({ name: 'goodsReceiptId' }) goodsReceipt!: GoodsReceiptEntity;
   @Column() itemCount!: number;
 }
 
-@Entity() export class CustomerEntity {
+@Entity('customer')
+export class CustomerEntity {
   @PrimaryGeneratedColumn() id!: number;
   @Column() name!: string;
-  @Column({ nullable: true }) phone?: string;
+  @Column({ type: 'varchar', nullable: true }) phone?: string | null;
 }
 
-@Entity() export class SaleEntity {
+@Entity('sale')
+export class SaleEntity {
   @PrimaryGeneratedColumn() id!: number;
-  @ManyToOne(() => SeasonEntity) season!: SeasonEntity;
-  @ManyToOne(() => CustomerEntity) customer!: CustomerEntity;
-  @ManyToOne(() => BoxEntity) box!: BoxEntity;
-  @Column({ type: 'enum', enum: SaleMode }) mode!: SaleMode;
+  @Column() seasonId!: number;
+  @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
+  @Column() customerId!: number;
+  @ManyToOne(() => CustomerEntity) @JoinColumn({ name: 'customerId' }) customer!: CustomerEntity;
+  @Column() boxId!: number;
+  @ManyToOne(() => BoxEntity) @JoinColumn({ name: 'boxId' }) box!: BoxEntity;
+  @Column({ type: 'varchar' }) mode!: SaleMode;
   @Column() quantity!: number;
-  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true }) overridePrice?: number;
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) overridePrice?: number | null;
   @Column({ default: false }) pickedUp!: boolean;
   @Column({ type: 'timestamp' }) createdAt!: Date;
 }
 
-@Entity() export class PaymentEntity {
+@Entity('payment')
+export class PaymentEntity {
   @PrimaryGeneratedColumn() id!: number;
-  @Column({ type: 'enum', enum: PaymentDirection }) direction!: PaymentDirection;
-  @ManyToOne(() => CustomerEntity, { nullable: true }) customer?: CustomerEntity;
-  @ManyToOne(() => SupplierEntity, { nullable: true }) supplier?: SupplierEntity;
-  @Column({ type: 'numeric', precision: 10, scale: 2 }) amount!: number;
+  @Column({ type: 'varchar' }) direction!: PaymentDirection;
+  @Column({ type: 'int', nullable: true }) customerId?: number | null;
+  @ManyToOne(() => CustomerEntity, { nullable: true }) @JoinColumn({ name: 'customerId' }) customer?: CustomerEntity | null;
+  @Column({ type: 'int', nullable: true }) supplierId?: number | null;
+  @ManyToOne(() => SupplierEntity, { nullable: true }) @JoinColumn({ name: 'supplierId' }) supplier?: SupplierEntity | null;
+  @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) amount!: number;
   @Column({ type: 'date' }) paidAt!: string;
-  @Column({ type: 'date', nullable: true }) dueDate?: string;
+  @Column({ type: 'date', nullable: true }) dueDate?: string | null;
 }
 
 export const ALL_ENTITIES = [
-  ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, GoodsReceiptEntity, BoxEntity,
-  CustomerEntity, SaleEntity, PaymentEntity,
+  ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, GoodsReceiptEntity,
+  BoxEntity, CustomerEntity, SaleEntity, PaymentEntity,
 ];
