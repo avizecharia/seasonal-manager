@@ -1,0 +1,46 @@
+import { FormEvent, useState } from 'react';
+import { CreatedSale, Season, validateSaleInput } from '@seasonal-manager/shared-types';
+import { fetchCustomers } from '../../Customer/Service/Customer.servise';
+import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
+import { ApiError } from '../../Shared/Dal/Http';
+import { useAsync } from '../../Shared/Helpers/UseAsync';
+import { SaleLineState, emptySaleLine, saleFormToInput } from '../Helpers/Sale.helpers';
+import { createSale } from '../Service/Sale.servise';
+
+export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void) {
+  const [reloadKey, setReloadKey] = useState(0);
+  const customers = useAsync(fetchCustomers, []);
+  const inventory = useAsync(() => fetchInventory(season.id), [season.id, reloadKey]);
+  const [customerId, setCustomerId] = useState('');
+  const [lines, setLines] = useState<SaleLineState[]>([emptySaleLine()]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  const setLine = (index: number, patch: Partial<SaleLineState>) =>
+    setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
+  const addLine = () => setLines((current) => [...current, emptySaleLine()]);
+  const removeLine = (index: number) => setLines((current) => current.filter((_, i) => i !== index));
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const checked = validateSaleInput(saleFormToInput({ seasonId: season.id, customerId, lines }));
+    if ('errors' in checked) return setErrors(checked.errors);
+    setErrors([]);
+    setSaving(true);
+    try {
+      const sale = await createSale(checked.value);
+      setLines([emptySaleLine()]);
+      setReloadKey((k) => k + 1);
+      onSaved(sale);
+    } catch (err) {
+      setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה בשמירה']);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return {
+    customers: customers.data, rows: inventory.data, loadError: customers.error || inventory.error,
+    customerId, setCustomerId, lines, setLine, addLine, removeLine, errors, saving, submit,
+  };
+}

@@ -11,6 +11,3 @@ export function customerFormToInput({ name, phone }: CustomerFormState): CreateC
   const trimmedPhone = phone.trim();
   return trimmedPhone ? { name: name.trim(), phone: trimmedPhone } : { name: name.trim() };
 }
-
-export const formatBalance = (balance: number) =>
-  balance.toLocaleString('he-IL', { style: 'currency', currency: 'ILS' });

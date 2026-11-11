@@ -87,6 +87,24 @@ export interface CustomerWithBalance extends Customer {
   balance: number;
 }
 
+export interface SaleLineInput {
+  boxId: number;
+  quantity: number;
+  overridePrice?: number;
+}
+
+export interface CreateSaleInput {
+  seasonId: number;
+  customerId: number;
+  mode: SaleMode;
+  lines: SaleLineInput[];
+}
+
+export interface CreatedSale {
+  linesSaved: number;
+  total: number;
+}
+
 export interface CreateCustomerInput {
   name: string;
   phone?: string;
@@ -119,6 +137,7 @@ export interface InventoryRow {
   productName: string;
   gradeLabel?: string;
   itemCount: number;
+  unitPrice: number;
   goodsType: GoodsType;
   supplierName: string;
 }

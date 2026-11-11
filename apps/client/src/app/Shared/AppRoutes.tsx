@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { Season } from '@seasonal-manager/shared-types';
+import { SaleForm } from '../Sale/View/SaleForm';
+import { SALE_PATH } from '../Sale/Route/Sale.route';
 import { CustomersPage } from '../Customer/View/CustomersPage';
 import { CUSTOMERS_PATH } from '../Customer/Route/Customer.route';
 import { GoodsReceiptForm } from '../GoodsReceipt/View/GoodsReceiptForm';
@@ -9,11 +11,12 @@ import { GOODS_RECEIPT_PATH } from '../GoodsReceipt/Route/GoodsReceipt.route';
 import { INVENTORY_PATH } from '../Inventory/Route/Inventory.route';
 import { SEASON_PATH } from '../Season/Route/Season.route';
 
-export function AppRoutes({ season, onChoose, notice, onSaved }: {
+export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
   season: Season | null;
   onChoose: (s: Season) => void;
   notice: string;
   onSaved: (boxes: number) => void;
+  onSaleSaved: (total: number) => void;
 }) {
   const navigate = useNavigate();
   if (!season) {
@@ -33,6 +36,7 @@ export function AppRoutes({ season, onChoose, notice, onSaved }: {
           path={GOODS_RECEIPT_PATH()}
           element={<GoodsReceiptForm season={season} onSaved={(n) => { onSaved(n); navigate(INVENTORY_PATH(season.id)); }} />}
         />
+        <Route path={SALE_PATH()} element={<SaleForm season={season} onSaved={(sale) => onSaleSaved(sale.total)} />} />
         <Route path={CUSTOMERS_PATH} element={<CustomersPage />} />
         <Route path="*" element={<Navigate to={INVENTORY_PATH(season.id)} replace />} />
       </Routes>

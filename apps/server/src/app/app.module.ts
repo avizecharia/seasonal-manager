@@ -6,6 +6,9 @@ import { ALL_ENTITIES } from './entities/entities';
 import { CustomerController } from './Customer/Control/Customer.controll';
 import { CustomerDal } from './Customer/Dal/Customer.dal';
 import { CustomerService } from './Customer/Service/Customer.servise';
+import { SaleController } from './Sale/Control/Sale.controll';
+import { SaleDal } from './Sale/Dal/Sale.dal';
+import { SaleService } from './Sale/Service/Sale.servise';
 import { GoodsReceiptController } from './GoodsReceipt/Control/GoodsReceipt.controll';
 import { GoodsReceiptDal } from './GoodsReceipt/Dal/GoodsReceipt.dal';
 import { GoodsReceiptService } from './GoodsReceipt/Service/GoodsReceipt.servise';
@@ -24,9 +27,9 @@ import { SupplierService } from './Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+  controllers: [SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
   providers: [
-    CustomerService, CustomerDal,
+    SaleService, SaleDal, CustomerService, CustomerDal,
     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
     InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
   ],
