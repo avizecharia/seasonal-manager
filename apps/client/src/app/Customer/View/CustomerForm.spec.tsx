@@ -16,7 +16,7 @@ describe('CustomerForm', () => {
 
   it('שולח לקוח תקין ומדווח על יצירה', async () => {
     const created = vi.fn();
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ id: 1, name: 'דוד', balance: 0 }), { status: 201 }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ id: 1, name: 'דוד', pendingChecks: 0, balance: 0 }), { status: 201 }));
     render(<CustomerForm onCreated={created} />);
     fireEvent.change(screen.getByLabelText(/שם/), { target: { value: 'דוד' } });
     fireEvent.click(screen.getByRole('button', { name: 'הוסף לקוח' }));

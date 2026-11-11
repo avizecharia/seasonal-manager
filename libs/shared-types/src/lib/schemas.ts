@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { CreateCustomerInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, SaleMode, Species, ValidationResult } from './domain';
+import { CreateCustomerInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -46,6 +46,18 @@ export const createCustomerSchema = Joi.object<CreateCustomerInput>({
   phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/),
 });
 
+const isoDate = () => Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate);
+
+const notBeforePaidAt = (value: string, helpers: Joi.CustomHelpers) =>
+  value >= helpers.state.ancestors[0].paidAt ? value : helpers.error('any.invalid');
+
+export const createPaymentSchema = Joi.object<CreatePaymentInput>({
+  customerId: id(),
+  amount: Joi.number().greater(0).max(10_000_000).required(),
+  paidAt: isoDate().required(),
+  dueDate: isoDate().custom(notBeforePaidAt),
+});
+
 export const createSaleSchema = Joi.object<CreateSaleInput>({
   seasonId: id(),
   customerId: id(),
@@ -70,6 +82,10 @@ const queryId = () => Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: strin
 
 export const seasonIdQuerySchema = Joi.object<{ seasonId: number }>({
   seasonId: queryId().default(1),
+});
+
+export const customerIdQuerySchema = Joi.object<{ customerId?: number }>({
+  customerId: queryId(),
 });
 
 export const productQuerySchema = Joi.object<{ seasonId: number; supplierId?: number }>({
@@ -97,6 +113,9 @@ const FIELD_MESSAGES: Record<string, string> = {
   phone: 'מספר טלפון לא תקין',
   supplierId: 'חובה לבחור ספק',
   type: 'סוג סחורה חייב להיות רגיל או קונסיגנציה',
+  amount: 'סכום חייב להיות מספר חיובי',
+  paidAt: 'תאריך תשלום לא תקין (YYYY-MM-DD)',
+  dueDate: 'תאריך פירעון חייב להיות תאריך תקין, לא לפני תאריך התשלום',
   receivedAt: 'תאריך קבלה לא תקין (YYYY-MM-DD)',
   productId: 'חובה לבחור מוצר',
   customerId: 'חובה לבחור לקוח',
@@ -135,6 +154,9 @@ export const validateGoodsReceiptInput = (raw: unknown): ValidationResult<Create
 
 export const validateCustomerInput = (raw: unknown): ValidationResult<CreateCustomerInput> =>
   validateWithSchema(createCustomerSchema, raw);
+
+export const validatePaymentInput = (raw: unknown): ValidationResult<CreatePaymentInput> =>
+  validateWithSchema(createPaymentSchema, raw);
 
 export const validateSaleInput = (raw: unknown): ValidationResult<CreateSaleInput> =>
   validateWithSchema(createSaleSchema, raw);
