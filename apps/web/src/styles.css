@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; font-family: 'Segoe UI', Arial, 'Noto Sans Hebrew', sans-serif; background: var(--bg); color: #1b1b1b; }
 .app-header { background: var(--green); color: #fff; padding: 14px 16px; font-size: 1.2rem; font-weight: 700; }
-.container { max-width: 960px; margin: 0 auto; padding: 16px; }
+.container { width: 100%; max-width: none; margin: 0; padding: 16px 16px; }
 h2 { margin: 0 0 12px; }
 .status { padding: 24px; text-align: center; color: #555; }
 .status.error { color: #b00020; }
@@ -47,3 +47,15 @@ button.link { background: none; border: 0; color: #b00020; cursor: pointer; }
 .season-fixed { margin: 0 0 12px; }
 .app-header .link { color: #fff; }
 .season-picker select { width: 100%; margin-top: 6px; font-size: 1.1rem; padding: 12px; }
+.th-sort { background: none; border: 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer; padding: 0; }
+
+/* מסכים רחבים: פריסה מלאה, ריווח גדול יותר. טלפון: עמודה צרה (ראו media למעלה). */
+@media (min-width: 900px) {
+  .app-header { padding: 16px 32px; }
+  .container { padding: 24px 32px; }
+  .tabs { padding: 0 32px; }
+  .tabs button { flex: none; padding: 12px 28px; }
+  th, td { padding: 12px 16px; }
+  .season-picker select { max-width: 420px; }
+  .form { max-width: 720px; }
+}

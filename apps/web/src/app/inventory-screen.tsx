@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DataTable, Column } from './ui/data-table';
 import { GOODS_TYPE_LABELS, GoodsType, InventoryRow, Season } from '@seasonal-manager/shared-types';
 
 export function GoodsBadge({ type }: { type: GoodsType }) {
@@ -9,34 +10,22 @@ export function GoodsBadge({ type }: { type: GoodsType }) {
   );
 }
 
+const inventoryColumns: Column<InventoryRow>[] = [
+  {
+    key: 'product',
+    header: 'מוצר',
+    primary: true,
+    sortValue: (r) => r.productName,
+    render: (r) => r.productName,
+  },
+  { key: 'grade', header: 'דרגה', sortValue: (r) => r.gradeLabel ?? '', render: (r) => r.gradeLabel ?? '-' },
+  { key: 'count', header: 'כמות בקרטון', sortValue: (r) => r.itemCount, render: (r) => r.itemCount },
+  { key: 'type', header: 'סוג סחורה', badge: true, render: (r) => <GoodsBadge type={r.goodsType} /> },
+  { key: 'supplier', header: 'ספק', sortValue: (r) => r.supplierName, render: (r) => r.supplierName },
+];
+
 export function InventoryView({ rows }: { rows: InventoryRow[] }) {
-  if (rows.length === 0) return <div className="status">אין מלאי בעונה הזו</div>;
-  return (
-    <>
-      <table>
-        <thead>
-          <tr><th>מוצר</th><th>דרגה</th><th>כמות בקרטון</th><th>סוג סחורה</th><th>ספק</th></tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.boxId}>
-              <td>{r.productName}</td><td>{r.gradeLabel ?? '-'}</td><td>{r.itemCount}</td>
-              <td><GoodsBadge type={r.goodsType} /></td><td>{r.supplierName}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="cards">
-        {rows.map((r) => (
-          <div className="card" key={r.boxId}>
-            <div className="top"><span>{r.productName}{r.gradeLabel ? ` - ${r.gradeLabel}` : ''}</span><GoodsBadge type={r.goodsType} /></div>
-            <div className="row"><span>כמות בקרטון</span><span>{r.itemCount}</span></div>
-            <div className="row"><span>ספק</span><span>{r.supplierName}</span></div>
-          </div>
-        ))}
-      </div>
-    </>
-  );
+  return <DataTable columns={inventoryColumns} rows={rows} rowKey={(r) => r.boxId} emptyText="אין מלאי בעונה הזו" />;
 }
 
 export function InventoryScreen({ season }: { season: Season }) {
