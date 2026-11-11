@@ -9,6 +9,9 @@ import { ALL_ENTITIES } from '../entities/entities';
 import { CustomerController } from '../Customer/Control/Customer.controll';
 import { CustomerDal } from '../Customer/Dal/Customer.dal';
 import { CustomerService } from '../Customer/Service/Customer.servise';
+import { SaleController } from '../Sale/Control/Sale.controll';
+import { SaleDal } from '../Sale/Dal/Sale.dal';
+import { SaleService } from '../Sale/Service/Sale.servise';
 import { GoodsReceiptController } from '../GoodsReceipt/Control/GoodsReceipt.controll';
 import { GoodsReceiptDal } from '../GoodsReceipt/Dal/GoodsReceipt.dal';
 import { GoodsReceiptService } from '../GoodsReceipt/Service/GoodsReceipt.servise';
@@ -47,9 +50,9 @@ d('API מול PostgreSQL', () => {
         TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
-      controllers: [CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+      controllers: [SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
       providers: [
-        CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
+        SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
         InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
       ],
     }).compile();
@@ -176,6 +179,52 @@ d('API מול PostgreSQL', () => {
       const expected = 2 * Number(box.basePrice) + 10 - 50;
       const found = (await listCustomers()).find((c: { id: number }) => c.id === customerId);
       expect(found.balance).toBe(expected);
+    });
+  });
+
+  describe('מכירה בחנות', () => {
+    const postSale = (body: unknown) =>
+      fetch(`${base}/sales`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const newCustomer = async () => {
+      const res = await fetch(`${base}/customers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'קונה בחנות' }) });
+      return (await res.json()).id as number;
+    };
+    const rowOf = async (boxId: number) => (await inventory(1)).find((r: { boxId: number }) => r.boxId === boxId);
+
+    it('מכירה מורידה מהמלאי, מחשבת סכום עם מחיר חריג ומחזירה אותו', async () => {
+      const customerId = await newCustomer();
+      const [before] = await inventory(1);
+      const res = await postSale({
+        seasonId: 1, customerId, mode: 'on_spot',
+        lines: [{ boxId: before.boxId, quantity: 2 }, { boxId: before.boxId, quantity: 1, overridePrice: 10 }],
+      });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ linesSaved: 2, total: 2 * before.unitPrice + 10 });
+      expect((await rowOf(before.boxId)).itemCount).toBe(before.itemCount - 3);
+    });
+
+    it('מכירה מעבר למלאי נדחית ולא משנה כלום', async () => {
+      const customerId = await newCustomer();
+      const [row] = await inventory(1);
+      const res = await postSale({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: row.boxId, quantity: row.itemCount + 1 }] });
+      expect(res.status).toBe(400);
+      expect((await rowOf(row.boxId)).itemCount).toBe(row.itemCount);
+    });
+
+    it('פריט מעונה אחרת, לקוח לא קיים וסוג מכירה לא נתמך נדחים', async () => {
+      const customerId = await newCustomer();
+      const [other] = await inventory(2);
+      expect((await postSale({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: other.boxId, quantity: 1 }] })).status).toBe(404);
+      expect((await postSale({ seasonId: 1, customerId: 999999, mode: 'on_spot', lines: [{ boxId: 1, quantity: 1 }] })).status).toBe(404);
+      expect((await postSale({ seasonId: 1, customerId, mode: 'on_credit', lines: [{ boxId: 1, quantity: 1 }] })).status).toBe(400);
+    });
+
+    it('שורות כפולות על אותו פריט נבדקות יחד מול המלאי', async () => {
+      const customerId = await newCustomer();
+      const [row] = await inventory(1);
+      const half = Math.ceil(row.itemCount / 2) + 1;
+      const res = await postSale({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: row.boxId, quantity: half }, { boxId: row.boxId, quantity: half }] });
+      expect(res.status).toBe(400);
     });
   });
 });

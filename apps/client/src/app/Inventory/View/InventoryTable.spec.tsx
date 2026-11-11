@@ -3,7 +3,7 @@ import { GoodsType, InventoryRow } from '@seasonal-manager/shared-types';
 import { InventoryView } from './InventoryTable';
 
 const rows: InventoryRow[] = [
-  { boxId: 1, productName: 'אתרוג', gradeLabel: 'מהודר', itemCount: 12, goodsType: GoodsType.Consignment, supplierName: 'ספק א' },
+  { boxId: 1, productName: 'אתרוג', gradeLabel: 'מהודר', itemCount: 12, unitPrice: 120, goodsType: GoodsType.Consignment, supplierName: 'ספק א' },
 ];
 
 describe('InventoryView', () => {

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Season } from '@seasonal-manager/shared-types';
 import { useSeasonSession } from './Season/Control/Season.controll';
+import { SALE_PATH } from './Sale/Route/Sale.route';
+import { formatMoney } from './Shared/Helpers/Money.helpers';
 import { CUSTOMERS_PATH } from './Customer/Route/Customer.route';
 import { GOODS_RECEIPT_PATH } from './GoodsReceipt/Route/GoodsReceipt.route';
 import { INVENTORY_PATH } from './Inventory/Route/Inventory.route';
@@ -34,6 +36,7 @@ export function App() {
         <nav className="tabs">
           <NavLink to={INVENTORY_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מלאי</NavLink>
           <NavLink to={GOODS_RECEIPT_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>קבלת סחורה</NavLink>
+          <NavLink to={SALE_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מכירה</NavLink>
           <NavLink to={CUSTOMERS_PATH} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>לקוחות</NavLink>
         </nav>
       )}
@@ -43,6 +46,7 @@ export function App() {
           onChoose={pick}
           notice={notice}
           onSaved={(boxes) => setNotice(`הקבלה נשמרה: נוספו ${boxes} קרטונים למלאי`)}
+          onSaleSaved={(total) => setNotice(`המכירה נשמרה, סה"כ ${formatMoney(total)}`)}
         />
       </main>
     </>

@@ -1,7 +1,7 @@
 import * as Joi from 'joi';
-import { CreateCustomerInput, CreateGoodsReceiptInput, GoodsType, ValidationResult } from './domain';
+import { CreateCustomerInput, CreateGoodsReceiptInput, CreateSaleInput, GoodsType, SaleMode, ValidationResult } from './domain';
 
-export const MAX_RECEIPT_LINES = 100;
+export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
 export const MAX_ITEMS_PER_BOX = 10000;
 const MAX_ID = 1_000_000_000;
@@ -37,13 +37,30 @@ export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
       })
     )
     .min(1)
-    .max(MAX_RECEIPT_LINES)
+    .max(MAX_LINES)
     .required(),
 });
 
 export const createCustomerSchema = Joi.object<CreateCustomerInput>({
   name: Joi.string().trim().min(2).max(100).required(),
   phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/),
+});
+
+export const createSaleSchema = Joi.object<CreateSaleInput>({
+  seasonId: id(),
+  customerId: id(),
+  mode: Joi.string().valid(SaleMode.OnSpot).required(),
+  lines: Joi.array()
+    .items(
+      Joi.object({
+        boxId: id(),
+        quantity: Joi.number().integer().min(1).max(MAX_ITEMS_PER_BOX).required(),
+        overridePrice: Joi.number().min(0).max(1_000_000),
+      })
+    )
+    .min(1)
+    .max(MAX_LINES)
+    .required(),
 });
 
 export const seasonIdQuerySchema = Joi.object<{ seasonId: number }>({
@@ -60,6 +77,11 @@ const FIELD_MESSAGES: Record<string, string> = {
   type: 'סוג סחורה חייב להיות רגיל או קונסיגנציה',
   receivedAt: 'תאריך קבלה לא תקין (YYYY-MM-DD)',
   productId: 'חובה לבחור מוצר',
+  customerId: 'חובה לבחור לקוח',
+  mode: 'סוג המכירה לא נתמך',
+  boxId: 'חובה לבחור פריט מהמלאי',
+  quantity: `כמות חייבת להיות 1-${MAX_ITEMS_PER_BOX}`,
+  overridePrice: 'מחיר לא תקין',
   boxCount: `מספר קרטונים חייב להיות 1-${MAX_BOXES_PER_LINE}`,
   itemsPerBox: `כמות בקרטון חייבת להיות 1-${MAX_ITEMS_PER_BOX}`,
 };
@@ -72,7 +94,8 @@ function hebrewMessage(d: Joi.ValidationErrorItem): string {
   if (first === 'unitCost') return forbidden ? 'בקונסיגנציה אין מחיר קנייה' : 'מחיר קנייה לא תקין';
   if (first === 'lines') {
     if (typeof second === 'number') return `שורה ${second + 1}: ${FIELD_MESSAGES[String(d.path[2])] ?? 'שורה לא תקינה'}`;
-    return d.type === 'array.max' ? `מקסימום ${MAX_RECEIPT_LINES} שורות בקבלה` : 'חובה לפחות שורה אחת';
+    if (d.type === 'array.max') return `מקסימום ${MAX_LINES} שורות`;
+    return 'חובה לפחות שורה אחת';
   }
   return FIELD_MESSAGES[String(first)] ?? 'קלט לא תקין';
 }
@@ -91,3 +114,6 @@ export const validateGoodsReceiptInput = (raw: unknown): ValidationResult<Create
 
 export const validateCustomerInput = (raw: unknown): ValidationResult<CreateCustomerInput> =>
   validateWithSchema(createCustomerSchema, raw);
+
+export const validateSaleInput = (raw: unknown): ValidationResult<CreateSaleInput> =>
+  validateWithSchema(createSaleSchema, raw);

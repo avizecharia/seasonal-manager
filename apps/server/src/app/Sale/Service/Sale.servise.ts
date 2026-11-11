@@ -1,0 +1,33 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { CreateSaleInput, CreatedSale } from '@seasonal-manager/shared-types';
+import { SaleDal } from '../Dal/Sale.dal';
+import { mergeQuantitiesByBox, remainingOf, toCreatedSale, toSaleRecords } from '../Helpers/Sale.helpers';
+
+@Injectable()
+export class SaleService {
+  constructor(private readonly dal: SaleDal) {}
+
+  create(input: CreateSaleInput): Promise<CreatedSale> {
+    return this.dal.transaction(async (tx) => {
+      if (!(await tx.seasonExists(input.seasonId))) throw new NotFoundException('העונה לא נמצאה');
+      if (!(await tx.customerExists(input.customerId))) throw new NotFoundException('הלקוח לא נמצא');
+
+      const requested = mergeQuantitiesByBox(input);
+      const boxIds = [...requested.keys()];
+      const boxes = await tx.lockBoxes(boxIds);
+      const boxesById = new Map(boxes.map((box) => [box.id, box]));
+      const sold = await tx.soldByBox(boxIds);
+
+      for (const [boxId, quantity] of requested) {
+        const box = boxesById.get(boxId);
+        if (!box || box.seasonId !== input.seasonId) throw new NotFoundException(`פריט ${boxId} לא נמצא במלאי העונה`);
+        if (quantity > remainingOf(box, sold.get(boxId) ?? 0)) {
+          throw new BadRequestException(`אין מספיק במלאי עבור "${box.product.name}"`);
+        }
+      }
+
+      await tx.saveSales(toSaleRecords(input, new Date()));
+      return toCreatedSale(input, boxesById);
+    });
+  }
+}
