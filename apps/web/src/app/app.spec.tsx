@@ -19,13 +19,14 @@ describe('InventoryView', () => {
   });
 });
 
-import { SeasonList } from './season-select';
-describe('SeasonList', () => {
-  it('מציג עונות וקורא ל-onSelect בלחיצה', () => {
+import { fireEvent } from '@testing-library/react';
+import { SeasonPicker } from './season-select';
+describe('SeasonPicker', () => {
+  it('מציג עונות בתפריט נפתח וקורא ל-onSelect בבחירה', () => {
     const season = { id: 7, categoryId: 1, year: 2026, name: 'מצות 2026', startDate: '2026-02-15', endDate: '2026-04-05', active: true };
     const onSelect = vi.fn();
-    render(<SeasonList seasons={[season]} onSelect={onSelect} />);
-    screen.getByText('מצות 2026').click();
+    render(<SeasonPicker seasons={[season]} onSelect={onSelect} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '7' } });
     expect(onSelect).toHaveBeenCalledWith(season);
   });
 });

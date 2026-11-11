@@ -45,3 +45,5 @@ button.link { background: none; border: 0; color: #b00020; cursor: pointer; }
 .season-card .dates { font-size: .85rem; color: #666; }
 .season-card:hover, .season-card:focus-visible { border-color: #1f6e43; outline: none; }
 .season-fixed { margin: 0 0 12px; }
+.app-header .link { color: #fff; }
+.season-picker select { width: 100%; margin-top: 6px; font-size: 1.1rem; padding: 12px; }

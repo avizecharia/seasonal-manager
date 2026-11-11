@@ -2,16 +2,23 @@ import { useEffect, useState } from 'react';
 import { Season } from '@seasonal-manager/shared-types';
 import { fetchSeasons } from './api';
 
-export function SeasonList({ seasons, onSelect }: { seasons: Season[]; onSelect: (s: Season) => void }) {
+export function SeasonPicker({ seasons, onSelect }: { seasons: Season[]; onSelect: (s: Season) => void }) {
   return (
-    <div className="season-list">
-      {seasons.map((s) => (
-        <button key={s.id} className="season-card" onClick={() => onSelect(s)}>
-          <span className="name">{s.name}</span>
-          <span className="dates">{s.startDate} - {s.endDate}</span>
-        </button>
-      ))}
-    </div>
+    <label className="season-picker">
+      עונה
+      <select
+        defaultValue=""
+        onChange={(e) => {
+          const chosen = seasons.find((s) => s.id === Number(e.target.value));
+          if (chosen) onSelect(chosen);
+        }}
+      >
+        <option value="" disabled>בחר עונה...</option>
+        {seasons.map((s) => (
+          <option key={s.id} value={s.id}>{s.name}</option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -27,7 +34,7 @@ export function SeasonSelect({ onSelect }: { onSelect: (s: Season) => void }) {
       <p>בחר עונה כדי להמשיך. כל המסכים יעבדו בתוך העונה שנבחרה.</p>
       {error && <div className="status error">שגיאה בטעינת העונות</div>}
       {!error && seasons === null && <div className="status">טוען...</div>}
-      {seasons && <SeasonList seasons={seasons} onSelect={onSelect} />}
+      {seasons && <SeasonPicker seasons={seasons} onSelect={onSelect} />}
     </section>
   );
 }
