@@ -1,8 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateSaleInput, CreatedSale, SaleRow } from '@seasonal-manager/shared-types';
-import { SaleMode } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, CreatedSale, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
 import { SaleDal } from '../Dal/Sale.dal';
-import { mergeQuantitiesByBox, remainingOf, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
+import { hasDuplicateBoxes, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
 
 @Injectable()
 export class SaleService {
@@ -20,26 +19,31 @@ export class SaleService {
     await this.dal.markPickedUp(id);
   }
 
+  async cancelOrder(id: number): Promise<void> {
+    const sale = await this.dal.findById(id);
+    if (!sale) throw new NotFoundException('ההזמנה לא נמצאה');
+    if (sale.mode !== SaleMode.PreOrder) throw new BadRequestException('אפשר לבטל רק הזמנה מראש');
+    if (sale.pickedUp) throw new BadRequestException('אי אפשר לבטל הזמנה שכבר נאספה');
+    await this.dal.deleteById(id);
+  }
+
   create(input: CreateSaleInput): Promise<CreatedSale> {
+    if (hasDuplicateBoxes(input)) throw new BadRequestException('אותו קרטון מופיע ביותר משורה אחת');
     return this.dal.transaction(async (tx) => {
       if (!(await tx.seasonExists(input.seasonId))) throw new NotFoundException('העונה לא נמצאה');
       if (!(await tx.customerExists(input.customerId))) throw new NotFoundException('הלקוח לא נמצא');
 
-      const requested = mergeQuantitiesByBox(input);
-      const boxIds = [...requested.keys()];
-      const boxes = await tx.lockBoxes(boxIds);
-      const boxesById = new Map(boxes.map((box) => [box.id, box]));
-      const sold = await tx.soldByBox(boxIds);
+      const boxIds = input.lines.map((line) => line.boxId);
+      const boxesById = new Map((await tx.lockBoxes(boxIds)).map((box) => [box.id, box]));
+      const soldBoxIds = await tx.soldBoxIds(boxIds);
 
-      for (const [boxId, quantity] of requested) {
+      for (const boxId of boxIds) {
         const box = boxesById.get(boxId);
-        if (!box || box.seasonId !== input.seasonId) throw new NotFoundException(`פריט ${boxId} לא נמצא במלאי העונה`);
-        if (quantity > remainingOf(box, sold.get(boxId) ?? 0)) {
-          throw new BadRequestException(`אין מספיק במלאי עבור "${box.product.name}"`);
-        }
+        if (!box || box.seasonId !== input.seasonId) throw new NotFoundException(`קרטון ${boxId} לא נמצא במלאי העונה`);
+        if (soldBoxIds.has(boxId)) throw new BadRequestException(`קרטון "${box.product.name}" כבר נמכר או הוזמן`);
       }
 
-      await tx.saveSales(toSaleRecords(input, new Date()));
+      await tx.saveSales(toSaleRecords(input, boxesById, new Date()));
       return toCreatedSale(input, boxesById);
     });
   }

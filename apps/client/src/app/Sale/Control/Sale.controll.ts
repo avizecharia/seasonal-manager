@@ -5,7 +5,7 @@ import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { SaleLineState, emptySaleLine, saleFormToInput } from '../Helpers/Sale.helpers';
-import { createSale, fetchOrders, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
+import { cancelOrder, createSale, fetchOrders, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
 
 export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -53,15 +53,19 @@ export function useOrders(seasonId: number) {
   const [actionError, setActionError] = useState(false);
   const { data, error } = useAsync(() => fetchOrders(seasonId), [seasonId, reloadKey]);
 
-  async function markPickedUp(saleId: number) {
+  async function runAndReload(action: () => Promise<void>) {
     setActionError(false);
     try {
-      await markOrderPickedUp(saleId);
+      await action();
       setReloadKey((k) => k + 1);
     } catch {
       setActionError(true);
     }
   }
 
-  return { orders: data, error, actionError, markPickedUp };
+  return {
+    orders: data, error, actionError,
+    markPickedUp: (saleId: number) => runAndReload(() => markOrderPickedUp(saleId)),
+    cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
+  };
 }

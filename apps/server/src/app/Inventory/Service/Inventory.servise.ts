@@ -8,7 +8,7 @@ export class InventoryService {
   constructor(private readonly dal: InventoryDal) {}
 
   async list(seasonId: number): Promise<InventoryRow[]> {
-    const [boxes, soldByBox] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.soldBySeason(seasonId)]);
-    return toInventoryRows(boxes, soldByBox);
+    const [boxes, soldBoxIds] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.soldBoxIds(seasonId)]);
+    return toInventoryRows(boxes, soldBoxIds);
   }
 }

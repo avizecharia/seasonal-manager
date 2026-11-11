@@ -18,15 +18,9 @@ export class SaleTx {
     return this.m.find(BoxEntity, { where: { id: In(ids) }, relations: { product: true }, lock: { mode: 'pessimistic_write', tables: ['box'] } });
   }
 
-  async soldByBox(ids: number[]): Promise<Map<number, number>> {
-    const rows = await this.m
-      .createQueryBuilder(SaleEntity, 'sale')
-      .select('sale.boxId', 'boxId')
-      .addSelect('SUM(sale.quantity)', 'sold')
-      .where('sale.boxId IN (:...ids)', { ids })
-      .groupBy('sale.boxId')
-      .getRawMany();
-    return new Map(rows.map((r) => [Number(r.boxId), Number(r.sold)]));
+  async soldBoxIds(ids: number[]): Promise<Set<number>> {
+    const sold = await this.m.find(SaleEntity, { where: { boxId: In(ids) }, select: { boxId: true } });
+    return new Set(sold.map((sale) => sale.boxId));
   }
 
   saveSales(records: Partial<SaleEntity>[]) {
@@ -43,6 +37,10 @@ export class SaleDal {
 
   findById(id: number) {
     return this.sales.findOneBy({ id });
+  }
+
+  deleteById(id: number) {
+    return this.sales.delete({ id });
   }
 
   markPickedUp(id: number) {

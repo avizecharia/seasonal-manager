@@ -1,4 +1,5 @@
 import { CreatedSale, SALE_MODE_LABELS, SaleMode, Season } from '@seasonal-manager/shared-types';
+import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 import { useSaleForm } from '../Control/Sale.controll';
 import { inventoryLabel, saleTotal } from '../Helpers/Sale.helpers';
@@ -13,12 +14,16 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
   return (
     <form className="form" onSubmit={form.submit} noValidate>
       <h2>מכירה בחנות - {season.name}</h2>
-      <label>לקוח
-        <select value={form.customerId} onChange={(e) => form.setCustomerId(e.target.value)}>
-          <option value="">בחר לקוח</option>
-          {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
+      <ComboBox
+        label="לקוח"
+        placeholder="הקלד שם או בחר לקוח..."
+        items={customers}
+        selectedKey={form.customerId}
+        getKey={(c) => c.id}
+        getLabel={(c) => c.name}
+        onSelect={(c) => form.setCustomerId(String(c.id))}
+        onClear={() => form.setCustomerId('')}
+      />
       <fieldset>
         <legend>סוג מכירה</legend>
         {[SaleMode.OnSpot, SaleMode.PreOrder].map((option) => (
@@ -29,11 +34,16 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
       </fieldset>
       {lines.map((line, i) => (
         <div className="line" key={i}>
-          <select aria-label={`פריט בשורה ${i + 1}`} value={line.boxId} onChange={(e) => form.setLine(i, { boxId: e.target.value })}>
-            <option value="">בחר פריט</option>
-            {rows.map((r) => <option key={r.boxId} value={r.boxId}>{inventoryLabel(r)}</option>)}
-          </select>
-          <input aria-label={`כמות בשורה ${i + 1}`} inputMode="numeric" placeholder="כמות" value={line.quantity} onChange={(e) => form.setLine(i, { quantity: e.target.value })} />
+          <ComboBox
+            ariaLabel={`פריט בשורה ${i + 1}`}
+            placeholder="הקלד או בחר פריט..."
+            items={rows}
+            selectedKey={line.boxId}
+            getKey={(r) => r.boxId}
+            getLabel={inventoryLabel}
+            onSelect={(r) => form.setLine(i, { boxId: String(r.boxId) })}
+            onClear={() => form.setLine(i, { boxId: '' })}
+          />
           <input aria-label={`מחיר ליחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="מחיר (אם שונה)" value={line.overridePrice} onChange={(e) => form.setLine(i, { overridePrice: e.target.value })} />
           {lines.length > 1 && <button type="button" className="link" onClick={() => form.removeLine(i)}>הסר</button>}
         </div>

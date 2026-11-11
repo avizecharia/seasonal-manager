@@ -1,4 +1,5 @@
 import { GoodsType, Season } from '@seasonal-manager/shared-types';
+import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { useGoodsReceiptForm } from '../Control/GoodsReceipt.controll';
 import { productLabel } from '../../Product/Helpers/Product.helpers';
 
@@ -16,18 +17,27 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
       {season ? (
         <p className="season-fixed">עונה: <strong>{season.name}</strong></p>
       ) : (
-        <label>עונה
-          <select value={seasonId} onChange={(e) => setSeasonId(e.target.value)}>
-            {seasons.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
+        <ComboBox
+          label="עונה"
+          placeholder="הקלד או בחר עונה..."
+          items={seasons}
+          selectedKey={seasonId}
+          getKey={(x) => x.id}
+          getLabel={(x) => x.name}
+          onSelect={(x) => setSeasonId(String(x.id))}
+          onClear={() => setSeasonId('')}
+        />
       )}
-      <label>ספק
-        <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-          <option value="">בחר ספק</option>
-          {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      </label>
+      <ComboBox
+        label="ספק"
+        placeholder="הקלד שם או בחר ספק..."
+        items={suppliers}
+        selectedKey={supplierId}
+        getKey={(x) => x.id}
+        getLabel={(x) => x.name}
+        onSelect={(x) => setSupplierId(String(x.id))}
+        onClear={() => setSupplierId('')}
+      />
       <fieldset>
         <legend>סוג סחורה</legend>
         <label className="inline"><input type="radio" name="type" checked={type === GoodsType.Regular} onChange={() => setType(GoodsType.Regular)} /> קנייה רגילה</label>
@@ -49,10 +59,16 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
       <h3>שורות</h3>
       {lines.map((l, i) => (
         <div className="line" key={i}>
-          <select aria-label={`מוצר בשורה ${i + 1}`} value={l.productId} onChange={(e) => setLine(i, { productId: e.target.value })}>
-            <option value="">בחר מוצר</option>
-            {products.map((p) => <option key={p.id} value={p.id}>{productLabel(p)}</option>)}
-          </select>
+          <ComboBox
+            ariaLabel={`מוצר בשורה ${i + 1}`}
+            placeholder="הקלד או בחר מוצר..."
+            items={products}
+            selectedKey={l.productId}
+            getKey={(p) => p.id}
+            getLabel={productLabel}
+            onSelect={(p) => setLine(i, { productId: String(p.id) })}
+            onClear={() => setLine(i, { productId: '' })}
+          />
           <input aria-label={`מספר קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={l.boxCount} onChange={(e) => setLine(i, { boxCount: e.target.value })} />
           <input aria-label={`יחידות בקרטון בשורה ${i + 1}`} inputMode="numeric" placeholder="יחידות בקרטון" value={l.itemsPerBox} onChange={(e) => setLine(i, { itemsPerBox: e.target.value })} />
           {lines.length > 1 && <button type="button" className="link" onClick={() => removeLine(i)}>הסר</button>}
