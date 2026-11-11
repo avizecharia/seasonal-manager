@@ -100,6 +100,33 @@ export interface CreateSaleInput {
   lines: SaleLineInput[];
 }
 
+export interface SaleRow {
+  id: number;
+  createdAt: string;
+  customerName: string;
+  productName: string;
+  gradeLabel?: string;
+  mode: SaleMode;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface PurchaseRow {
+  id: number;
+  receivedAt: string;
+  supplierName: string;
+  type: GoodsType;
+  boxCount: number;
+  itemCount: number;
+}
+
+export const SALE_MODE_LABELS: Record<SaleMode, string> = {
+  [SaleMode.OnSpot]: 'במקום',
+  [SaleMode.PreOrder]: 'הזמנה',
+  [SaleMode.OnCredit]: 'בקרדיט',
+};
+
 export interface CreatedSale {
   linesSaved: number;
   total: number;

@@ -7,7 +7,10 @@ import { LineState, emptyLine, formToInput, today } from '../Helpers/GoodsReceip
 import { fetchProducts } from '../../Product/Service/Product.servise';
 import { fetchSeasons } from '../../Season/Service/Season.servise';
 import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
-import { createGoodsReceipt } from '../Service/GoodsReceipt.servise';
+import { createGoodsReceipt, fetchPurchases } from '../Service/GoodsReceipt.servise';
+import { useAsync } from '../../Shared/Helpers/UseAsync';
+
+export const usePurchases = (seasonId: number) => useAsync(() => fetchPurchases(seasonId), [seasonId]);
 
 export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: Season) {
   const [seasons, setSeasons] = useState<Season[]>([]);

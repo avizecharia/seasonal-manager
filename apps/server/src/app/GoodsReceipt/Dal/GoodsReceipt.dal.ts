@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { BoxEntity, GoodsReceiptEntity, ProductEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
 import { chunk } from '../Helpers/GoodsReceipt.helpers';
 
@@ -30,7 +30,19 @@ export class ReceiptTx {
 
 @Injectable()
 export class GoodsReceiptDal {
-  constructor(@InjectDataSource() private readonly ds: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly ds: DataSource,
+    @InjectRepository(GoodsReceiptEntity) private readonly receipts: Repository<GoodsReceiptEntity>,
+    @InjectRepository(BoxEntity) private readonly boxes: Repository<BoxEntity>,
+  ) {}
+
+  findBySeason(seasonId: number) {
+    return this.receipts.find({ where: { seasonId }, relations: { supplier: true }, order: { receivedAt: 'DESC', id: 'DESC' } });
+  }
+
+  boxesBySeason(seasonId: number) {
+    return this.boxes.find({ where: { seasonId }, select: { id: true, goodsReceiptId: true, itemCount: true } });
+  }
 
   transaction<T>(work: (tx: ReceiptTx) => Promise<T>): Promise<T> {
     return this.ds.transaction((m) => work(new ReceiptTx(m)));

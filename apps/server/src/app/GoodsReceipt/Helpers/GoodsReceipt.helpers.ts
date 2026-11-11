@@ -1,4 +1,4 @@
-import { CreateGoodsReceiptInput, GoodsType } from '@seasonal-manager/shared-types';
+import { CreateGoodsReceiptInput, GoodsType, PurchaseRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, GoodsReceiptEntity } from '../../entities/entities';
 
 const INSERT_CHUNK = 500;
@@ -28,4 +28,18 @@ export function chunk<T>(items: T[], size = INSERT_CHUNK): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
+}
+
+export function toPurchaseRows(receipts: GoodsReceiptEntity[], boxes: BoxEntity[]): PurchaseRow[] {
+  return receipts.map((receipt) => {
+    const own = boxes.filter((box) => box.goodsReceiptId === receipt.id);
+    return {
+      id: receipt.id,
+      receivedAt: receipt.receivedAt,
+      supplierName: receipt.supplier.name,
+      type: receipt.type,
+      boxCount: own.length,
+      itemCount: own.reduce((sum, box) => sum + box.itemCount, 0),
+    };
+  });
 }

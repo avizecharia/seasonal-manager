@@ -1,4 +1,4 @@
-import { CreateSaleInput, CreatedSale } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, CreatedSale, GRADE_LABELS, SaleRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../entities/entities';
 
 export const remainingOf = (box: BoxEntity, sold: number) => box.itemCount - sold;
@@ -31,4 +31,19 @@ export function mergeQuantitiesByBox(input: CreateSaleInput): Map<number, number
   const quantities = new Map<number, number>();
   for (const line of input.lines) quantities.set(line.boxId, (quantities.get(line.boxId) ?? 0) + line.quantity);
   return quantities;
+}
+
+export function toSaleRow(sale: SaleEntity): SaleRow {
+  const unitPrice = unitPriceOf(sale.box, sale.overridePrice ?? undefined);
+  return {
+    id: sale.id,
+    createdAt: sale.createdAt.toISOString(),
+    customerName: sale.customer.name,
+    productName: sale.box.product.name,
+    gradeLabel: sale.box.product.grade ? GRADE_LABELS[sale.box.product.grade] : undefined,
+    mode: sale.mode,
+    quantity: sale.quantity,
+    unitPrice,
+    lineTotal: roundToAgorot(sale.quantity * unitPrice),
+  };
 }

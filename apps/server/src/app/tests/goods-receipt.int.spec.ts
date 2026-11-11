@@ -227,4 +227,30 @@ d('API מול PostgreSQL', () => {
       expect(res.status).toBe(400);
     });
   });
+
+  describe('מסכי מכירות ורכישות', () => {
+    const get = async (path: string) => (await fetch(`${base}${path}`)).json();
+
+    it('רשימת מכירות כוללת לקוח, מוצר, מחיר בפועל וסכום שורה', async () => {
+      const sales = await get('/sales?seasonId=1');
+      expect(sales.length).toBeGreaterThan(0);
+      const overridden = sales.find((s: { unitPrice: number }) => s.unitPrice === 10);
+      expect(overridden).toMatchObject({ quantity: 1, lineTotal: 10, mode: 'on_spot', customerName: 'קונה בחנות' });
+    });
+
+    it('מכירות מסוננות לפי עונה', async () => {
+      expect(await get('/sales?seasonId=2')).toEqual([]);
+    });
+
+    it('רשימת רכישות סופרת קרטונים ויחידות לכל קבלה', async () => {
+      const purchases = await get('/goods-receipts?seasonId=1');
+      const created = purchases.find((p: { boxCount: number }) => p.boxCount === 3);
+      expect(created).toMatchObject({ type: 'regular', itemCount: 75, receivedAt: '2026-09-20' });
+    });
+
+    it('seasonId לא תקין נדחה', async () => {
+      expect((await fetch(`${base}/sales?seasonId=1e2`)).status).toBe(400);
+      expect((await fetch(`${base}/goods-receipts?seasonId=abc`)).status).toBe(400);
+    });
+  });
 });

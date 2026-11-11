@@ -1,11 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateSaleInput, CreatedSale } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, CreatedSale, SaleRow } from '@seasonal-manager/shared-types';
 import { SaleDal } from '../Dal/Sale.dal';
-import { mergeQuantitiesByBox, remainingOf, toCreatedSale, toSaleRecords } from '../Helpers/Sale.helpers';
+import { mergeQuantitiesByBox, remainingOf, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
 
 @Injectable()
 export class SaleService {
   constructor(private readonly dal: SaleDal) {}
+
+  async list(seasonId: number): Promise<SaleRow[]> {
+    return (await this.dal.findBySeason(seasonId)).map(toSaleRow);
+  }
 
   create(input: CreateSaleInput): Promise<CreatedSale> {
     return this.dal.transaction(async (tx) => {
