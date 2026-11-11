@@ -1,0 +1,88 @@
+import * as Joi from 'joi';
+import { CreateGoodsReceiptInput, GoodsType, ValidationResult } from './domain';
+
+export const MAX_RECEIPT_LINES = 100;
+export const MAX_BOXES_PER_LINE = 1000;
+export const MAX_ITEMS_PER_BOX = 10000;
+const MAX_ID = 1_000_000_000;
+
+const id = () => Joi.number().integer().min(1).max(MAX_ID).required();
+
+const realDate = (value: string, helpers: Joi.CustomHelpers) => {
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : helpers.error('any.invalid');
+};
+
+/** סכמת Joi אחת לקבלת סחורה: משמשת את השרת (Joi pipe) ואת הטופס. */
+export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
+  seasonId: id(),
+  supplierId: id(),
+  type: Joi.string().valid(GoodsType.Regular, GoodsType.Consignment).required(),
+  receivedAt: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate).required(),
+  consignmentPercent: Joi.when('type', {
+    is: GoodsType.Consignment,
+    then: Joi.number().greater(0).max(100).required(),
+    otherwise: Joi.forbidden(),
+  }),
+  unitCost: Joi.when('type', {
+    is: GoodsType.Consignment,
+    then: Joi.forbidden(),
+    otherwise: Joi.number().min(0).max(1_000_000),
+  }),
+  lines: Joi.array()
+    .items(
+      Joi.object({
+        productId: id(),
+        boxCount: Joi.number().integer().min(1).max(MAX_BOXES_PER_LINE).required(),
+        itemsPerBox: Joi.number().integer().min(1).max(MAX_ITEMS_PER_BOX).required(),
+      })
+    )
+    .min(1)
+    .max(MAX_RECEIPT_LINES)
+    .required(),
+});
+
+/** מזהה עונה בשאילתה: מספר שלם חיובי. */
+export const seasonIdQuerySchema = Joi.object<{ seasonId: number }>({
+  // בשאילתה הערך מגיע כמחרוזת: ספרות בלבד (בלי 1e2, רווחים או אפס מוביל), ואז הופך למספר.
+  seasonId: Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v)).default(1),
+});
+
+/** אפשרויות ברירת מחדל: בלי המרת טיפוסים, כל השגיאות, ושדות עודפים נזרקים (mass assignment). */
+export const JOI_OPTIONS: Joi.ValidationOptions = { abortEarly: false, convert: false, stripUnknown: true };
+
+const FIELD_MESSAGES: Record<string, string> = {
+  seasonId: 'חובה לבחור עונה',
+  supplierId: 'חובה לבחור ספק',
+  type: 'סוג סחורה חייב להיות רגיל או קונסיגנציה',
+  receivedAt: 'תאריך קבלה לא תקין (YYYY-MM-DD)',
+  productId: 'חובה לבחור מוצר',
+  boxCount: `מספר קרטונים חייב להיות 1-${MAX_BOXES_PER_LINE}`,
+  itemsPerBox: `כמות בקרטון חייבת להיות 1-${MAX_ITEMS_PER_BOX}`,
+};
+
+function hebrewMessage(d: Joi.ValidationErrorItem): string {
+  const [first, second] = d.path;
+  const forbidden = d.type === 'any.unknown';
+  if (d.path.length === 0) return 'גוף הבקשה חייב להיות אובייקט';
+  if (first === 'consignmentPercent') return forbidden ? 'בקנייה רגילה אין אחוז קונסיגנציה' : 'בקונסיגנציה חובה אחוז בין 0 ל-100';
+  if (first === 'unitCost') return forbidden ? 'בקונסיגנציה אין מחיר קנייה' : 'מחיר קנייה לא תקין';
+  if (first === 'lines') {
+    if (typeof second === 'number') return `שורה ${second + 1}: ${FIELD_MESSAGES[String(d.path[2])] ?? 'שורה לא תקינה'}`;
+    return d.type === 'array.max' ? `מקסימום ${MAX_RECEIPT_LINES} שורות בקבלה` : 'חובה לפחות שורה אחת';
+  }
+  return FIELD_MESSAGES[String(first)] ?? 'קלט לא תקין';
+}
+
+export function toHebrewErrors(error: Joi.ValidationError): string[] {
+  return [...new Set(error.details.map(hebrewMessage))];
+}
+
+/** מאמת בעזרת סכמת Joi ומחזיר תוצאה אחידה: ok+value או רשימת שגיאות בעברית. */
+export function validateWithSchema<T>(schema: Joi.Schema<T>, raw: unknown): ValidationResult<T> {
+  const { error, value } = schema.validate(raw, JOI_OPTIONS);
+  return error ? { ok: false, errors: toHebrewErrors(error) } : { ok: true, value: value as T };
+}
+
+export const validateGoodsReceiptInput = (raw: unknown): ValidationResult<CreateGoodsReceiptInput> =>
+  validateWithSchema(goodsReceiptSchema, raw);

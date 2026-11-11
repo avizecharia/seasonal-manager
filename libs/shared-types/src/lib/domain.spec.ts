@@ -1,4 +1,5 @@
-import { effectivePrice, GoodsType, Season, SPECIES_LABELS, Species, validateGoodsReceiptInput } from './domain';
+import { effectivePrice, GoodsType, Season, SPECIES_LABELS, Species } from './domain';
+import { validateGoodsReceiptInput } from './schemas';
 
 describe('domain', () => {
   it('משתמש במחיר בסיס כשאין דריסה', () => {
