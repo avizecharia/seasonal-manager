@@ -39,4 +39,19 @@ async function bootstrap() {
   Logger.log(`🚀 Application is running on: http://localhost:${port}/${globalPrefix}`);
 }
 
-bootstrap();
+// Vercel (serverless): מייצאים handler במקום להאזין לפורט.
+let cachedServer: ((req: unknown, res: unknown) => void) | undefined;
+export default async function handler(req: unknown, res: unknown) {
+  if (!cachedServer) {
+    const app = await NestFactory.create<NestExpressApplication>(AppModule);
+    app.getHttpAdapter().getInstance().disable('x-powered-by');
+    app.setGlobalPrefix('api');
+    await app.init();
+    cachedServer = app.getHttpAdapter().getInstance();
+  }
+  return cachedServer!(req, res);
+}
+
+if (!process.env.VERCEL) {
+  bootstrap();
+}
