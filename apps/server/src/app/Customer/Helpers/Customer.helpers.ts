@@ -12,6 +12,7 @@ export function toCustomerWithBalance(
   customer: CustomerEntity,
   salesTotals: CustomerTotals[],
   paymentsTotals: CustomerTotals[],
+  pendingChecksTotals: CustomerTotals[] = [],
 ): CustomerWithBalance {
   const totalOf = (totals: CustomerTotals[]) => totals.find((t) => t.customerId === customer.id)?.total ?? 0;
   return {
@@ -19,5 +20,6 @@ export function toCustomerWithBalance(
     name: customer.name,
     phone: customer.phone ?? undefined,
     balance: roundToAgorot(totalOf(salesTotals) - totalOf(paymentsTotals)),
+    pendingChecks: roundToAgorot(totalOf(pendingChecksTotals)),
   };
 }

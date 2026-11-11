@@ -33,14 +33,14 @@ export class CustomerDal {
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
   }
 
-  async paymentsTotals(): Promise<CustomerTotals[]> {
-    const rows = await this.payments
+  async paymentsTotals(pendingAfter?: string): Promise<CustomerTotals[]> {
+    const query = this.payments
       .createQueryBuilder('payment')
       .select('payment.customerId', 'customerId')
       .addSelect('SUM(payment.amount)', 'total')
-      .where("payment.direction = 'from_customer'")
-      .groupBy('payment.customerId')
-      .getRawMany();
+      .where("payment.direction = 'from_customer'");
+    if (pendingAfter) query.andWhere('payment.dueDate > :pendingAfter', { pendingAfter });
+    const rows = await query.groupBy('payment.customerId').getRawMany();
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
   }
 }

@@ -9,6 +9,9 @@ import { ALL_ENTITIES } from '../entities/entities';
 import { CustomerController } from '../Customer/Control/Customer.controll';
 import { CustomerDal } from '../Customer/Dal/Customer.dal';
 import { CustomerService } from '../Customer/Service/Customer.servise';
+import { PaymentController } from '../Payment/Control/Payment.controll';
+import { PaymentDal } from '../Payment/Dal/Payment.dal';
+import { PaymentService } from '../Payment/Service/Payment.servise';
 import { SaleController } from '../Sale/Control/Sale.controll';
 import { SaleDal } from '../Sale/Dal/Sale.dal';
 import { SaleService } from '../Sale/Service/Sale.servise';
@@ -50,8 +53,9 @@ d('API מול PostgreSQL', () => {
         TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
-      controllers: [SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+      controllers: [PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
       providers: [
+        PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
         InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
       ],
@@ -328,6 +332,54 @@ d('API מול PostgreSQL', () => {
       expect((await postProduct({ ...ok, supplierId: 999 })).status).toBe(404);
       expect((await postProduct({ ...ok, seasonId: 999 })).status).toBe(404);
       expect((await fetch(`${base}/products?seasonId=1&supplierId=x`)).status).toBe(400);
+    });
+  });
+
+  describe('תשלומי לקוח וצ׳קים דחויים', () => {
+    const json = { 'content-type': 'application/json' };
+    const pay = (body: unknown) => fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+    const customer = async (name: string) =>
+      (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name }) })).json()).id as number;
+    const find = async (id: number) => (await (await fetch(`${base}/customers`)).json()).find((c: { id: number }) => c.id === id);
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+    const inDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
+    it('תשלום במזומן מוריד את היתרה, וצ׳ק דחוי מוריד אותה ונרשם כצ׳ק שטרם נפרע', async () => {
+      const id = await customer('לקוח תשלומים');
+      const sale = await (await fetch(`${base}/inventory?seasonId=1`)).json();
+      const row = sale[0];
+      await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId: id, mode: 'on_spot', lines: [{ boxId: row.boxId }] }) });
+      const owed = row.itemCount * row.unitPrice;
+      expect((await find(id)).balance).toBe(owed);
+
+      expect((await pay({ customerId: id, amount: 100, paidAt: today })).status).toBe(201);
+      const check = await pay({ customerId: id, amount: 200, paidAt: today, dueDate: inDays(30) });
+      expect(await check.json()).toMatchObject({ amount: 200, pending: true, customerName: 'לקוח תשלומים' });
+      expect(await find(id)).toMatchObject({ balance: owed - 300, pendingChecks: 200 });
+
+      const paidCheck = await pay({ customerId: id, amount: 50, paidAt: inDays(-10), dueDate: inDays(-2) });
+      expect((await paidCheck.json()).pending).toBe(false);
+      expect((await find(id)).pendingChecks).toBe(200);
+    });
+
+    it('רשימת תשלומים מסוננת לפי לקוח', async () => {
+      const id = await customer('לקוח רשימה');
+      await pay({ customerId: id, amount: 10, paidAt: today });
+      const list = await (await fetch(`${base}/payments?customerId=${id}`)).json();
+      expect(list).toHaveLength(1);
+      expect(list[0].customerId).toBe(id);
+      expect((await fetch(`${base}/payments?customerId=x`)).status).toBe(400);
+    });
+
+    it('סכום לא חיובי, תאריך שגוי, פירעון לפני התשלום או לקוח לא קיים נדחים', async () => {
+      const id = await customer('לקוח שגיאות');
+      const ok = { customerId: id, amount: 10, paidAt: today };
+      expect((await pay({ ...ok, amount: 0 })).status).toBe(400);
+      expect((await pay({ ...ok, amount: -5 })).status).toBe(400);
+      expect((await pay({ ...ok, paidAt: '2026-02-30' })).status).toBe(400);
+      expect((await pay({ ...ok, dueDate: inDays(-1) })).status).toBe(400);
+      expect((await pay({ ...ok, customerId: undefined })).status).toBe(400);
+      expect((await pay({ ...ok, customerId: 999999 })).status).toBe(404);
     });
   });
 });

@@ -99,6 +99,24 @@ export interface Customer {
 
 export interface CustomerWithBalance extends Customer {
   balance: number;
+  pendingChecks: number;
+}
+
+export interface CreatePaymentInput {
+  customerId: number;
+  amount: number;
+  paidAt: string;
+  dueDate?: string;
+}
+
+export interface PaymentRow {
+  id: number;
+  customerId: number;
+  customerName: string;
+  amount: number;
+  paidAt: string;
+  dueDate?: string;
+  pending: boolean;
 }
 
 export interface SaleLineInput {
