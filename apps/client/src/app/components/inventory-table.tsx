@@ -1,4 +1,4 @@
-import { DataTable, Column } from './ui/data-table';
+import { DataTable, Column } from './ui/data-table/DataTable';
 import { GOODS_TYPE_LABELS, GoodsType, InventoryRow } from '@seasonal-manager/shared-types';
 
 export function GoodsBadge({ type }: { type: GoodsType }) {

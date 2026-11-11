@@ -58,3 +58,6 @@
 - שכבות Route → Controller → Service → DAL → Helpers בשרת ובלקוח, מתועדות ב-[architecture.md](architecture.md).
 - אימות קלט עם Joi משותף (`libs/shared-types`), ניתוב בלקוח עם react-router-dom.
 - שער איכות: `nx run-many -t build,test` ירוק לפני כל דחיפה.
+
+### טבלה גנרית: יישור לתבנית של המורה
+נבדק ריפו generic-table של המורה (דרך הגישה של המשתמש). אין בו קובץ רישיון, ולכן לא העתקנו קוד: רק אימצנו את התבנית בכתיבה עצמית. הרעיונות: טבלה אחת מוגדרת בעזרת מערך עמודות (label/key/render), פירוק לרכיבי משנה (Head/Body/Row), לוגיקת מיון ב-hook נפרד, קוד עזר בקבצי helpers, `data-testid` לבדיקות, חיתוך טקסט ארוך ו-`onRowClick`. מה שלא אימצנו בשלב זה: גלילה אינסופית ותפריט סינון בכותרת (יתווספו כשיהיה צורך). הרכיב שלנו: `components/ui/data-table/`.
