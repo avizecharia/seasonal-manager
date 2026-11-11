@@ -1,7 +1,10 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 interface ComboBoxProps<T> {
-  label: string;
+  label?: string;
+  ariaLabel?: string;
+  selectedKey?: string | number;
+  onClear?: () => void;
   placeholder?: string;
   items: T[];
   getKey: (item: T) => string | number;
@@ -9,11 +12,27 @@ interface ComboBoxProps<T> {
   onSelect: (item: T) => void;
 }
 
-export function ComboBox<T>({ label, placeholder, items, getKey, getLabel, onSelect }: ComboBoxProps<T>) {
+export function ComboBox<T>({ label, ariaLabel, selectedKey, onClear, placeholder, items, getKey, getLabel, onSelect }: ComboBoxProps<T>) {
   const id = useId();
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const userEdited = useRef(false);
+  const previousKey = useRef(selectedKey);
+
+  useEffect(() => {
+    if (selectedKey === undefined) return;
+    const editedByUser = userEdited.current;
+    userEdited.current = false;
+    if (selectedKey === '') {
+      if (previousKey.current !== '' && !editedByUser) setText('');
+    } else {
+      const selected = items.find((item) => String(getKey(item)) === String(selectedKey));
+      if (selected) setText(getLabel(selected));
+    }
+    previousKey.current = selectedKey;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedKey]);
 
   const filtered = useMemo(() => {
     const q = text.trim().toLowerCase();
@@ -44,9 +63,10 @@ export function ComboBox<T>({ label, placeholder, items, getKey, getLabel, onSel
 
   return (
     <div className="combobox">
-      <label htmlFor={id}>{label}</label>
+      {label && <label htmlFor={id}>{label}</label>}
       <input
         id={id}
+        aria-label={label ? undefined : ariaLabel}
         role="combobox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
@@ -57,6 +77,8 @@ export function ComboBox<T>({ label, placeholder, items, getKey, getLabel, onSel
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onChange={(e) => {
+          userEdited.current = true;
+          onClear?.();
           setText(e.target.value);
           setActive(0);
           setOpen(true);

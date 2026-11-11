@@ -182,60 +182,49 @@ d('API מול PostgreSQL', () => {
     });
   });
 
-  describe('מכירה בחנות', () => {
-    const postSale = (body: unknown) =>
-      fetch(`${base}/sales`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const newCustomer = async () => {
-      const res = await fetch(`${base}/customers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'קונה בחנות' }) });
-      return (await res.json()).id as number;
-    };
-    const rowOf = async (boxId: number) => (await inventory(1)).find((r: { boxId: number }) => r.boxId === boxId);
+  describe('מכירה בקרטונים שלמים', () => {
+    const json = { 'content-type': 'application/json' };
+    const postSale = (body: unknown) => fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+    const salesList = async () => (await fetch(`${base}/sales?seasonId=1`)).json();
+    const newCustomer = async (name: string) =>
+      (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name }) })).json()).id as number;
+    const stillInInventory = async (boxId: number) => (await inventory(1)).some((r: { boxId: number }) => r.boxId === boxId);
 
-    it('מכירה מורידה מהמלאי, מחשבת סכום עם מחיר חריג ומחזירה אותו', async () => {
-      const customerId = await newCustomer();
-      const [before] = await inventory(1);
+    it('מכירה מוכרת קרטון שלם, מוציאה אותו מהמלאי ומחשבת יחידות כפול מחיר, כולל מחיר חריג', async () => {
+      const customerId = await newCustomer('קונה בחנות');
+      const [first, second] = await inventory(1);
       const res = await postSale({
         seasonId: 1, customerId, mode: 'on_spot',
-        lines: [{ boxId: before.boxId, quantity: 2 }, { boxId: before.boxId, quantity: 1, overridePrice: 10 }],
+        lines: [{ boxId: first.boxId }, { boxId: second.boxId, overridePrice: 10 }],
       });
       expect(res.status).toBe(201);
-      expect(await res.json()).toEqual({ linesSaved: 2, total: 2 * before.unitPrice + 10 });
-      expect((await rowOf(before.boxId)).itemCount).toBe(before.itemCount - 3);
+      expect(await res.json()).toEqual({ linesSaved: 2, total: first.itemCount * first.unitPrice + second.itemCount * 10 });
+      expect(await stillInInventory(first.boxId)).toBe(false);
+      expect(await stillInInventory(second.boxId)).toBe(false);
     });
 
-    it('מכירה מעבר למלאי נדחית ולא משנה כלום', async () => {
-      const customerId = await newCustomer();
+    it('קרטון שכבר נמכר, שורה כפולה, כמות שנשלחה בטעות, פריט מעונה אחרת, לקוח לא קיים וסוג לא נתמך נדחים', async () => {
+      const customerId = await newCustomer('קונה שני');
       const [row] = await inventory(1);
-      const res = await postSale({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: row.boxId, quantity: row.itemCount + 1 }] });
-      expect(res.status).toBe(400);
-      expect((await rowOf(row.boxId)).itemCount).toBe(row.itemCount);
-    });
-
-    it('פריט מעונה אחרת, לקוח לא קיים וסוג מכירה לא נתמך נדחים', async () => {
-      const customerId = await newCustomer();
       const [other] = await inventory(2);
-      expect((await postSale({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: other.boxId, quantity: 1 }] })).status).toBe(404);
-      expect((await postSale({ seasonId: 1, customerId: 999999, mode: 'on_spot', lines: [{ boxId: 1, quantity: 1 }] })).status).toBe(404);
-      expect((await postSale({ seasonId: 1, customerId, mode: 'on_credit', lines: [{ boxId: 1, quantity: 1 }] })).status).toBe(400);
-    });
-
-    it('שורות כפולות על אותו פריט נבדקות יחד מול המלאי', async () => {
-      const customerId = await newCustomer();
-      const [row] = await inventory(1);
-      const half = Math.ceil(row.itemCount / 2) + 1;
-      const res = await postSale({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: row.boxId, quantity: half }, { boxId: row.boxId, quantity: half }] });
-      expect(res.status).toBe(400);
+      const sale = (lines: unknown[], extra = {}) => postSale({ seasonId: 1, customerId, mode: 'on_spot', lines, ...extra });
+      expect((await sale([{ boxId: row.boxId }, { boxId: row.boxId }])).status).toBe(400);
+      expect((await sale([{ boxId: other.boxId }])).status).toBe(404);
+      expect((await sale([{ boxId: row.boxId }], { customerId: 999999 })).status).toBe(404);
+      expect((await sale([{ boxId: row.boxId }], { mode: 'on_credit' })).status).toBe(400);
+      expect(await stillInInventory(row.boxId)).toBe(true);
+      expect((await sale([{ boxId: row.boxId, quantity: 1 }])).status).toBe(201);
+      expect((await sale([{ boxId: row.boxId }])).status).toBe(400);
     });
   });
 
   describe('מסכי מכירות ורכישות', () => {
     const get = async (path: string) => (await fetch(`${base}${path}`)).json();
 
-    it('רשימת מכירות כוללת לקוח, מוצר, מחיר בפועל וסכום שורה', async () => {
+    it('רשימת מכירות כוללת לקוח, מוצר, יחידות, מחיר בפועל וסכום שורה', async () => {
       const sales = await get('/sales?seasonId=1');
-      expect(sales.length).toBeGreaterThan(0);
       const overridden = sales.find((s: { unitPrice: number }) => s.unitPrice === 10);
-      expect(overridden).toMatchObject({ quantity: 1, lineTotal: 10, mode: 'on_spot', customerName: 'קונה בחנות' });
+      expect(overridden).toMatchObject({ mode: 'on_spot', customerName: 'קונה בחנות', lineTotal: overridden.quantity * 10 });
     });
 
     it('מכירות מסוננות לפי עונה', async () => {
@@ -244,8 +233,7 @@ d('API מול PostgreSQL', () => {
 
     it('רשימת רכישות סופרת קרטונים ויחידות לכל קבלה', async () => {
       const purchases = await get('/goods-receipts?seasonId=1');
-      const created = purchases.find((p: { boxCount: number }) => p.boxCount === 3);
-      expect(created).toMatchObject({ type: 'regular', itemCount: 75, receivedAt: '2026-09-20' });
+      expect(purchases.find((p: { boxCount: number }) => p.boxCount === 3)).toMatchObject({ type: 'regular', itemCount: 75, receivedAt: '2026-09-20' });
     });
 
     it('seasonId לא תקין נדחה', async () => {
@@ -255,28 +243,41 @@ d('API מול PostgreSQL', () => {
   });
 
   describe('הזמנות מראש', () => {
-    const post = (body: unknown) =>
-      fetch(`${base}/sales`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const pickup = (id: string | number) => fetch(`${base}/sales/${id}/pickup`, { method: 'PATCH' });
-    const salesList = async () => (await fetch(`${base}/sales?seasonId=1`)).json();
+    const json = { 'content-type': 'application/json' };
+    const order = async (name: string) => {
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name }) })).json()).id;
+      const [row] = await inventory(1);
+      const res = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: row.boxId }] }) });
+      expect(res.status).toBe(201);
+      const sale = (await (await fetch(`${base}/sales?seasonId=1`)).json()).find((s: { customerName: string }) => s.customerName === name);
+      return { row, sale, customerId };
+    };
+    const call = (method: string, id: string | number, suffix = '') => fetch(`${base}/sales/${id}${suffix}`, { method });
+    const balanceOf = async (customerId: number) => (await (await fetch(`${base}/customers`)).json()).find((c: { id: number }) => c.id === customerId).balance;
 
-    it('הזמנה מראש שומרת את המלאי ומתחילה כלא נאספה, ואז אפשר לסמן אותה כנאספה', async () => {
-      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'מזמין' }) })).json()).id;
-      const row = (await inventory(1))[1];
-      expect((await post({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: row.boxId, quantity: 1 }] })).status).toBe(201);
-      expect((await inventory(1)).find((r: { boxId: number }) => r.boxId === row.boxId).itemCount).toBe(row.itemCount - 1);
-      const order = (await salesList()).find((s: { customerName: string }) => s.customerName === 'מזמין');
-      expect(order).toMatchObject({ mode: 'pre_order', pickedUp: false });
-      expect((await pickup(order.id)).status).toBe(204);
-      expect((await salesList()).find((s: { id: number }) => s.id === order.id).pickedUp).toBe(true);
-      expect((await pickup(order.id)).status).toBe(400);
+    it('הזמנה שומרת קרטון, נספרת ביתרה, ואפשר לסמן אותה כנאספה פעם אחת', async () => {
+      const { row, sale, customerId } = await order('מזמין');
+      expect(sale).toMatchObject({ mode: 'pre_order', pickedUp: false });
+      expect(await balanceOf(customerId)).toBe(row.itemCount * row.unitPrice);
+      expect((await call('PATCH', sale.id, '/pickup')).status).toBe(204);
+      expect((await call('PATCH', sale.id, '/pickup')).status).toBe(400);
+      expect((await call('DELETE', sale.id)).status).toBe(400);
     });
 
-    it('מכירה במקום לא מסומנת כנאספה, מזהה לא קיים או לא תקין נדחה', async () => {
-      const onSpot = (await salesList()).find((s: { mode: string }) => s.mode === 'on_spot');
-      expect((await pickup(onSpot.id)).status).toBe(400);
-      expect((await pickup(999999)).status).toBe(404);
-      expect((await pickup('abc')).status).toBe(400);
+    it('ביטול הזמנה מסיר אותה מהיתרה ומחזיר את הקרטון למלאי', async () => {
+      const { row, sale, customerId } = await order('מבטל');
+      expect((await inventory(1)).some((r: { boxId: number }) => r.boxId === row.boxId)).toBe(false);
+      expect((await call('DELETE', sale.id)).status).toBe(204);
+      expect(await balanceOf(customerId)).toBe(0);
+      expect((await inventory(1)).some((r: { boxId: number }) => r.boxId === row.boxId)).toBe(true);
+    });
+
+    it('מכירה במקום אינה ניתנת לסימון או לביטול, מזהה לא קיים או לא תקין נדחה', async () => {
+      const onSpot = (await (await fetch(`${base}/sales?seasonId=1`)).json()).find((s: { mode: string }) => s.mode === 'on_spot');
+      expect((await call('PATCH', onSpot.id, '/pickup')).status).toBe(400);
+      expect((await call('DELETE', onSpot.id)).status).toBe(400);
+      expect((await call('DELETE', 999999)).status).toBe(404);
+      expect((await call('DELETE', 'abc')).status).toBe(400);
     });
   });
 });

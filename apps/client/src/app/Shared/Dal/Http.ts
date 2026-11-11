@@ -21,7 +21,11 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
   return res.json();
 }
 
-export async function patch(url: string): Promise<void> {
-  const res = await fetch(url, { method: 'PATCH' });
+async function sendWithoutBody(method: 'PATCH' | 'DELETE', url: string): Promise<void> {
+  const res = await fetch(url, { method });
   if (!res.ok) await throwApiError(res);
 }
+
+export const patch = (url: string) => sendWithoutBody('PATCH', url);
+
+export const remove = (url: string) => sendWithoutBody('DELETE', url);

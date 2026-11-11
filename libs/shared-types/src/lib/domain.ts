@@ -89,7 +89,6 @@ export interface CustomerWithBalance extends Customer {
 
 export interface SaleLineInput {
   boxId: number;
-  quantity: number;
   overridePrice?: number;
 }
 

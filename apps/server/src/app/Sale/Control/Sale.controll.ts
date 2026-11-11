@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CreateSaleInput, createSaleSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
 import { idParam, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
@@ -24,5 +24,11 @@ export class SaleController {
   @HttpCode(204)
   markPickedUp(@Param(idParam) p: { id: number }) {
     return this.service.markPickedUp(p.id);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  cancelOrder(@Param(idParam) p: { id: number }) {
+    return this.service.cancelOrder(p.id);
   }
 }

@@ -54,7 +54,6 @@ export const createSaleSchema = Joi.object<CreateSaleInput>({
     .items(
       Joi.object({
         boxId: id(),
-        quantity: Joi.number().integer().min(1).max(MAX_ITEMS_PER_BOX).required(),
         overridePrice: Joi.number().min(0).max(1_000_000),
       })
     )
@@ -84,7 +83,6 @@ const FIELD_MESSAGES: Record<string, string> = {
   customerId: 'חובה לבחור לקוח',
   mode: 'סוג המכירה לא נתמך',
   boxId: 'חובה לבחור פריט מהמלאי',
-  quantity: `כמות חייבת להיות 1-${MAX_ITEMS_PER_BOX}`,
   overridePrice: 'מחיר לא תקין',
   boxCount: `מספר קרטונים חייב להיות 1-${MAX_BOXES_PER_LINE}`,
   itemsPerBox: `כמות בקרטון חייבת להיות 1-${MAX_ITEMS_PER_BOX}`,

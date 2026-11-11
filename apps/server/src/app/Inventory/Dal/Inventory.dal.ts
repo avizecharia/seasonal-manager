@@ -10,15 +10,9 @@ export class InventoryDal {
     @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
   ) {}
 
-  async soldBySeason(seasonId: number): Promise<Map<number, number>> {
-    const rows = await this.sales
-      .createQueryBuilder('sale')
-      .select('sale.boxId', 'boxId')
-      .addSelect('SUM(sale.quantity)', 'sold')
-      .where('sale.seasonId = :seasonId', { seasonId })
-      .groupBy('sale.boxId')
-      .getRawMany();
-    return new Map(rows.map((r) => [Number(r.boxId), Number(r.sold)]));
+  async soldBoxIds(seasonId: number): Promise<Set<number>> {
+    const sold = await this.sales.find({ where: { seasonId }, select: { boxId: true } });
+    return new Set(sold.map((sale) => sale.boxId));
   }
 
   findBySeason(seasonId: number) {
