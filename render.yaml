@@ -1,0 +1,14 @@
+# Render Blueprint - שירות אחד (API + web) בתוכנית החינמית. DATABASE_URL מוגדר ידנית כסוד (Neon).
+services:
+  - type: web
+    name: seasonal-manager
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npx nx build web && npx nx build api
+    startCommand: node dist/apps/api/main.js
+    healthCheckPath: /api/seasons
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_VERSION
+        value: 22
