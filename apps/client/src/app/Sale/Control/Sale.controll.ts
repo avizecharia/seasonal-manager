@@ -5,7 +5,7 @@ import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { SaleLineState, emptySaleLine, saleFormToInput } from '../Helpers/Sale.helpers';
-import { createSale } from '../Service/Sale.servise';
+import { createSale, fetchSales } from '../Service/Sale.servise';
 
 export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -44,3 +44,5 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
     customerId, setCustomerId, lines, setLine, addLine, removeLine, errors, saving, submit,
   };
 }
+
+export const useSales = (seasonId: number) => useAsync(() => fetchSales(seasonId), [seasonId]);

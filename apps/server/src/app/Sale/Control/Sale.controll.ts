@@ -1,12 +1,18 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { CreateSaleInput, createSaleSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
+import { seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
 import { SALE_ROUTE } from '../Route/Sale.route';
 import { SaleService } from '../Service/Sale.servise';
 
 @Controller(SALE_ROUTE)
 export class SaleController {
   constructor(private readonly service: SaleService) {}
+
+  @Get()
+  list(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.list(q.seasonId);
+  }
 
   @Post()
   @HttpCode(201)

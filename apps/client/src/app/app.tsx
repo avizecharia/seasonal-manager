@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Season } from '@seasonal-manager/shared-types';
 import { useSeasonSession } from './Season/Control/Season.controll';
-import { SALE_PATH } from './Sale/Route/Sale.route';
+import { SALES_PATH, SALE_PATH } from './Sale/Route/Sale.route';
 import { formatMoney } from './Shared/Helpers/Money.helpers';
 import { CUSTOMERS_PATH } from './Customer/Route/Customer.route';
-import { GOODS_RECEIPT_PATH } from './GoodsReceipt/Route/GoodsReceipt.route';
+import { GOODS_RECEIPT_PATH, PURCHASES_PATH } from './GoodsReceipt/Route/GoodsReceipt.route';
 import { INVENTORY_PATH } from './Inventory/Route/Inventory.route';
 import { SEASON_PATH } from './Season/Route/Season.route';
 import { AppRoutes } from './Shared/AppRoutes';
@@ -37,6 +37,8 @@ export function App() {
           <NavLink to={INVENTORY_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מלאי</NavLink>
           <NavLink to={GOODS_RECEIPT_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>קבלת סחורה</NavLink>
           <NavLink to={SALE_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מכירה</NavLink>
+          <NavLink to={SALES_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מכירות</NavLink>
+          <NavLink to={PURCHASES_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>רכישות</NavLink>
           <NavLink to={CUSTOMERS_PATH} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>לקוחות</NavLink>
         </nav>
       )}

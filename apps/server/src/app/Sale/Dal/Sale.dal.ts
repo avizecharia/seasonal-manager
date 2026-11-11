@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { BoxEntity, CustomerEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 
 export class SaleTx {
@@ -36,7 +36,18 @@ export class SaleTx {
 
 @Injectable()
 export class SaleDal {
-  constructor(@InjectDataSource() private readonly ds: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly ds: DataSource,
+    @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
+  ) {}
+
+  findBySeason(seasonId: number) {
+    return this.sales.find({
+      where: { seasonId },
+      relations: { customer: true, box: { product: true } },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+  }
 
   transaction<T>(work: (tx: SaleTx) => Promise<T>): Promise<T> {
     return this.ds.transaction((m) => work(new SaleTx(m)));
