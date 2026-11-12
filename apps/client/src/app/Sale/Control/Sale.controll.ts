@@ -1,8 +1,10 @@
+import { useLinesState } from '@seasonal-manager/client-utils';
+import { messageOf } from '@seasonal-manager/client-utils';
 import { FormEvent, useMemo, useState } from 'react';
 import { CreatedSale, OrderStatus, SaleMode, Season, validateSaleInput } from '@seasonal-manager/shared-types';
 import { fetchCustomers } from '../../Customer/Service/Customer.servise';
 import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
-import { ApiError } from '@seasonal-manager/client-utils';
+
 import { useAsync } from '@seasonal-manager/client-utils';
 import { SaleLineState, emptySaleLine, groupInventory, quantityErrors, saleFormToInput } from '../Helpers/Sale.helpers';
 import { activateOrder, cancelOrder, createSale, fetchOrders, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
@@ -17,20 +19,8 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
   const [draft, setDraft] = useState(false);
   const [lines, setLines] = useState<SaleLineState[]>([emptySaleLine()]);
   const [errors, setErrors] = useState<string[]>([]);
-  const [lineError, setLineError] = useState('');
   const [saving, setSaving] = useState(false);
-
-  const setLine = (index: number, patch: Partial<SaleLineState>) => {
-    if (patch.groupKey && lines.some((line, i) => i !== index && line.groupKey === patch.groupKey)) {
-      setLineError('המוצר כבר נמצא בשורה אחרת - הגדל את הכמות בשורה הקיימת');
-      setLines((current) => current.map((line, i) => (i === index ? { ...line, groupKey: '', resetTick: (line.resetTick ?? 0) + 1 } : line)));
-      return;
-    }
-    setLineError('');
-    setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
-  };
-  const addLine = () => { setLineError(''); setLines((current) => [...current, emptySaleLine()]); };
-  const removeLine = (index: number) => { setLineError(''); setLines((current) => current.filter((_, i) => i !== index)); };
+  const { lineError, setLine, addLine, removeLine } = useLinesState(lines, setLines, emptySaleLine, 'groupKey', { clearOnChange: true });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -47,7 +37,7 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
       setReloadKey((k) => k + 1);
       onSaved(sale);
     } catch (err) {
-      setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה בשמירה']);
+      setErrors(messageOf(err));
     } finally {
       setSaving(false);
     }
@@ -85,4 +75,3 @@ export function useOrders(seasonId: number) {
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
   };
 }
-
