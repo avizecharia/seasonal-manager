@@ -20,6 +20,10 @@ describe('helpers', () => {
   it('toReceiptRecord: הסוג והאחוז נגזרים מהרכישה', () => {
     expect(toReceiptRecord(input, purchase)).toMatchObject({ consignmentPercent: 25, unitCost: null, purchaseId: 7, supplierId: 2 });
   });
+  it('toReceiptRecord: ברכישה רגילה העלות נגזרת מהרכישה ולא מהקלט', () => {
+    const regular = { id: 7, seasonId: 1, supplierId: 2, type: GoodsType.Regular, consignmentPercent: null, unitCost: 33, status: 'active' } as never;
+    expect(toReceiptRecord(input, regular)).toMatchObject({ unitCost: 33, consignmentPercent: null });
+  });
   it('chunk מחלק לחבילות', () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
   });

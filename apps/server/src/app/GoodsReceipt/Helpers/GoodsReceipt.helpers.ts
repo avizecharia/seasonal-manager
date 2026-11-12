@@ -10,7 +10,7 @@ export function toReceiptRecord(input: CreateGoodsReceiptInput, purchase: Purcha
     supplierId: purchase.supplierId,
     type: purchase.type,
     consignmentPercent: purchase.type === GoodsType.Consignment ? purchase.consignmentPercent ?? null : null,
-    unitCost: purchase.type === GoodsType.Regular ? input.unitCost ?? null : null,
+    unitCost: purchase.type === GoodsType.Regular ? purchase.unitCost ?? null : null,
     receivedAt: input.receivedAt,
     purchaseId: purchase.id,
   };
@@ -45,6 +45,7 @@ export function toPurchaseRows(receipts: GoodsReceiptEntity[], boxes: BoxEntity[
     const own = boxes.filter((box) => box.goodsReceiptId === receipt.id);
     return {
       id: receipt.id,
+      purchaseId: receipt.purchaseId ?? null,
       receivedAt: receipt.receivedAt,
       supplierName: receipt.supplier.name,
       type: receipt.type,

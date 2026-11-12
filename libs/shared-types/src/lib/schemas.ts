@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
+import { PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -25,15 +25,15 @@ export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
   unitCost: Joi.when('type', {
     is: GoodsType.Consignment,
     then: Joi.forbidden(),
-    otherwise: Joi.number().min(0).max(1_000_000),
+    otherwise: Joi.number().min(0).max(1_000_000).required(),
   }),
+  status: Joi.string().valid(PurchaseStatus.Draft, PurchaseStatus.Active),
 });
 
 export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
   seasonId: id(),
   purchaseId: id(),
   receivedAt: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate).required(),
-  unitCost: Joi.number().min(0).max(1_000_000),
   lines: Joi.array()
     .items(
       Joi.object({
@@ -190,7 +190,7 @@ function hebrewMessage(d: Joi.ValidationErrorItem): string {
   const forbidden = d.type === 'any.unknown';
   if (d.path.length === 0) return 'גוף הבקשה חייב להיות אובייקט';
   if (first === 'consignmentPercent') return forbidden ? 'בקנייה רגילה אין אחוז קונסיגנציה' : 'בקונסיגנציה חובה אחוז בין 0 ל-100';
-  if (first === 'unitCost') return forbidden ? 'בקונסיגנציה אין מחיר קנייה' : 'מחיר קנייה לא תקין';
+  if (first === 'unitCost') return forbidden ? 'בקונסיגנציה אין מחיר קנייה' : d.type === 'any.required' ? 'חובה להזין מחיר קנייה ליחידה' : 'מחיר קנייה לא תקין';
   if (first === 'lines') {
     if (d.type === 'array.unique') return 'אותו מוצר לא יכול להופיע בשתי שורות באותה עסקה';
     if (typeof second === 'number') return `שורה ${second + 1}: ${FIELD_MESSAGES[String(d.path[2])] ?? 'שורה לא תקינה'}`;

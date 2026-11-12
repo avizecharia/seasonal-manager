@@ -289,6 +289,7 @@ export interface PurchaseItemRow {
 
 export interface PurchaseRow {
   id: number;
+  purchaseId: number | null;
   receivedAt: string;
   supplierName: string;
   type: GoodsType;
@@ -411,7 +412,6 @@ export interface GoodsReceiptLineInput {
 export interface CreateGoodsReceiptInput {
   seasonId: number;
   purchaseId: number;
-  unitCost?: number;
   receivedAt: string;
   lines: GoodsReceiptLineInput[];
 }
@@ -422,6 +422,7 @@ export interface CreatePurchaseInput {
   type: GoodsType;
   unitCost?: number;
   consignmentPercent?: number;
+  status?: PurchaseStatus;
 }
 
 export interface PurchaseRecord {

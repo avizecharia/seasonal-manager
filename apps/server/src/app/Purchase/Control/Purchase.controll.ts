@@ -25,10 +25,4 @@ export class PurchaseController {
   activate(@Param(idParam) p: { id: number }) {
     return this.service.activate(p.id);
   }
-
-  @Patch(':id/fulfill')
-  @HttpCode(204)
-  fulfill(@Param(idParam) p: { id: number }) {
-    return this.service.fulfill(p.id);
-  }
 }

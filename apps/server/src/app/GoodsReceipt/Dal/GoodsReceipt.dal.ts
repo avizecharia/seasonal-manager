@@ -20,6 +20,10 @@ export class ReceiptTx {
     return this.m.find(ProductEntity, { where: ids.map((id) => ({ id, userId: currentUserId() })) });
   }
 
+  savePurchase(purchase: PurchaseEntity) {
+    return this.m.save(PurchaseEntity, purchase);
+  }
+
   saveReceipt(record: Partial<GoodsReceiptEntity>) {
     return this.m.save(GoodsReceiptEntity, { ...record, userId: currentUserId() });
   }
