@@ -17,12 +17,12 @@ export class SupplierService {
   }
 
   async settlements(): Promise<SupplierSettlement[]> {
-    const [suppliers, consignment, payments] = await Promise.all([
+    const [suppliers, consignment, payments, regular] = await Promise.all([
       this.dal.findAll(),
       this.dal.consignmentTotals(),
       this.dal.paymentsTotals(),
+      this.dal.regularPurchaseTotals(),
     ]);
-    return suppliers.map((supplier) => toSupplierSettlement(supplier, consignment, payments));
+    return suppliers.map((supplier) => toSupplierSettlement(supplier, consignment, payments, regular));
   }
 }
-

@@ -10,7 +10,7 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
 
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h2>רכישה חדשה</h2>
+
       <ComboBox
         label="ספק"
         placeholder="הקלד או בחר ספק..."
@@ -43,9 +43,10 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
       ))}
       <button type="button" className="secondary" onClick={() => addLine()}>+ הוסף שורה</button>
 
+      <span className="field-label">סוג רכישה</span>
       <div className="type-picker" role="radiogroup" aria-label="סוג רכישה">
-        <button type="button" className={values.type === GoodsType.Regular ? 'active' : ''} onClick={() => setField('type', GoodsType.Regular)}>קנייה רגילה</button>
-        <button type="button" className={values.type === GoodsType.Consignment ? 'active' : ''} onClick={() => setField('type', GoodsType.Consignment)}>קונסיגנציה</button>
+        <button type="button" role="radio" aria-checked={values.type === GoodsType.Regular} className={values.type === GoodsType.Regular ? 'active' : ''} onClick={() => setField('type', GoodsType.Regular)}>קנייה רגילה</button>
+        <button type="button" role="radio" aria-checked={values.type === GoodsType.Consignment} className={values.type === GoodsType.Consignment ? 'active' : ''} onClick={() => setField('type', GoodsType.Consignment)}>קונסיגנציה</button>
       </div>
       {values.type === GoodsType.Consignment ? (
         <label>אחוז קונסיגנציה
@@ -56,9 +57,10 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
           <input inputMode="decimal" placeholder="עלות לכל יחידה" value={values.unitCost} onChange={(e) => setField('unitCost', e.target.value)} />
         </label>
       )}
+      <span className="field-label">סטטוס רכישה</span>
       <div className="type-picker" role="radiogroup" aria-label="סטטוס רכישה">
-        <button type="button" className={values.status === PurchaseStatus.Draft ? 'active' : ''} onClick={() => setField('status', PurchaseStatus.Draft)}>טיוטה</button>
-        <button type="button" className={values.status === PurchaseStatus.Active ? 'active' : ''} onClick={() => setField('status', PurchaseStatus.Active)}>פעילה</button>
+        <button type="button" role="radio" aria-checked={values.status === PurchaseStatus.Draft} className={values.status === PurchaseStatus.Draft ? 'active' : ''} onClick={() => setField('status', PurchaseStatus.Draft)}>טיוטה</button>
+        <button type="button" role="radio" aria-checked={values.status === PurchaseStatus.Active} className={values.status === PurchaseStatus.Active ? 'active' : ''} onClick={() => setField('status', PurchaseStatus.Active)}>פעילה</button>
       </div>
       {(errors.length > 0 || lineError) && (
         <ul className="errors" role="alert">
@@ -69,4 +71,4 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'שמור רכישה'}</button>
     </form>
   );
-}
+                                        }

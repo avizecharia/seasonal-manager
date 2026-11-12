@@ -211,6 +211,8 @@ export interface CreateSupplierPaymentInput {
 }
 
 export interface SupplierSettlement {
+  regularPurchaseAmount?: number;
+  consignmentOwedAmount?: number;
   supplierId: number;
   supplierName: string;
   soldAmount: number;

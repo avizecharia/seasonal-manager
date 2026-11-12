@@ -123,3 +123,25 @@ tr.clickable, .cards .card { cursor: pointer; }
   .app-header, .tabs, .notice, .no-print, .alerts-banner { display: none !important; }
   .receipt-doc { border: none; padding: 0; }
 }
+
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.page-heading h2 { margin: 0; }
+.page-heading button.primary { width: auto; margin: 0; }
+.purchases-page .modal { max-width: 760px; }
+.purchases-page .modal .form { border: 0; padding: 0; max-width: none; }
+.field-label { display: block; font-weight: 600; margin: 16px 0 8px; }
+.type-picker { display: flex; gap: 8px; margin-bottom: 16px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.type-picker button { flex: 1; min-height: 44px; padding: 10px 14px; border: 2px solid transparent; border-radius: 7px; background: #fff; color: #34423a; font: inherit; font-weight: 600; cursor: pointer; transition: background .12s, color .12s, box-shadow .12s; }
+.type-picker button.active { background: var(--green); border-color: var(--green); color: #fff; box-shadow: 0 2px 5px #1f6f4333; }
+.type-picker button.active::before { content: '✓ '; }
+.type-picker button:focus-visible, button.primary:focus-visible, button.secondary:focus-visible { outline: 3px solid #97c6aa; outline-offset: 2px; }
+.type-picker button:active, button.primary:active, button.secondary:active { transform: translateY(1px); filter: brightness(.92); }
+.purchase-doc-link { display: inline-block; padding: 8px; color: var(--green); }
+.purchase-cards .secondary { margin: 10px 0 0 8px; }
+@media (max-width: 640px) {
+  .purchases-page .modal { width: calc(100% - 20px); padding: 16px; max-height: 90dvh; }
+  .purchase-cards .line-items { overflow-x: auto; margin-top: 14px; }
+  .purchase-cards .purchase-lines-table { display: table; min-width: 480px; }
+  .purchase-cards .line { min-width: 0; }
+  .page-heading { gap: 8px; }
+}
