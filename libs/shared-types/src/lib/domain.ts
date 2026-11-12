@@ -68,14 +68,14 @@ export enum PaymentDirection {
 
 export interface ProductCategory {
   id: number;
-  name: string; // "ארבעת המינים", "מצות"
+  name: string;
 }
 
 export interface Season {
   id: number;
   categoryId: number;
   year: number;
-  name: string; // "ארבעת המינים 2026"
+  name: string;
   startDate: string;
   endDate: string;
   active: boolean;
@@ -93,9 +93,9 @@ export interface Product {
   categoryId: number;
   supplierId: number;
   name: string;
-  species?: Species;
-  grade?: Grade;
-  moisture: Moisture;
+  species?: string;
+  grade?: string;
+  carryOver: boolean;
   basePrice: number;
 }
 
@@ -107,9 +107,9 @@ export interface CreateProductInput {
   seasonId: number;
   supplierId: number;
   name: string;
-  species?: Species;
-  grade?: Grade;
-  moisture: Moisture;
+  species?: string;
+  grade?: string;
+  carryOver?: boolean;
   basePrice: number;
 }
 
@@ -368,6 +368,10 @@ export const SPECIES_LABELS: Record<Species, string> = {
   [Species.Aravah]: 'ערבה',
 };
 
+export const gradeLabel = (grade?: string | null): string | undefined => (grade ? ((GRADE_LABELS as Record<string, string>)[grade] ?? grade) : undefined);
+
+export const speciesLabel = (species?: string | null): string | undefined => (species ? ((SPECIES_LABELS as Record<string, string>)[species] ?? species) : undefined);
+
 export const GRADE_LABELS: Record<Grade, string> = {
   [Grade.Mehudar]: 'מהודר',
   [Grade.A]: 'א',
@@ -458,7 +462,7 @@ export interface SeasonSummary {
 }
 
 export interface UpdateProductInput {
-  moisture: Moisture;
+  carryOver: boolean;
 }
 
 export interface ClosingItem {
@@ -468,7 +472,7 @@ export interface ClosingItem {
   supplierName: string;
   itemCount: number;
   goodsType: GoodsType;
-  moisture: Moisture;
+  carryOver: boolean;
   action: ClosingAction;
   lossAmount: number;
 }

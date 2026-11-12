@@ -1,4 +1,4 @@
-import { CreateSaleInput, CreatedSale, GRADE_LABELS, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, CreatedSale, gradeLabel, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../entities/entities';
 
 export const unitPriceOf = (box: BoxEntity, overridePrice?: number) => overridePrice ?? box.product.basePrice;
@@ -37,7 +37,7 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
     createdAt: sale.createdAt.toISOString(),
     customerName: sale.customer.name,
     productName: sale.box.product.name,
-    gradeLabel: sale.box.product.grade ? GRADE_LABELS[sale.box.product.grade] : undefined,
+    gradeLabel: sale.box.product.grade ? gradeLabel(sale.box.product.grade) : undefined,
     mode: sale.mode,
     status: (sale.status as OrderStatus) ?? OrderStatus.Active,
     pickedUp: sale.pickedUp,

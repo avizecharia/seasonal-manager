@@ -1,4 +1,4 @@
-import { GRADE_LABELS, InventoryRow, ProductAvailabilityRow } from '@seasonal-manager/shared-types';
+import { gradeLabel, InventoryRow, ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../entities/entities';
 
 export function toInventoryRows(boxes: BoxEntity[], soldBoxIds: Set<number>): InventoryRow[] {
@@ -30,7 +30,7 @@ function toInventoryRow(box: BoxEntity): InventoryRow {
   return {
     boxId: box.id,
     productName: box.product.name,
-    gradeLabel: box.product.grade ? GRADE_LABELS[box.product.grade] : undefined,
+    gradeLabel: box.product.grade ? gradeLabel(box.product.grade) : undefined,
     itemCount: box.itemCount,
     unitPrice: box.product.basePrice,
     goodsType: box.goodsReceipt.type,

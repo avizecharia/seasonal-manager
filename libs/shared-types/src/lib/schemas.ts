@@ -83,7 +83,7 @@ export const approveClosingSchema = Joi.object<ApproveClosingInput>({
 });
 
 export const updateProductSchema = Joi.object<UpdateProductInput>({
-  moisture: Joi.string().valid(...Object.values(Moisture)).required(),
+  carryOver: Joi.boolean().required(),
 });
 
 export const createSupplierSchema = Joi.object<CreateSupplierInput>({
@@ -142,9 +142,9 @@ export const createProductSchema = Joi.object<CreateProductInput>({
   seasonId: id(),
   supplierId: id(),
   name: Joi.string().trim().min(2).max(100).required(),
-  species: Joi.string().valid(...Object.values(Species)),
-  grade: Joi.string().valid(...Object.values(Grade)),
-  moisture: Joi.string().valid(...Object.values(Moisture)).required(),
+  species: Joi.string().trim().max(100),
+  grade: Joi.string().trim().max(100),
+  carryOver: Joi.boolean().default(true),
   basePrice: Joi.number().min(0).max(1_000_000).required(),
 });
 
@@ -153,9 +153,9 @@ export const JOI_OPTIONS: Joi.ValidationOptions = { abortEarly: false, convert: 
 const FIELD_MESSAGES: Record<string, string> = {
   seasonId: 'חובה לבחור עונה',
   name: 'שם חייב להיות 2-100 תווים',
-  species: 'סוג מין לא תקין',
-  grade: 'דרגה לא תקינה',
-  moisture: 'חובה לבחור יבש או רטוב',
+  species: 'מין חייב להיות עד 100 תווים',
+  grade: 'דרגה חייבת להיות עד 100 תווים',
+  carryOver: 'חובה לסמן אם המוצר עובר לעונה הבא',
   basePrice: 'מחיר בסיס חייב להיות מספר חיובי',
   phone: 'מספר טלפון לא תקין',
   email: 'אימייל לא תקין',
