@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, SaleMode, Species, ValidationResult } from './domain';
+import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -85,11 +85,6 @@ export const updateProductSchema = Joi.object<UpdateProductInput>({
   moisture: Joi.string().valid(...Object.values(Moisture)).required(),
 });
 
-export const createSupplierSchema = Joi.object<CreateSupplierInput>({
-  name: Joi.string().trim().min(2).max(100).required(),
-  phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/),
-});
-
 export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({
   supplierId: id(),
   amount: Joi.number().greater(0).max(10_000_000).required(),
@@ -99,7 +94,7 @@ export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput
 export const createSaleSchema = Joi.object<CreateSaleInput>({
   seasonId: id(),
   customerId: id(),
-  mode: Joi.string().valid(SaleMode.OnSpot, SaleMode.PreOrder).required(),
+  mode: Joi.string().valid(SaleMode.OnSpot, SaleMode.PreOrder, SaleMode.OnCredit).required(),
   lines: Joi.array()
     .items(
       Joi.object({
@@ -197,9 +192,6 @@ export const validateGoodsReceiptInput = (raw: unknown): ValidationResult<Create
 
 export const validateCustomerInput = (raw: unknown): ValidationResult<CreateCustomerInput> =>
   validateWithSchema(createCustomerSchema, raw);
-
-export const validateSupplierInput = (raw: unknown): ValidationResult<CreateSupplierInput> =>
-  validateWithSchema(createSupplierSchema, raw);
 
 export const validatePaymentInput = (raw: unknown): ValidationResult<CreatePaymentInput> =>
   validateWithSchema(createPaymentSchema, raw);

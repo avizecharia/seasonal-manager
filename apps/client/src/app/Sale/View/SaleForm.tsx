@@ -26,7 +26,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
       />
       <fieldset>
         <legend>סוג מכירה</legend>
-        {[SaleMode.OnSpot, SaleMode.PreOrder].map((option) => (
+        {[SaleMode.OnSpot, SaleMode.PreOrder, SaleMode.OnCredit].map((option) => (
           <label className="inline" key={option}>
             <input type="radio" name="mode" checked={form.mode === option} onChange={() => form.setMode(option)} /> {SALE_MODE_LABELS[option]}
           </label>
@@ -56,3 +56,4 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
     </form>
   );
 }
+
