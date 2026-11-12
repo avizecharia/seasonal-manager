@@ -1,5 +1,5 @@
-export interface LineState { productId: string; boxCount: string; itemsPerBox: string }
-export const emptyLine = (): LineState => ({ productId: '', boxCount: '', itemsPerBox: '' });
+export interface LineState { productId: string; boxCount: string; itemsPerBox: string; resetTick?: number }
+export const emptyLine = (): LineState => ({ productId: '', boxCount: '', itemsPerBox: '', resetTick: 0 });
 export const today = () => new Date().toISOString().slice(0, 10);
 
 export function formToInput(f: {

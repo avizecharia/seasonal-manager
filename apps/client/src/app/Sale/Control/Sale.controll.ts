@@ -4,7 +4,7 @@ import { fetchCustomers } from '../../Customer/Service/Customer.servise';
 import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
-import { SaleLineState, emptySaleLine, groupInventory, mergeIdenticalLines, quantityErrors, saleFormToInput } from '../Helpers/Sale.helpers';
+import { SaleLineState, emptySaleLine, groupInventory, quantityErrors, saleFormToInput } from '../Helpers/Sale.helpers';
 import { activateOrder, cancelOrder, createSale, fetchOrders, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
 
 export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void) {
@@ -17,12 +17,20 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
   const [draft, setDraft] = useState(false);
   const [lines, setLines] = useState<SaleLineState[]>([emptySaleLine()]);
   const [errors, setErrors] = useState<string[]>([]);
+  const [lineError, setLineError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const setLine = (index: number, patch: Partial<SaleLineState>) =>
-    setLines((current) => mergeIdenticalLines(current.map((line, i) => (i === index ? { ...line, ...patch } : line))));
-  const addLine = () => setLines((current) => [...current, emptySaleLine()]);
-  const removeLine = (index: number) => setLines((current) => current.filter((_, i) => i !== index));
+  const setLine = (index: number, patch: Partial<SaleLineState>) => {
+    if (patch.groupKey && lines.some((line, i) => i !== index && line.groupKey === patch.groupKey)) {
+      setLineError('המוצר כבר נמצא בשורה אחרת - הגדל את הכמות בשורה הקיימת');
+      setLines((current) => current.map((line, i) => (i === index ? { ...line, groupKey: '', resetTick: (line.resetTick ?? 0) + 1 } : line)));
+      return;
+    }
+    setLineError('');
+    setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
+  };
+  const addLine = () => { setLineError(''); setLines((current) => [...current, emptySaleLine()]); };
+  const removeLine = (index: number) => { setLineError(''); setLines((current) => current.filter((_, i) => i !== index)); };
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -47,7 +55,7 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
 
   return {
     customers: customers.data, groups: inventory.data ? groups : null, loadError: customers.error || inventory.error,
-    customerId, setCustomerId, mode, setMode, draft, setDraft, lines, setLine, addLine, removeLine, errors, saving, submit,
+    customerId, setCustomerId, mode, setMode, draft, setDraft, lines, setLine, addLine, removeLine, errors, lineError, saving, submit,
   };
 }
 

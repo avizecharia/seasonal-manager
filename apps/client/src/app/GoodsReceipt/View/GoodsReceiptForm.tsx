@@ -7,7 +7,7 @@ import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
 import { PURCHASES_PATH } from '../Route/GoodsReceipt.route';
 
 export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number) => void; season?: Season }) {
-  const { seasons, purchases, purchasesLoaded, selectedPurchase, isConsignment, products, lines, errors, saving, loadError, loaded, values, set, setLine, addLine, removeLine, submit } =
+  const { seasons, purchases, purchasesLoaded, selectedPurchase, isConsignment, products, lines, errors, lineError, saving, loadError, loaded, values, set, setLine, addLine, removeLine, submit } =
     useGoodsReceiptForm(onSaved, season);
   const { seasonId, purchaseId, unitCost, receivedAt } = values;
   const setSeasonId = set.seasonId, setPurchaseId = set.purchaseId, setUnitCost = set.unitCost, setReceivedAt = set.receivedAt;
@@ -56,6 +56,7 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
       {lines.map((l, i) => (
         <div className="line" key={i}>
           <ComboBox
+            key={l.resetTick ?? 0}
             ariaLabel={`מוצר בשורה ${i + 1}`}
             placeholder={purchaseId ? 'הקלד או בחר מוצר של הספק...' : 'בחר רכישה קודם'}
             items={products}
@@ -72,8 +73,11 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
       ))}
       <button type="button" className="secondary" onClick={() => addLine()}>+ הוסף שורה</button>
 
-      {errors.length > 0 && (
-        <ul className="errors" role="alert">{errors.map((er, i) => <li key={i}>{er}</li>)}</ul>
+      {(errors.length > 0 || lineError) && (
+        <ul className="errors" role="alert">
+          {lineError && <li>{lineError}</li>}
+          {errors.map((er, i) => <li key={i}>{er}</li>)}
+        </ul>
       )}
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'שמור קבלה'}</button>
     </form>

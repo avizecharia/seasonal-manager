@@ -65,6 +65,17 @@ describe('GoodsReceiptForm', () => {
     await waitFor(() => expect(productCalls()).toEqual(['/api/products?seasonId=1&supplierId=7']));
   });
 
+  it('בחירה חוזרת באותו מוצר בשורה אחרת נחסמת עם הודעה', async () => {
+    mockFetch();
+    render(<GoodsReceiptForm onSaved={() => undefined} />);
+    await pick('רכישה', 'ספק בדיקה - קנייה רגילה');
+    await pick('מוצר בשורה 1', 'לולב');
+    fireEvent.click(screen.getByText('+ הוסף שורה'));
+    await pick('מוצר בשורה 2', 'לולב');
+    expect(await screen.findByText('המוצר כבר נמצא בשורה אחרת - הגדל את הכמות בשורה הקיימת')).toBeTruthy();
+    expect((screen.getByLabelText('מוצר בשורה 2') as HTMLInputElement).value).toBe('');
+  });
+
   it('שליחה ריקה מציגה שגיאות ולא קוראת ל-API', async () => {
     mockFetch();
     render(<GoodsReceiptForm onSaved={() => undefined} />);
