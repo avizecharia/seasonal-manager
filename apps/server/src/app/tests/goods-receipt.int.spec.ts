@@ -961,9 +961,8 @@ d('API מול PostgreSQL', () => {
       expect(group.mode).toBe('on_spot');
       expect(group.quantity).toBe(20);
       expect(group.total).toBeCloseTo(10 * 25 + 10 * 30, 2);
-      expect(group.items).toHaveLength(2);
-      const regular = group.items.find((i: { unitPrice: number }) => i.unitPrice === 25);
-      expect(regular).toMatchObject({ productName: 'הדס איחוד', gradeLabel: 'ב', quantity: 10, lineTotal: 250 });
+      expect(group.items).toHaveLength(1);
+      expect(group.items[0]).toMatchObject({ productName: 'הדס איחוד', gradeLabel: 'ב', quantity: 20, unitPrice: 27.5, lineTotal: 550 });
     });
   });
 

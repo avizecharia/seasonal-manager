@@ -560,10 +560,11 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
     group.pickedUp = group.pickedUp && row.pickedUp;
     group.quantity += row.quantity;
     group.total = roundToAgorot(group.total + row.lineTotal);
-    const item = group.items.find((i) => i.productName === row.productName && i.gradeLabel === row.gradeLabel && i.unitPrice === row.unitPrice);
+    const item = group.items.find((i) => i.productName === row.productName && i.gradeLabel === row.gradeLabel);
     if (item) {
       item.quantity += row.quantity;
       item.lineTotal = roundToAgorot(item.lineTotal + row.lineTotal);
+      item.unitPrice = roundToAgorot(item.lineTotal / item.quantity);
     } else {
       group.items.push({ productName: row.productName, gradeLabel: row.gradeLabel, quantity: row.quantity, unitPrice: row.unitPrice, lineTotal: row.lineTotal });
     }
