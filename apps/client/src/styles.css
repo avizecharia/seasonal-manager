@@ -88,3 +88,7 @@ section > .form { margin-top: 16px; }
 .summary-amount { font-size: 1.6rem; font-weight: 700; }
 .summary-card.info { background: transparent; border-style: dashed; }
 
+
+.stock-physical { color: #111; font-weight: 700; }
+.stock-reserved { color: #b00020; font-weight: 700; }
+.stock-available { color: var(--green); font-weight: 700; }

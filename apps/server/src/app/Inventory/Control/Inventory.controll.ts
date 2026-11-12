@@ -7,8 +7,14 @@ import { InventoryService } from '../Service/Inventory.servise';
 export class InventoryController {
   constructor(private readonly service: InventoryService) {}
 
+  @Get('availability')
+  availability(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.availability(q.seasonId);
+  }
+
   @Get()
   list(@Query(seasonQuery) q: { seasonId: number }) {
     return this.service.list(q.seasonId);
   }
 }
+

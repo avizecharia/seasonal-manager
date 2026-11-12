@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { SaleMode } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
@@ -16,6 +17,13 @@ export class InventoryDal {
     return new Set(sold.map((sale) => sale.boxId));
   }
 
+  findReservedBySeason(seasonId: number) {
+    return this.sales.find({
+      where: { seasonId, userId: currentUserId(), mode: SaleMode.PreOrder, pickedUp: false },
+      relations: { box: { product: true } },
+    });
+  }
+
   findBySeason(seasonId: number) {
     return this.boxes.find({
       where: { seasonId, userId: currentUserId() },
@@ -24,3 +32,4 @@ export class InventoryDal {
     });
   }
 }
+

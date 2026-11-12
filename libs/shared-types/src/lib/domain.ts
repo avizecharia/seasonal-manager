@@ -313,6 +313,13 @@ export interface InventoryRow {
   supplierName: string;
 }
 
+export interface ProductAvailabilityRow {
+  productName: string;
+  physical: number;
+  reserved: number;
+  available: number;
+}
+
 export const MOISTURE_LABELS: Record<Moisture, string> = {
   [Moisture.Dry]: 'יבש',
   [Moisture.Wet]: 'רטוב',
