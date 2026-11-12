@@ -3,8 +3,11 @@ import { goodsReceiptSchema, GoodsType, seasonIdQuerySchema } from '@seasonal-ma
 import { JoiValidationPipe } from '../Shared/Helpers/JoiValidation.pipe';
 import { buildBoxes, chunk, toReceiptRecord } from '../GoodsReceipt/Helpers/GoodsReceipt.helpers';
 
+const purchase = {
+  id: 7, seasonId: 1, supplierId: 2, type: GoodsType.Consignment, consignmentPercent: 25, status: 'active',
+} as never;
 const input = {
-  seasonId: 1, supplierId: 2, type: GoodsType.Consignment, consignmentPercent: 25, receivedAt: '2026-09-10',
+  seasonId: 1, purchaseId: 7, receivedAt: '2026-09-10',
   lines: [{ productId: 3, boxCount: 2, itemsPerBox: 12 }, { productId: 4, boxCount: 1, itemsPerBox: 5 }],
 };
 
@@ -12,8 +15,8 @@ describe('helpers', () => {
   it('buildBoxes יוצר קרטון לכל יחידה', () => {
     expect(buildBoxes(input, 9).map((b) => [b.productId, b.itemCount, b.goodsReceiptId])).toEqual([[3, 12, 9], [3, 12, 9], [4, 5, 9]]);
   });
-  it('toReceiptRecord: אחוז רק בקונסיגנציה', () => {
-    expect(toReceiptRecord(input)).toMatchObject({ consignmentPercent: 25, unitCost: null });
+  it('toReceiptRecord: הסוג והאחוז נגזרים מהרכישה', () => {
+    expect(toReceiptRecord(input, purchase)).toMatchObject({ consignmentPercent: 25, unitCost: null, purchaseId: 7, supplierId: 2 });
   });
   it('chunk מחלק לחבילות', () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
@@ -37,3 +40,4 @@ describe('JoiValidationPipe', () => {
     expect(() => pipe.transform({ seasonId: 'abc' }, { type: 'query' })).toThrow(BadRequestException);
   });
 });
+

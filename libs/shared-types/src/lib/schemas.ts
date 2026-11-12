@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
+import { CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -13,11 +13,10 @@ const realDate = (value: string, helpers: Joi.CustomHelpers) => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : helpers.error('any.invalid');
 };
 
-export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
+export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
   seasonId: id(),
   supplierId: id(),
   type: Joi.string().valid(GoodsType.Regular, GoodsType.Consignment).required(),
-  receivedAt: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate).required(),
   consignmentPercent: Joi.when('type', {
     is: GoodsType.Consignment,
     then: Joi.number().greater(0).max(100).required(),
@@ -26,8 +25,15 @@ export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
   unitCost: Joi.when('type', {
     is: GoodsType.Consignment,
     then: Joi.forbidden(),
-    otherwise: Joi.number().min(0).max(1_000_000).required(),
+    otherwise: Joi.number().min(0).max(1_000_000),
   }),
+});
+
+export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
+  seasonId: id(),
+  purchaseId: id(),
+  receivedAt: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate).required(),
+  unitCost: Joi.number().min(0).max(1_000_000),
   lines: Joi.array()
     .items(
       Joi.object({
@@ -169,6 +175,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   sourceIds: 'חובה לבחור לפחות הוצאה אחת מהרשימה',
   receivedAt: 'תאריך קבלה לא תקין (YYYY-MM-DD)',
   productId: 'חובה לבחור מוצר',
+  purchaseId: 'חובה לבחור רכישה',
   customerId: 'חובה לבחור לקוח',
   mode: 'סוג המכירה לא נתמך',
   boxId: 'חובה לבחור פריט מהמלאי',
@@ -202,6 +209,9 @@ export function validateWithSchema<T>(schema: Joi.Schema<T>, raw: unknown): Vali
 
 export const validateGoodsReceiptInput = (raw: unknown): ValidationResult<CreateGoodsReceiptInput> =>
   validateWithSchema(goodsReceiptSchema, raw);
+
+export const validatePurchaseInput = (raw: unknown): ValidationResult<CreatePurchaseInput> =>
+  validateWithSchema(createPurchaseSchema, raw);
 
 export const validateCustomerInput = (raw: unknown): ValidationResult<CreateCustomerInput> =>
   validateWithSchema(createCustomerSchema, raw);

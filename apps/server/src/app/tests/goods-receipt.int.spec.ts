@@ -27,6 +27,9 @@ import { SaleController } from '../Sale/Control/Sale.controll';
 import { SaleDal } from '../Sale/Dal/Sale.dal';
 import { SaleService } from '../Sale/Service/Sale.servise';
 import { GoodsReceiptController } from '../GoodsReceipt/Control/GoodsReceipt.controll';
+import { PurchaseController } from '../Purchase/Control/Purchase.controll';
+import { PurchaseService } from '../Purchase/Service/Purchase.servise';
+import { PurchaseDal } from '../Purchase/Dal/Purchase.dal';
 import { GoodsReceiptDal } from '../GoodsReceipt/Dal/GoodsReceipt.dal';
 import { GoodsReceiptService } from '../GoodsReceipt/Service/GoodsReceipt.servise';
 import { InventoryController } from '../Inventory/Control/Inventory.controll';
@@ -58,6 +61,12 @@ d('API מול PostgreSQL', () => {
 
   const post = (body: unknown) =>
     fetch(`${base}/goods-receipts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const mkPurchase = async (seasonId: number, supplierId: number, type: string, terms: Record<string, unknown> = {}) => {
+    const res = await fetch(`${base}/purchases`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seasonId, supplierId, type, ...terms }) });
+    const { id } = await res.json();
+    await fetch(`${base}/purchases/${id}/activate`, { method: 'PATCH', headers: { 'content-type': 'application/json' } });
+    return id as number;
+  };
   const inventory = async (seasonId: number) => (await fetch(`${base}/inventory?seasonId=${seasonId}`)).json();
 
   const realFetch = globalThis.fetch;
@@ -73,11 +82,11 @@ d('API מול PostgreSQL', () => {
         TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
-      controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+      controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController, PurchaseController],
       providers: [
         AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
-        InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal,
+        InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, PurchaseService, PurchaseDal,
       ],
     }).compile();
     app = mod.createNestApplication();
@@ -112,8 +121,9 @@ d('API מול PostgreSQL', () => {
   });
 
   it('קבלה רגילה יוצרת קרטונים ומופיעה במלאי', async () => {
+    const purchaseId = await mkPurchase(1, 2, 'regular');
     const res = await post({
-      seasonId: 1, supplierId: 2, type: 'regular', unitCost: 75, receivedAt: '2026-09-20',
+      seasonId: 1, purchaseId, unitCost: 75, receivedAt: '2026-09-20',
       lines: [{ productId: 3, boxCount: 3, itemsPerBox: 25 }],
     });
     expect(res.status).toBe(201);
@@ -124,8 +134,9 @@ d('API מול PostgreSQL', () => {
   });
 
   it('קונסיגנציה נשמרת עם אחוז ומסומנת במלאי', async () => {
+    const purchaseId = await mkPurchase(2, 4, 'consignment', { consignmentPercent: 22.5 });
     const res = await post({
-      seasonId: 2, supplierId: 4, type: 'consignment', consignmentPercent: 22.5, receivedAt: '2026-02-25',
+      seasonId: 2, purchaseId, receivedAt: '2026-02-25',
       lines: [{ productId: 7, boxCount: 1, itemsPerBox: 60 }],
     });
     expect(res.status).toBe(201);
@@ -138,8 +149,9 @@ d('API מול PostgreSQL', () => {
 
   it('מוצר מקטגוריה אחרת נדחה ושום דבר לא נשמר (טרנזקציה)', async () => {
     const before = (await inventory(1)).length;
+    const purchaseId = await mkPurchase(1, 1, 'regular');
     const res = await post({
-      seasonId: 1, supplierId: 1, type: 'regular', unitCost: 10, receivedAt: '2026-09-21',
+      seasonId: 1, purchaseId, unitCost: 10, receivedAt: '2026-09-21',
       lines: [{ productId: 1, boxCount: 2, itemsPerBox: 10 }, { productId: 6, boxCount: 1, itemsPerBox: 10 }],
     });
     expect(res.status).toBe(400);
@@ -150,20 +162,21 @@ d('API מול PostgreSQL', () => {
 
   it('עונה, ספק או מוצר שלא קיימים: 404', async () => {
     const line = [{ productId: 1, boxCount: 1, itemsPerBox: 1 }];
-    expect((await post({ seasonId: 999, supplierId: 1, type: 'regular', unitCost: 1, receivedAt: '2026-09-21', lines: line })).status).toBe(404);
-    expect((await post({ seasonId: 1, supplierId: 999, type: 'regular', unitCost: 1, receivedAt: '2026-09-21', lines: line })).status).toBe(404);
-    expect((await post({ seasonId: 1, supplierId: 1, type: 'regular', unitCost: 1, receivedAt: '2026-09-21', lines: [{ productId: 999, boxCount: 1, itemsPerBox: 1 }] })).status).toBe(404);
+    const purchaseId = await mkPurchase(1, 1, 'regular');
+    expect((await post({ seasonId: 999, purchaseId, unitCost: 1, receivedAt: '2026-09-21', lines: line })).status).toBe(404);
+    expect((await post({ seasonId: 1, purchaseId: 999, unitCost: 1, receivedAt: '2026-09-21', lines: line })).status).toBe(404);
+    expect((await post({ seasonId: 1, purchaseId, unitCost: 1, receivedAt: '2026-09-21', lines: [{ productId: 999, boxCount: 1, itemsPerBox: 1 }] })).status).toBe(404);
   });
 
   it.each([
-    ['אחוז חסר בקונסיגנציה', { type: 'consignment' }],
-    ['SQL injection בסוג', { type: "regular'; DROP TABLE box;--" }],
+    ['SQL injection במזהה רכישה', { purchaseId: "1; DROP TABLE box;--" }],
     ['כמות שלילית', { lines: [{ productId: 1, boxCount: -1, itemsPerBox: 5 }] }],
     ['כמות ענקית', { lines: [{ productId: 1, boxCount: 100000, itemsPerBox: 5 }] }],
     ['תאריך לא חוקי', { receivedAt: '2026-13-45' }],
   ])('קלט לא תקין נדחה עם 400: %s', async (_name, patch) => {
+    const purchaseId = await mkPurchase(1, 1, 'regular');
     const res = await post({
-      seasonId: 1, supplierId: 1, type: 'regular', receivedAt: '2026-09-22',
+      seasonId: 1, purchaseId, unitCost: 1, receivedAt: '2026-09-22',
       lines: [{ productId: 1, boxCount: 1, itemsPerBox: 5 }], ...patch,
     });
     expect(res.status).toBe(400);
@@ -324,8 +337,8 @@ d('API מול PostgreSQL', () => {
   describe('מוצר שייך לספק אחד', () => {
     const json = { 'content-type': 'application/json' };
     const postProduct = (body: unknown) => fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify(body) });
-    const receipt = (supplierId: number, productId: number) =>
-      post({ seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 5 }] });
+    const receipt = async (supplierId: number, productId: number) =>
+      post({ seasonId: 1, purchaseId: await mkPurchase(1, supplierId, 'regular'), unitCost: 10, receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 5 }] });
 
     it('רשימת המוצרים מסוננת לפי ספק וכוללת את שם הספק', async () => {
       const all = await (await fetch(`${base}/products?seasonId=1`)).json();
@@ -498,8 +511,8 @@ d('API מול PostgreSQL', () => {
       const supplierId = 1;
       const productId = (await (await fetch(`${base}/products?seasonId=1&supplierId=${supplierId}`)).json())[0].id;
       const before = await summary();
-      const regular = { seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 1, itemsPerBox: 7 }] };
-      const consignment = { seasonId: 1, supplierId, type: 'consignment', consignmentPercent: 50, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 1, itemsPerBox: 7 }] };
+      const regular = { seasonId: 1, purchaseId: await mkPurchase(1, supplierId, 'regular'), unitCost: 10, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 1, itemsPerBox: 7 }] };
+      const consignment = { seasonId: 1, purchaseId: await mkPurchase(1, supplierId, 'consignment', { consignmentPercent: 50 }), receivedAt: '2026-11-12', lines: [{ productId, boxCount: 1, itemsPerBox: 7 }] };
       const r1 = await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify(regular) });
       expect(r1.status).toBe(201);
       const mid = await summary();
@@ -516,9 +529,10 @@ d('API מול PostgreSQL', () => {
     });
 
     it('קבלה רגילה בלי מחיר קנייה נדחית בהודעה ברורה', async () => {
-      const res = await post({ seasonId: 1, supplierId: 1, type: 'regular', receivedAt: '2026-09-24', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 5 }] });
+      const purchaseId = await mkPurchase(1, 1, 'regular');
+      const res = await post({ seasonId: 1, purchaseId, receivedAt: '2026-09-24', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 5 }] });
       expect(res.status).toBe(400);
-      expect((await res.json()).errors).toContain('מחיר קנייה לא תקין');
+      expect((await res.json()).message).toBe('חובה להזין עלות ליחידה');
     });
 
     it('קבלה רגילה מופיעה כשורת הוצאת סחורה במסך ההוצאות, קבלת קונסיגנציה לא', async () => {
@@ -641,7 +655,7 @@ d('API מול PostgreSQL', () => {
         ['POST', '/payments', { customerId: 1, method: 'cash', amount: 5, paidAt: '2026-09-01' }],
         ['POST', '/payments/supplier', { supplierId: 1, amount: 5, paidAt: '2026-09-01' }],
         ['POST', '/products', { seasonId: 1, supplierId: 1, name: 'מוצר זר', carryOver: false, basePrice: 3 }],
-        ['POST', '/goods-receipts', { seasonId: 1, supplierId: 1, type: 'regular', unitCost: 1, receivedAt: '2026-09-01', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 1 }] }],
+        ['POST', '/goods-receipts', { seasonId: 1, purchaseId: 1, unitCost: 1, receivedAt: '2026-09-01', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 1 }] }],
         ['POST', '/seasons', { categoryId: 1, year: 2031, startDate: '2031-09-01', endDate: '2031-10-01' }],
       ];
       for (const [method, path, body] of attempts) {
@@ -664,6 +678,57 @@ d('API מול PostgreSQL', () => {
       expect((await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2027, startDate: '2027-10-01', endDate: '2027-09-01' }) })).status).toBe(400);
       expect((await (await asB('/seasons')).json()).length).toBe(1);
       expect((await (await fetch(`${base}/seasons`)).json()).length).toBe(2);
+    });
+  });
+
+  describe('מחזור רכישות', () => {
+    const json = { 'content-type': 'application/json' };
+    const createPurchase = (body: unknown) => fetch(`${base}/purchases`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+    const patch = (id: number, action: string) => fetch(`${base}/purchases/${id}/${action}`, { method: 'PATCH', headers: json });
+    const receive = (purchaseId: number, extra: Record<string, unknown> = {}) =>
+      post({ seasonId: 1, purchaseId, unitCost: 10, receivedAt: '2026-09-25', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 5 }], ...extra });
+
+    it('רכישה נוצרת כטיוטה, וקליטת סחורה נגדה נדחית עד שמופעלת', async () => {
+      const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', unitCost: 10 });
+      expect(res.status).toBe(201);
+      const purchase = await res.json();
+      expect(purchase).toMatchObject({ supplierId: 1, type: 'regular', status: 'draft', unitCost: 10, receiptCount: 0 });
+      expect((await receive(purchase.id)).status).toBe(400);
+      expect((await patch(purchase.id, 'fulfill')).status).toBe(400);
+      expect((await patch(purchase.id, 'activate')).status).toBe(204);
+      expect((await patch(purchase.id, 'activate')).status).toBe(400);
+      expect((await receive(purchase.id)).status).toBe(201);
+      expect((await patch(purchase.id, 'fulfill')).status).toBe(204);
+      expect((await receive(purchase.id)).status).toBe(400);
+      const list = await (await fetch(`${base}/purchases?seasonId=1`)).json();
+      const row = list.find((r: { id: number }) => r.id === purchase.id);
+      expect(row).toMatchObject({ status: 'fulfilled', supplierName: 'משה כהן - מושב', receiptCount: 1 });
+      expect(row.activatedAt).toBeTruthy();
+      expect(row.fulfilledAt).toBeTruthy();
+    });
+
+    it('רכישה חייבת להתאים לעונה של הקבלה, וקבלה נגד רכישה של עונה אחרת נדחית', async () => {
+      const res = await createPurchase({ seasonId: 2, supplierId: 4, type: 'consignment', consignmentPercent: 30 });
+      const purchase = await res.json();
+      await patch(purchase.id, 'activate');
+      expect((await receive(purchase.id)).status).toBe(400);
+    });
+
+    it('קלט לא תקין ביצירת רכישה נדחה: אחוז חסר בקונסיגנציה, אחוז ברגילה, עונה או ספק לא קיימים', async () => {
+      expect((await createPurchase({ seasonId: 1, supplierId: 1, type: 'consignment' })).status).toBe(400);
+      expect((await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', consignmentPercent: 30 })).status).toBe(400);
+      expect((await createPurchase({ seasonId: 999, supplierId: 1, type: 'regular' })).status).toBe(404);
+      expect((await createPurchase({ seasonId: 1, supplierId: 999, type: 'regular' })).status).toBe(404);
+      expect((await patch(999999, 'activate')).status).toBe(404);
+      expect((await patch(999999, 'fulfill')).status).toBe(404);
+    });
+
+    it('קבלת קונסיגנציה עם עלות ליחידה נדחית', async () => {
+      const res = await createPurchase({ seasonId: 1, supplierId: 2, type: 'consignment', consignmentPercent: 25 });
+      const purchase = await res.json();
+      await patch(purchase.id, 'activate');
+      expect((await receive(purchase.id)).status).toBe(400);
+      expect((await post({ seasonId: 1, purchaseId: purchase.id, receivedAt: '2026-09-25', lines: [{ productId: 3, boxCount: 1, itemsPerBox: 5 }] })).status).toBe(201);
     });
   });
 
@@ -858,8 +923,8 @@ d('API מול PostgreSQL', () => {
       fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode, lines: [{ boxId, overridePrice }] }) });
     const receive = async (supplierId: number, productId: number, consignmentPercent?: number) => {
       const body = consignmentPercent
-        ? { seasonId: 1, supplierId, type: 'consignment', consignmentPercent, receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 50 }] }
-        : { seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 50 }] };
+        ? { seasonId: 1, purchaseId: await mkPurchase(1, supplierId, 'consignment', { consignmentPercent }), receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 50 }] }
+        : { seasonId: 1, purchaseId: await mkPurchase(1, supplierId, 'regular'), unitCost: 10, receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 50 }] };
       expect((await post(body)).status).toBe(201);
       const rows = await inventory(1);
       return rows.reduce((latest: { boxId: number }, r: { boxId: number }) => (r.boxId > latest.boxId ? r : latest));
@@ -917,7 +982,7 @@ d('API מול PostgreSQL', () => {
     it('פיזי כולל שמור, תפוס רק מהזמנות שלא נאספו, זמין יורד אחרי הזמנה וחוזר אחרי ביטול או איסוף', async () => {
       const supplierId = 1;
       const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'אתרוג זמינות', carryOver: false, grade: 'a', basePrice: 80 }) })).json()).id;
-      await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, type: 'regular', unitCost: 40, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 3, itemsPerBox: 10 }] }) });
+      await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, purchaseId: await mkPurchase(1, supplierId, 'regular'), unitCost: 40, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 3, itemsPerBox: 10 }] }) });
       const row = () => availability().then((rows: { productName: string }[]) => rows.find((r) => r.productName === 'אתרוג זמינות'));
       expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 30, reserved: 0, available: 30 });
 
@@ -944,7 +1009,7 @@ d('API מול PostgreSQL', () => {
     it('מכירה של כמה קרטונים מאוחדת לשורה אחת עם מוצרים ממוזגים, וקבלה מציגה את המוצרים שלה', async () => {
       const supplierId = 1;
       const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'הדס איחוד', carryOver: false, grade: 'b', basePrice: 25 }) })).json()).id;
-      const receiptRes = await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 2, itemsPerBox: 10 }] }) });
+      const receiptRes = await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, purchaseId: await mkPurchase(1, supplierId, 'regular'), unitCost: 10, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 2, itemsPerBox: 10 }] }) });
       expect(receiptRes.status).toBe(201);
       const receipt = await receiptRes.json();
 
@@ -977,7 +1042,7 @@ d('API מול PostgreSQL', () => {
     it('טיוטה לא תופסת מלאי, לא נראית במכירות, ועוברת טיוטה → פעילה → בוצעה', async () => {
       const supplierId = 1;
       const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'לולב מחזור', carryOver: false, grade: 'a', basePrice: 50 }) })).json()).id;
-      await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, type: 'regular', unitCost: 20, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 2, itemsPerBox: 10 }] }) });
+      await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, purchaseId: await mkPurchase(1, supplierId, 'regular'), unitCost: 20, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 2, itemsPerBox: 10 }] }) });
       expect(await row()).toEqual({ productName: 'לולב מחזור', physical: 20, reserved: 0, available: 20 });
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח מחזור' }) })).json()).id;
       const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'לולב מחזור');

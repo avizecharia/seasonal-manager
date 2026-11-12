@@ -45,6 +45,12 @@ export enum OrderStatus {
   Active = 'active',
 }
 
+export enum PurchaseStatus {
+  Draft = 'draft',
+  Active = 'active',
+  Fulfilled = 'fulfilled',
+}
+
 export enum PaymentMethod {
   Cash = 'cash',
   Check = 'check',
@@ -379,6 +385,12 @@ export const GRADE_LABELS: Record<Grade, string> = {
   [Grade.Regular]: 'רגיל',
 };
 
+export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
+  [PurchaseStatus.Draft]: 'טיוטה',
+  [PurchaseStatus.Active]: 'פעילה',
+  [PurchaseStatus.Fulfilled]: 'הושלמה',
+};
+
 export const GOODS_TYPE_LABELS: Record<GoodsType, string> = {
   [GoodsType.Regular]: 'רגיל',
   [GoodsType.Consignment]: 'קונסיגנציה',
@@ -398,12 +410,33 @@ export interface GoodsReceiptLineInput {
 
 export interface CreateGoodsReceiptInput {
   seasonId: number;
-  supplierId: number;
-  type: GoodsType;
-  consignmentPercent?: number;
+  purchaseId: number;
   unitCost?: number;
   receivedAt: string;
   lines: GoodsReceiptLineInput[];
+}
+
+export interface CreatePurchaseInput {
+  seasonId: number;
+  supplierId: number;
+  type: GoodsType;
+  unitCost?: number;
+  consignmentPercent?: number;
+}
+
+export interface PurchaseRecord {
+  id: number;
+  seasonId: number;
+  supplierId: number;
+  supplierName: string;
+  type: GoodsType;
+  status: PurchaseStatus;
+  unitCost: number | null;
+  consignmentPercent: number | null;
+  createdAt: string;
+  activatedAt: string | null;
+  fulfilledAt: string | null;
+  receiptCount: number;
 }
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; errors: string[] };
