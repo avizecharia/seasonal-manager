@@ -19,6 +19,7 @@ export function toCustomerWithBalance(
     id: customer.id,
     name: customer.name,
     phone: customer.phone ?? undefined,
+    email: customer.email ?? undefined,
     type: customer.type ?? undefined,
     balance: roundToAgorot(totalOf(salesTotals) - totalOf(paymentsTotals)),
     pendingChecks: roundToAgorot(totalOf(pendingChecksTotals)),
@@ -33,3 +34,4 @@ export const toCustomerReport = (customer: CustomerWithBalance, seasonName: stri
   totalAmount: roundToAgorot(sales.reduce((sum, sale) => sum + sale.lineTotal, 0)),
   currentBalance: customer.balance,
 });
+

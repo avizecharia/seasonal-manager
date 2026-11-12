@@ -139,7 +139,7 @@ d('API מול PostgreSQL', () => {
   it('מוצר מקטגוריה אחרת נדחה ושום דבר לא נשמר (טרנזקציה)', async () => {
     const before = (await inventory(1)).length;
     const res = await post({
-      seasonId: 1, supplierId: 1, type: 'regular', receivedAt: '2026-09-21',
+      seasonId: 1, supplierId: 1, type: 'regular', unitCost: 10, receivedAt: '2026-09-21',
       lines: [{ productId: 1, boxCount: 2, itemsPerBox: 10 }, { productId: 6, boxCount: 1, itemsPerBox: 10 }],
     });
     expect(res.status).toBe(400);
@@ -150,9 +150,9 @@ d('API מול PostgreSQL', () => {
 
   it('עונה, ספק או מוצר שלא קיימים: 404', async () => {
     const line = [{ productId: 1, boxCount: 1, itemsPerBox: 1 }];
-    expect((await post({ seasonId: 999, supplierId: 1, type: 'regular', receivedAt: '2026-09-21', lines: line })).status).toBe(404);
-    expect((await post({ seasonId: 1, supplierId: 999, type: 'regular', receivedAt: '2026-09-21', lines: line })).status).toBe(404);
-    expect((await post({ seasonId: 1, supplierId: 1, type: 'regular', receivedAt: '2026-09-21', lines: [{ productId: 999, boxCount: 1, itemsPerBox: 1 }] })).status).toBe(404);
+    expect((await post({ seasonId: 999, supplierId: 1, type: 'regular', unitCost: 1, receivedAt: '2026-09-21', lines: line })).status).toBe(404);
+    expect((await post({ seasonId: 1, supplierId: 999, type: 'regular', unitCost: 1, receivedAt: '2026-09-21', lines: line })).status).toBe(404);
+    expect((await post({ seasonId: 1, supplierId: 1, type: 'regular', unitCost: 1, receivedAt: '2026-09-21', lines: [{ productId: 999, boxCount: 1, itemsPerBox: 1 }] })).status).toBe(404);
   });
 
   it.each([
@@ -325,7 +325,7 @@ d('API מול PostgreSQL', () => {
     const json = { 'content-type': 'application/json' };
     const postProduct = (body: unknown) => fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify(body) });
     const receipt = (supplierId: number, productId: number) =>
-      post({ seasonId: 1, supplierId, type: 'regular', receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 5 }] });
+      post({ seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 5 }] });
 
     it('רשימת המוצרים מסוננת לפי ספק וכוללת את שם הספק', async () => {
       const all = await (await fetch(`${base}/products?seasonId=1`)).json();
@@ -514,6 +514,20 @@ d('API מול PostgreSQL', () => {
       const product = (await (await fetch(`${base}/products?seasonId=1&supplierId=${supplierId}`)).json())[0];
       expect(purchases.find((p: { type: string; itemCount: number }) => p.type === 'regular' && p.itemCount === 7).cost).toBeCloseTo(70, 2);
       expect(purchases.find((p: { type: string }) => p.type === 'consignment').cost).toBeCloseTo((50 / 100) * 7 * Number(product.basePrice), 2);
+    });
+
+    it('קבלה רגילה בלי מחיר קנייה נדחית בהודעה ברורה', async () => {
+      const res = await post({ seasonId: 1, supplierId: 1, type: 'regular', receivedAt: '2026-09-24', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 5 }] });
+      expect(res.status).toBe(400);
+      expect((await res.json()).errors).toContain('מחיר קנייה לא תקין');
+    });
+
+    it('קבלה רגילה מופיעה כשורת הוצאת סחורה במסך ההוצאות, קבלת קונסיגנציה לא', async () => {
+      const expenses = await (await fetch(`${base}/expenses?seasonId=1`)).json();
+      const goods = expenses.filter((e: { kind?: string }) => e.kind === 'goods');
+      expect(goods.length).toBeGreaterThan(0);
+      expect(goods.every((e: { description: string }) => e.description.startsWith('סחורה מספק '))).toBe(true);
+      expect(goods.some((e: { amount: number }) => Math.abs(e.amount - 70) < 0.01)).toBe(true);
     });
 
     it('עונה שלא קיימת מחזירה 404 ופרמטר לא תקין 400', async () => {
@@ -776,7 +790,7 @@ d('API מול PostgreSQL', () => {
       expect(proposal.fromSeasonName).toBe('מצות 2025');
       expect(proposal.items.map((i: { sourceId: number }) => i.sourceId).sort()).toEqual([car.id, hall.id].sort());
       expect(proposal.items.find((i: { sourceId: number }) => i.sourceId === car.id).proposedDate).toBe('2026-03-20');
-      expect((await (await fetch(`${base}/expenses?seasonId=2`)).json())).toEqual([]);
+      expect((await (await fetch(`${base}/expenses?seasonId=2`)).json()).filter((e: { kind?: string }) => e.kind !== 'goods')).toEqual([]);
 
       const approved = await postJson('/expenses/carry-over', { seasonId: 2, sourceIds: [car.id] });
       expect(approved.status).toBe(201);
@@ -807,6 +821,30 @@ d('API מול PostgreSQL', () => {
       const reminders = await (await fetch(`${base}/expenses/reminders?seasonId=${nextId}`)).json();
       expect(reminders.map((r: { description: string }) => r.description)).toContain('רכב שנתי');
       expect(reminders.map((r: { description: string }) => r.description)).not.toContain('רחוק');
+    });
+  });
+
+  describe('לקוחות וספקים - שם ייחודי ומייל', () => {
+    const json = { 'content-type': 'application/json' };
+    const postJson = (path: string, body: unknown) => fetch(`${base}${path}`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+
+    it('שם לקוח כפול נדחה, ומייל תקין נשמר', async () => {
+      const first = await postJson('/customers', { name: 'לקוח ייחודי', email: 'uni@test.local' });
+      expect(first.status).toBe(201);
+      expect((await first.json()).email).toBe('uni@test.local');
+      const dup = await postJson('/customers', { name: 'לקוח ייחודי' });
+      expect(dup.status).toBe(400);
+      expect((await dup.json()).message).toBe('לקוח בשם זה כבר קיים');
+      expect((await postJson('/customers', { name: 'לקוח מייל לא תקין', email: 'not-an-email' })).status).toBe(400);
+    });
+
+    it('שם ספק כפול נדחה, ומייל תקין נשמר', async () => {
+      const first = await postJson('/suppliers', { name: 'ספק ייחודי נטו', email: 'sup@test.local' });
+      expect(first.status).toBe(201);
+      expect((await first.json()).email).toBe('sup@test.local');
+      const dup = await postJson('/suppliers', { name: 'ספק ייחודי נטו' });
+      expect(dup.status).toBe(400);
+      expect((await dup.json()).message).toBe('ספק בשם זה כבר קיים');
     });
   });
 

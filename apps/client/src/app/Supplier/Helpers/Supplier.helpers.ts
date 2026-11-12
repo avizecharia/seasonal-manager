@@ -18,11 +18,13 @@ export const supplierPaymentToInput = ({ supplierId, amount, paidAt }: SupplierP
 export interface SupplierFormState {
   name: string;
   phone: string;
+  email: string;
 }
 
-export const emptySupplierForm: SupplierFormState = { name: '', phone: '' };
+export const emptySupplierForm: SupplierFormState = { name: '', phone: '', email: '' };
 
-export function supplierFormToInput({ name, phone }: SupplierFormState): CreateSupplierInput {
+export function supplierFormToInput({ name, phone, email }: SupplierFormState): CreateSupplierInput {
   const trimmedPhone = phone.trim();
-  return { name: name.trim(), ...(trimmedPhone ? { phone: trimmedPhone } : {}) };
+  const trimmedEmail = email.trim();
+  return { name: name.trim(), ...(trimmedPhone ? { phone: trimmedPhone } : {}), ...(trimmedEmail ? { email: trimmedEmail } : {}) };
 }

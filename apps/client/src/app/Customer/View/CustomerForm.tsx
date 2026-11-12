@@ -14,6 +14,9 @@ export function CustomerForm({ onCreated }: { onCreated: () => void }) {
       <label>טלפון (לא חובה)
         <input inputMode="tel" value={values.phone} onChange={(e) => setField('phone', e.target.value)} />
       </label>
+      <label>מייל (לא חובה)
+        <input inputMode="email" value={values.email} onChange={(e) => setField('email', e.target.value)} />
+      </label>
       <ComboBox
         label="סוג לקוח (לא חובה)"
         placeholder="הקלד או בחר סוג..."
@@ -29,3 +32,4 @@ export function CustomerForm({ onCreated }: { onCreated: () => void }) {
     </form>
   );
 }
+

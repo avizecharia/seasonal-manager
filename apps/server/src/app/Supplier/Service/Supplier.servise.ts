@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateSupplierInput, Supplier, SupplierSettlement } from '@seasonal-manager/shared-types';
 import { SupplierDal } from '../Dal/Supplier.dal';
 import { toSupplierSettlement } from '../Helpers/Supplier.helpers';
@@ -11,7 +11,8 @@ export class SupplierService {
     return this.dal.findAll() as Promise<Supplier[]>;
   }
 
-  create(input: CreateSupplierInput): Promise<Supplier> {
+  async create(input: CreateSupplierInput): Promise<Supplier> {
+    if (await this.dal.findByName(input.name)) throw new BadRequestException('ספק בשם זה כבר קיים');
     return this.dal.create(input) as Promise<Supplier>;
   }
 

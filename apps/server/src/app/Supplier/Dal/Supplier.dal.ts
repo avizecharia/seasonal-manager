@@ -15,11 +15,15 @@ export class SupplierDal {
   ) {}
 
   findAll() {
-    return this.suppliers.find({ where: { userId: currentUserId() }, order: { name: 'ASC' }, select: { id: true, name: true, phone: true } });
+    return this.suppliers.find({ where: { userId: currentUserId() }, order: { name: 'ASC' }, select: { id: true, name: true, phone: true, email: true } });
+  }
+
+  findByName(name: string) {
+    return this.suppliers.findOneBy({ name, userId: currentUserId() });
   }
 
   create(input: CreateSupplierInput) {
-    return this.suppliers.save(this.suppliers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null }));
+    return this.suppliers.save(this.suppliers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null, email: input.email ?? null }));
   }
 
   async consignmentTotals(): Promise<ConsignmentTotals[]> {

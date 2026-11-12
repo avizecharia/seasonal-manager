@@ -80,6 +80,7 @@ export interface Supplier {
   id: number;
   name: string;
   phone?: string;
+  email?: string;
 }
 
 export interface Product {
@@ -145,6 +146,7 @@ export interface Customer {
   id: number;
   name: string;
   phone?: string;
+  email?: string;
   type?: CustomerType;
 }
 
@@ -268,12 +270,14 @@ export interface CreatedSale {
 export interface CreateCustomerInput {
   name: string;
   phone?: string;
+  email?: string;
   type?: CustomerType;
 }
 
 export interface CreateSupplierInput {
   name: string;
   phone?: string;
+  email?: string;
 }
 
 export interface Sale {
@@ -364,6 +368,7 @@ export interface ExpenseRow {
   amount: number;
   spentAt: string;
   carriedFromId?: number;
+  kind?: 'goods';
 }
 
 export interface CreateExpenseInput {

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateCustomerInput, UpdateCustomerInput, CustomerSeasonReport, CustomerWithBalance } from '@seasonal-manager/shared-types';
 import { CustomerDal } from '../Dal/Customer.dal';
 import { todayInIsrael } from '../../Payment/Helpers/Payment.helpers';
@@ -44,7 +44,9 @@ export class CustomerService {
   }
 
   async create(input: CreateCustomerInput): Promise<CustomerWithBalance> {
+    if (await this.dal.findByName(input.name)) throw new BadRequestException('לקוח בשם זה כבר קיים');
     const customer = await this.dal.create(input);
     return toCustomerWithBalance(customer, [], []);
   }
 }
+

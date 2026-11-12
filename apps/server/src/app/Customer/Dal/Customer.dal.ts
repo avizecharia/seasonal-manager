@@ -23,6 +23,10 @@ export class CustomerDal {
     return this.customers.findOneBy({ id, userId: currentUserId() });
   }
 
+  findByName(name: string) {
+    return this.customers.findOneBy({ name, userId: currentUserId() });
+  }
+
   findSeason(id: number) {
     return this.seasons.findOneBy({ id, userId: currentUserId() });
   }
@@ -45,7 +49,7 @@ export class CustomerDal {
   }
 
   create(input: CreateCustomerInput) {
-    return this.customers.save(this.customers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null, type: input.type ?? null }));
+    return this.customers.save(this.customers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null, email: input.email ?? null, type: input.type ?? null }));
   }
 
   async salesTotals(): Promise<CustomerTotals[]> {
@@ -73,3 +77,4 @@ export class CustomerDal {
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
   }
 }
+
