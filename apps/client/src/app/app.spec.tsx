@@ -22,4 +22,12 @@ describe('App routing', () => {
     mount('/');
     expect(await screen.findByText('מלאי - ארבעת המינים 2026')).toBeTruthy();
   });
+  it('עונה שמורה שלא קיימת אצל המשתמש מתנקה ומוצג מסך בחירת עונה', async () => {
+    localStorage.setItem('seasonal-manager.season', JSON.stringify({ ...season, id: 999, name: 'ארבעת המינים 2025' }));
+    mount('/');
+    expect(await screen.findByText('בחירת עונה')).toBeTruthy();
+    expect(screen.queryByText('ארבעת המינים 2025')).toBeNull();
+    expect(localStorage.getItem('seasonal-manager.season')).toBeNull();
+  });
 });
+
