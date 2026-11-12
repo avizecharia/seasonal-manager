@@ -47,6 +47,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
       {lines.map((line, i) => (
         <div className="line" key={i}>
           <ComboBox
+            key={line.resetTick ?? 0}
             ariaLabel={`פריט בשורה ${i + 1}`}
             placeholder="הקלד או בחר פריט..."
             items={groups}
@@ -63,7 +64,12 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
       ))}
       <button type="button" className="secondary" onClick={form.addLine}>+ הוסף שורה</button>
       <p className="sale-total">סה"כ: <strong>{formatMoney(saleTotal(lines, groups))}</strong></p>
-      {form.errors.length > 0 && <ul className="errors" role="alert">{form.errors.map((message) => <li key={message}>{message}</li>)}</ul>}
+      {(form.errors.length > 0 || form.lineError) && (
+        <ul className="errors" role="alert">
+          {form.lineError && <li>{form.lineError}</li>}
+          {form.errors.map((message) => <li key={message}>{message}</li>)}
+        </ul>
+      )}
       <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.mode === SaleMode.PreOrder ? (form.draft ? 'שמור טיוטה' : 'שמור הזמנה') : 'שמור מכירה'}</button>
     </form>
   );

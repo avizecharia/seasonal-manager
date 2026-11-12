@@ -4,6 +4,7 @@ export interface SaleLineState {
   groupKey: string;
   quantity: string;
   overridePrice: string;
+  resetTick?: number;
 }
 
 export interface SaleFormState {
@@ -19,7 +20,7 @@ export interface StockGroup {
   boxIds: number[];
 }
 
-export const emptySaleLine = (): SaleLineState => ({ groupKey: '', quantity: '1', overridePrice: '' });
+export const emptySaleLine = (): SaleLineState => ({ groupKey: '', quantity: '1', overridePrice: '', resetTick: 0 });
 
 const toNumberOrUndefined = (text: string) => (text.trim() === '' ? undefined : Number(text));
 
@@ -40,16 +41,6 @@ export function groupInventory(rows: InventoryRow[]): StockGroup[] {
     groups.set(key, group);
   });
   return [...groups.values()];
-}
-
-export function mergeIdenticalLines(lines: SaleLineState[]): SaleLineState[] {
-  const merged: SaleLineState[] = [];
-  lines.forEach((line) => {
-    const twin = line.groupKey && merged.find((m) => m.groupKey === line.groupKey && m.overridePrice.trim() === line.overridePrice.trim());
-    if (twin) twin.quantity = String((Number(twin.quantity) || 0) + (Number(line.quantity) || 0));
-    else merged.push({ ...line });
-  });
-  return merged;
 }
 
 const quantityOf = (line: SaleLineState) => Number(line.quantity);
@@ -88,3 +79,4 @@ export function lineTotal(line: SaleLineState, groups: StockGroup[]): number {
 
 export const saleTotal = (lines: SaleLineState[], groups: StockGroup[]) =>
   lines.reduce((sum, line) => sum + lineTotal(line, groups), 0);
+

@@ -28,7 +28,7 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
       <label>שם המוצר
         <input value={values.name} onChange={(e) => setField('name', e.target.value)} />
       </label>
-      <label>מין (לא חובה)
+      <label>קטגוריה (לא חובה)
         <input list="species-suggestions" value={values.species} placeholder="טקסט חופשי, למשל: זן" onChange={(e) => setField('species', e.target.value)} />
         <datalist id="species-suggestions">
           {speciesOptions(products ?? []).map((o) => <option key={o.value} value={o.value} />)}

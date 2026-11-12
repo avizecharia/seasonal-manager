@@ -22,6 +22,7 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   const [receivedAt, setReceivedAt] = useState(today());
   const [lines, setLines] = useState<LineState[]>([emptyLine()]);
   const [errors, setErrors] = useState<string[]>([]);
+  const [lineError, setLineError] = useState('');
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -63,10 +64,17 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
     fetchProducts(Number(seasonId), selectedPurchase.supplierId).then(setProducts).catch(() => setLoadError(true));
   }, [seasonId, purchaseId]);
 
-  const setLine = (i: number, patch: Partial<LineState>) =>
+  const setLine = (i: number, patch: Partial<LineState>) => {
+    if (patch.productId && lines.some((l, idx) => idx !== i && l.productId === patch.productId)) {
+      setLineError('המוצר כבר נמצא בשורה אחרת - הגדל את הכמות בשורה הקיימת');
+      setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, productId: '', resetTick: (l.resetTick ?? 0) + 1 } : l)));
+      return;
+    }
+    setLineError('');
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
-  const addLine = () => setLines((ls) => [...ls, emptyLine()]);
-  const removeLine = (i: number) => setLines((ls) => ls.filter((_, idx) => idx !== i));
+  };
+  const addLine = () => { setLineError(''); setLines((ls) => [...ls, emptyLine()]); };
+  const removeLine = (i: number) => { setLineError(''); setLines((ls) => ls.filter((_, idx) => idx !== i)); };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -85,7 +93,7 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   }
 
   return {
-    seasons, purchases, purchasesLoaded, selectedPurchase, isConsignment, products, lines, errors, saving, loadError, loaded,
+    seasons, purchases, purchasesLoaded, selectedPurchase, isConsignment, products, lines, errors, lineError, saving, loadError, loaded,
     values: { seasonId, purchaseId, unitCost, receivedAt },
     set: { seasonId: setSeasonId, purchaseId: setPurchaseId, unitCost: setUnitCost, receivedAt: setReceivedAt },
     setLine, addLine, removeLine, submit,

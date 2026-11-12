@@ -4,11 +4,12 @@ import { SaleForm } from './SaleForm';
 const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
 const customers = [{ id: 4, name: 'לקוח בדיקה' }];
 const box = (boxId: number) => ({ boxId, productName: 'לולב', itemCount: 10, unitPrice: 45, goodsType: 'regular', supplierName: 'ספק א' });
+const otherBox = (boxId: number) => ({ boxId, productName: 'הדס', itemCount: 10, unitPrice: 20, goodsType: 'regular', supplierName: 'ספק א' });
 
-function mockFetch(post: (body: unknown) => Response) {
+function mockFetch(post: (body: unknown) => Response, boxes: unknown[] = [box(1), box(2), box(3)]) {
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'POST') return post(JSON.parse(String(init.body)));
-    return new Response(JSON.stringify(String(url).includes('customers') ? customers : [box(1), box(2), box(3)]));
+    return new Response(JSON.stringify(String(url).includes('customers') ? customers : boxes));
   }) as unknown as typeof fetch;
 }
 
@@ -34,6 +35,18 @@ describe('SaleForm', () => {
     expect(sent).toMatchObject({ customerId: 4, mode: 'on_spot', lines: [{ boxId: 1 }, { boxId: 2 }] });
   });
 
+  it('בחירה חוזרת באותו מוצר בשורה אחרת נחסמת עם הודעה', async () => {
+    const post = vi.fn((_: unknown) => new Response('{}'));
+    mockFetch(post, [box(1), otherBox(2)]);
+    render(<SaleForm season={season} onSaved={() => undefined} />);
+    await screen.findByLabelText('לקוח');
+    await pick('פריט בשורה 1', /לולב/);
+    fireEvent.click(screen.getByText('+ הוסף שורה'));
+    await pick('פריט בשורה 2', /לולב/);
+    expect(await screen.findByText('המוצר כבר נמצא בשורה אחרת - הגדל את הכמות בשורה הקיימת')).toBeTruthy();
+    expect((screen.getByLabelText('פריט בשורה 2') as HTMLInputElement).value).toBe('');
+  });
+
   it('כמות גדולה מהמלאי נחסמת ולא נשלחת', async () => {
     const post = vi.fn((_: unknown) => new Response('{}'));
     mockFetch(post);
@@ -47,3 +60,4 @@ describe('SaleForm', () => {
     expect(post).not.toHaveBeenCalled();
   });
 });
+

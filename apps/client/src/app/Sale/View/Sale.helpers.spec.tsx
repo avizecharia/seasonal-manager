@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { InventoryRow, GoodsType, SaleMode } from '@seasonal-manager/shared-types';
-import { groupInventory, inventoryLabel, lineTotal, mergeIdenticalLines, quantityErrors, saleFormToInput, saleTotal } from '../Helpers/Sale.helpers';
+import { groupInventory, inventoryLabel, lineTotal, quantityErrors, saleFormToInput, saleTotal } from '../Helpers/Sale.helpers';
 
 const row = (boxId: number, itemCount = 20): InventoryRow => ({
   boxId, productName: 'אתרוג', gradeLabel: 'מהודר', itemCount, unitPrice: 120, goodsType: GoodsType.Regular, supplierName: 'ספק א',
@@ -31,17 +31,6 @@ describe('חישובי מכירה', () => {
   });
 });
 
-describe('איחוד שורות זהות', () => {
-  it('אותו פריט באותו מחיר הופך לשורה אחת והכמות מתעדכנת', () => {
-    expect(mergeIdenticalLines([line(twenty.key, '1'), line(twenty.key, '2')])).toEqual([line(twenty.key, '3')]);
-  });
-
-  it('מחיר שונה או פריט אחר נשארים שורות נפרדות, ושורות ריקות לא מתאחדות', () => {
-    const lines = [line(twenty.key, '1'), line(twenty.key, '1', '100'), line(twelve.key), line(''), line('')];
-    expect(mergeIdenticalLines(lines)).toHaveLength(5);
-  });
-});
-
 describe('המרה לשרת', () => {
   it('שורה עם כמות 2 הופכת לשני קרטונים שונים, כל אחד בשורה משלו', () => {
     const input = saleFormToInput({ seasonId: 1, customerId: '3', mode: SaleMode.OnSpot, lines: [line(twenty.key, '2')] }, groups);
@@ -59,3 +48,4 @@ describe('המרה לשרת', () => {
     expect(inventoryLabel(row(7))).toBe('אתרוג · מהודר · 20 יחידות בקרטון · ספק א');
   });
 });
+
