@@ -1,8 +1,9 @@
+import { messageOf } from '@seasonal-manager/client-utils';
 import { FormEvent, useEffect, useState } from 'react';
 import { Season } from '@seasonal-manager/shared-types';
 import { NewSeasonForm, emptyNewSeasonForm, loadSeason, newSeasonErrors, saveSeason } from '../Helpers/Season.helpers';
 import { createSeasonWithCategory, fetchSeasons } from '../Service/Season.servise';
-import { ApiError } from '@seasonal-manager/client-utils';
+
 import { useAsync } from '@seasonal-manager/client-utils';
 
 export function useSeasonSession() {
@@ -44,7 +45,7 @@ export function useNewSeasonForm(onCreated: (season: Season) => void) {
     try {
       onCreated(await createSeasonWithCategory(values));
     } catch (err) {
-      setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה בשמירה']);
+      setErrors(messageOf(err));
     } finally {
       setSaving(false);
     }
@@ -52,4 +53,3 @@ export function useNewSeasonForm(onCreated: (season: Season) => void) {
 
   return { values, errors, saving, setField, submit };
 }
-
