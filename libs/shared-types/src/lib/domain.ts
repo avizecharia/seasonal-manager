@@ -270,6 +270,11 @@ export interface CreateCustomerInput {
   type?: CustomerType;
 }
 
+export interface CreateSupplierInput {
+  name: string;
+  phone?: string;
+}
+
 export interface Sale {
   id: number;
   seasonId: number;

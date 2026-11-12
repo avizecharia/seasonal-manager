@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, SaleMode, Species, ValidationResult } from './domain';
+import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -83,6 +83,11 @@ export const approveClosingSchema = Joi.object<ApproveClosingInput>({
 
 export const updateProductSchema = Joi.object<UpdateProductInput>({
   moisture: Joi.string().valid(...Object.values(Moisture)).required(),
+});
+
+export const createSupplierSchema = Joi.object<CreateSupplierInput>({
+  name: Joi.string().trim().min(2).max(100).required(),
+  phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/),
 });
 
 export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({
@@ -193,6 +198,9 @@ export const validateGoodsReceiptInput = (raw: unknown): ValidationResult<Create
 export const validateCustomerInput = (raw: unknown): ValidationResult<CreateCustomerInput> =>
   validateWithSchema(createCustomerSchema, raw);
 
+export const validateSupplierInput = (raw: unknown): ValidationResult<CreateSupplierInput> =>
+  validateWithSchema(createSupplierSchema, raw);
+
 export const validatePaymentInput = (raw: unknown): ValidationResult<CreatePaymentInput> =>
   validateWithSchema(createPaymentSchema, raw);
 
@@ -223,3 +231,4 @@ export const createSeasonSchema = Joi.object({
   startDate: isoDate().required(),
   endDate: isoDate().required(),
 }).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך הסיום חייב להיות אחרי ההתחלה' });
+

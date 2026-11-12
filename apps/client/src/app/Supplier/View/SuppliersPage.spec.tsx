@@ -28,6 +28,26 @@ describe('SuppliersPage', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('ספק חדש נשלח עם שם וטלפון', async () => {
+    let sent: unknown;
+    mockFetch((b) => { sent = b; return new Response(JSON.stringify({ id: 9 }), { status: 201 }); });
+    render(<SuppliersPage />);
+    fireEvent.change(await screen.findByLabelText('שם'), { target: { value: 'ספק חדש' } });
+    fireEvent.change(screen.getByLabelText(/טלפון/), { target: { value: '050-1234567' } });
+    fireEvent.click(screen.getByText('הוסף ספק'));
+    await waitFor(() => expect(sent).toEqual({ name: 'ספק חדש', phone: '050-1234567' }));
+  });
+
+  it('שם קצר מדי נדחה בלקוח', async () => {
+    const post = vi.fn((_: unknown) => new Response('{}'));
+    mockFetch(post);
+    render(<SuppliersPage />);
+    fireEvent.change(await screen.findByLabelText('שם'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByText('הוסף ספק'));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('תשלום תקין נשלח עם הספק שנבחר', async () => {
     let sent: unknown;
     mockFetch((b) => { sent = b; return new Response(JSON.stringify({ id: 1 }), { status: 201 }); });
@@ -40,3 +60,4 @@ describe('SuppliersPage', () => {
     await waitFor(() => expect(sent).toEqual({ supplierId: 2, amount: 250, paidAt: '2026-11-12' }));
   });
 });
+
