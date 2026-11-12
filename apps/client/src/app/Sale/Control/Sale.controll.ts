@@ -1,11 +1,11 @@
 import { FormEvent, useMemo, useState } from 'react';
-import { CreatedSale, SaleMode, Season, validateSaleInput } from '@seasonal-manager/shared-types';
+import { CreatedSale, OrderStatus, SaleMode, Season, validateSaleInput } from '@seasonal-manager/shared-types';
 import { fetchCustomers } from '../../Customer/Service/Customer.servise';
 import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { SaleLineState, emptySaleLine, groupInventory, mergeIdenticalLines, quantityErrors, saleFormToInput } from '../Helpers/Sale.helpers';
-import { cancelOrder, createSale, fetchOrders, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
+import { activateOrder, cancelOrder, createSale, fetchOrders, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
 
 export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -14,6 +14,7 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
   const groups = useMemo(() => groupInventory(inventory.data ?? []), [inventory.data]);
   const [customerId, setCustomerId] = useState('');
   const [mode, setMode] = useState<SaleMode>(SaleMode.OnSpot);
+  const [draft, setDraft] = useState(false);
   const [lines, setLines] = useState<SaleLineState[]>([emptySaleLine()]);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -29,6 +30,7 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
     if (overStock.length) return setErrors(overStock);
     const checked = validateSaleInput(saleFormToInput({ seasonId: season.id, customerId, mode, lines }, groups));
     if ('errors' in checked) return setErrors(checked.errors);
+    if (mode === SaleMode.PreOrder && draft) checked.value.status = OrderStatus.Draft;
     setErrors([]);
     setSaving(true);
     try {
@@ -45,7 +47,7 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
 
   return {
     customers: customers.data, groups: inventory.data ? groups : null, loadError: customers.error || inventory.error,
-    customerId, setCustomerId, mode, setMode, lines, setLine, addLine, removeLine, errors, saving, submit,
+    customerId, setCustomerId, mode, setMode, draft, setDraft, lines, setLine, addLine, removeLine, errors, saving, submit,
   };
 }
 
@@ -71,6 +73,7 @@ export function useOrders(seasonId: number) {
   return {
     orders: data, error, actionError,
     markPickedUp: (saleId: number) => runAndReload(() => markOrderPickedUp(saleId)),
+    activate: (saleId: number) => runAndReload(() => activateOrder(saleId)),
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
   };
 }

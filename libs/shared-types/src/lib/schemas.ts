@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, SaleMode, Species, ValidationResult } from './domain';
+import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -102,6 +102,11 @@ export const createSaleSchema = Joi.object<CreateSaleInput>({
   seasonId: id(),
   customerId: id(),
   mode: Joi.string().valid(SaleMode.OnSpot, SaleMode.PreOrder, SaleMode.OnCredit).required(),
+  status: Joi.when('mode', {
+    is: SaleMode.PreOrder,
+    then: Joi.string().valid(OrderStatus.Draft, OrderStatus.Active).default(OrderStatus.Active),
+    otherwise: Joi.forbidden(),
+  }),
   lines: Joi.array()
     .items(
       Joi.object({

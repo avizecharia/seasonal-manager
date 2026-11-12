@@ -39,6 +39,11 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
           </label>
         ))}
       </fieldset>
+      {form.mode === SaleMode.PreOrder && (
+        <label className="inline">
+          <input type="checkbox" checked={form.draft} onChange={(e) => form.setDraft(e.target.checked)} /> שמור כטיוטה (לא תופס מלאי)
+        </label>
+      )}
       {lines.map((line, i) => (
         <div className="line" key={i}>
           <ComboBox
@@ -59,7 +64,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
       <button type="button" className="secondary" onClick={form.addLine}>+ הוסף שורה</button>
       <p className="sale-total">סה"כ: <strong>{formatMoney(saleTotal(lines, groups))}</strong></p>
       {form.errors.length > 0 && <ul className="errors" role="alert">{form.errors.map((message) => <li key={message}>{message}</li>)}</ul>}
-      <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.mode === SaleMode.PreOrder ? 'שמור הזמנה' : 'שמור מכירה'}</button>
+      <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.mode === SaleMode.PreOrder ? (form.draft ? 'שמור טיוטה' : 'שמור הזמנה') : 'שמור מכירה'}</button>
     </form>
   );
 }

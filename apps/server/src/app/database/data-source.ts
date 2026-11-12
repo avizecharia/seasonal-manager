@@ -11,9 +11,10 @@ import { AddUsers1731700000000 } from './1731700000000-AddUsers';
 import { AddPaymentMethod1731710000000 } from './1731710000000-AddPaymentMethod';
 import { AddCustomerType1731720000000 } from './1731720000000-AddCustomerType';
 import { AddContactEmail1731800000000 } from './1731800000000-AddContactEmail';
+import { AddSaleStatus1731900000000 } from './1731900000000-AddSaleStatus';
 import { CreateExpense1731513600000 } from './1731513600000-CreateExpense';
 
-export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000];
+export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000];
 
 export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
   const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, subscribers: [TenantSubscriber], migrationsRun: true, synchronize: false };

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateSaleInput, CreatedSale, groupSaleRows, SaleGroupRow, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, CreatedSale, groupSaleRows, OrderStatus, SaleGroupRow, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
 import { SaleDal } from '../Dal/Sale.dal';
 import { hasDuplicateBoxes, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
 
@@ -12,7 +12,7 @@ export class SaleService {
   }
 
   async listGroups(seasonId: number): Promise<SaleGroupRow[]> {
-    return groupSaleRows(await this.list(seasonId));
+    return groupSaleRows((await this.list(seasonId)).filter((sale) => sale.status !== OrderStatus.Draft));
   }
 
   async markPickedUp(id: number): Promise<void> {
@@ -20,7 +20,22 @@ export class SaleService {
     if (!sale) throw new NotFoundException('ההזמנה לא נמצאה');
     if (sale.mode !== SaleMode.PreOrder) throw new BadRequestException('רק הזמנה מראש אפשר לסמן כנאספה');
     if (sale.pickedUp) throw new BadRequestException('ההזמנה כבר סומנה כנאספה');
+    if (sale.status === OrderStatus.Draft) throw new BadRequestException('אי אפשר לאסוף טיוטה - צריך להפעיל אותה קודם');
     await this.dal.markPickedUp(id);
+  }
+
+  async activateOrder(id: number): Promise<void> {
+    const sale = await this.dal.findById(id);
+    if (!sale) throw new NotFoundException('ההזמנה לא נמצאה');
+    if (sale.mode !== SaleMode.PreOrder) throw new BadRequestException('רק הזמנה מראש יכולה להיות טיוטה');
+    if (sale.status !== OrderStatus.Draft) throw new BadRequestException('ההזמנה כבר פעילה');
+    await this.dal.transaction(async (tx) => {
+      await tx.lockBoxes([sale.boxId]);
+      if ((await tx.claimedBoxIds([sale.boxId], sale.id)).size) {
+        throw new BadRequestException('הקרטון כבר נמכר או הוזמן - אי אפשר להפעיל את הטיוטה');
+      }
+      await tx.activate(id);
+    });
   }
 
   async cancelOrder(id: number): Promise<void> {

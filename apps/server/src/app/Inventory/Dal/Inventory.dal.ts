@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { SaleMode } from '@seasonal-manager/shared-types';
+import { Not, Repository } from 'typeorm';
+import { OrderStatus, SaleMode } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
@@ -13,13 +13,13 @@ export class InventoryDal {
   ) {}
 
   async soldBoxIds(seasonId: number): Promise<Set<number>> {
-    const sold = await this.sales.find({ where: { seasonId, userId: currentUserId() }, select: { boxId: true } });
+    const sold = await this.sales.find({ where: { seasonId, userId: currentUserId(), status: Not(OrderStatus.Draft) }, select: { boxId: true } });
     return new Set(sold.map((sale) => sale.boxId));
   }
 
   findReservedBySeason(seasonId: number) {
     return this.sales.find({
-      where: { seasonId, userId: currentUserId(), mode: SaleMode.PreOrder, pickedUp: false },
+      where: { seasonId, userId: currentUserId(), mode: SaleMode.PreOrder, pickedUp: false, status: OrderStatus.Active },
       relations: { box: { product: true } },
     });
   }
