@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { PaymentsPage } from './PaymentsPage';
 
 const customers = [{ id: 4, name: 'לקוח בדיקה', balance: 500, pendingChecks: 0 }];
@@ -27,6 +28,13 @@ async function pickMethod(label: string) {
 }
 
 describe('PaymentsPage', () => {
+  it('מציג הנחיה להוספת לקוח כשאין לקוחות', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+    render(<MemoryRouter><PaymentsPage /></MemoryRouter>);
+    expect(await screen.findByText(/עוד אין לקוחות/)).toBeTruthy();
+    expect(screen.getByText('הוסף לקוח ראשון')).toBeTruthy();
+  });
+
   it('מציג צ׳ק דחוי שטרם נפרע ותשלום רגיל', async () => {
     mockFetch(() => new Response('{}'));
     render(<PaymentsPage />);
@@ -38,7 +46,7 @@ describe('PaymentsPage', () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { method?: string }) => {
       calls.push(`${init?.method ?? 'GET'} ${url}`);
-      return new Response(url.includes('/payments') && !init?.method ? JSON.stringify(existing) : '[]', { status: 200 });
+      return new Response(url.includes('/payments') && !init?.method ? JSON.stringify(existing) : url.includes('customers') ? JSON.stringify(customers) : '[]', { status: 200 });
     }));
     render(<PaymentsPage />);
     const buttons = await screen.findAllByText('סמן כנפרע');
@@ -97,3 +105,4 @@ describe('PaymentsPage', () => {
     expect((await screen.findAllByText('מזומן')).length).toBeGreaterThan(0);
   });
 });
+

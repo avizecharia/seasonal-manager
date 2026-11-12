@@ -26,6 +26,7 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     Promise.all([fetchSeasons(), fetchSuppliers()])
@@ -33,6 +34,7 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
         setSeasons(s);
         setSuppliers(sup);
         if (!season && s[0]) setSeasonId(String(s[0].id));
+        setLoaded(true);
       })
       .catch(() => setLoadError(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,9 +69,10 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   }
 
   return {
-    seasons, suppliers, products, lines, errors, saving, loadError,
+    seasons, suppliers, products, lines, errors, saving, loadError, loaded,
     values: { seasonId, supplierId, type, percent, unitCost, receivedAt },
     set: { seasonId: setSeasonId, supplierId: setSupplierId, type: setType, percent: setPercent, unitCost: setUnitCost, receivedAt: setReceivedAt },
     setLine, addLine, removeLine, submit,
   };
 }
+

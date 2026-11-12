@@ -2,14 +2,18 @@ import { GoodsType, Season } from '@seasonal-manager/shared-types';
 import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { useGoodsReceiptForm } from '../Control/GoodsReceipt.controll';
 import { productLabel } from '../../Product/Helpers/Product.helpers';
+import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
+import { SUPPLIERS_PATH } from '../../Supplier/Route/Supplier.route';
 
 export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number) => void; season?: Season }) {
-  const { seasons, suppliers, products, lines, errors, saving, loadError, values, set, setLine, addLine, removeLine, submit } =
+  const { seasons, suppliers, products, lines, errors, saving, loadError, loaded, values, set, setLine, addLine, removeLine, submit } =
     useGoodsReceiptForm(onSaved, season);
   const { seasonId, supplierId, type, percent, unitCost, receivedAt } = values;
   const setSeasonId = set.seasonId, setSupplierId = set.supplierId, setType = set.type, setPercent = set.percent, setUnitCost = set.unitCost, setReceivedAt = set.receivedAt;
 
   if (loadError) return <div className="status error">שגיאה בטעינת הנתונים</div>;
+  if (loaded && suppliers.length === 0)
+    return <MissingPrereq text="עוד אין ספקים. כדי לקבל סחורה צריך קודם ספק." linkTo={SUPPLIERS_PATH} linkText="הוסף ספק ראשון" />;
 
   return (
     <form className="form" onSubmit={submit} noValidate>
@@ -83,3 +87,4 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
     </form>
   );
 }
+
