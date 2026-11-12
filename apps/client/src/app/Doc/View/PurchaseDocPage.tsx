@@ -30,7 +30,7 @@ export function PurchaseDocPage({ season }: { season: Season }) {
         ['סוג', regular ? 'קנייה רגילה' : `קונסיגנציה (${purchase.consignmentPercent}%)`],
         ['תאריך קבלה', receivedAt ? formatDate(receivedAt) : '-'],
       ]}
-      total={regular && arrived.length ? ['עלות כוללת', formatMoney(totalUnits * purchase.unitCost)] : undefined}
+      total={regular && arrived.length ? ['עלות כוללת', formatMoney(totalUnits * (purchase.unitCost ?? 0))] : undefined}
     >
       {arrived.length === 0 ? (
         <p className="status">לרכישה הזו לא הגיעה סחורה</p>
