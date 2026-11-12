@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
 import { BoxClosure, Grade, GoodsType, Moisture, PaymentDirection, SaleMode, Species } from '@seasonal-manager/shared-types';
 
 const num: ValueTransformer = {
@@ -6,15 +6,27 @@ const num: ValueTransformer = {
   from: (v?: string | null) => (v === null || v === undefined ? v : Number(v)),
 };
 
+@Entity('app_user')
+export class UserEntity {
+  @PrimaryGeneratedColumn() id!: number;
+  @Column({ unique: true }) email!: string;
+  @Column() passwordHash!: string;
+  @Column({ default: 0 }) failedAttempts!: number;
+  @Column({ type: 'timestamp', nullable: true }) lockedUntil?: Date | null;
+  @Column({ type: 'timestamp', default: () => 'now()' }) createdAt!: Date;
+}
+
 @Entity('product_category')
 export class ProductCategoryEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() name!: string;
 }
 
 @Entity('season')
 export class SeasonEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() categoryId!: number;
   @ManyToOne(() => ProductCategoryEntity) @JoinColumn({ name: 'categoryId' }) category!: ProductCategoryEntity;
   @Column() year!: number;
@@ -27,6 +39,7 @@ export class SeasonEntity {
 @Entity('supplier')
 export class SupplierEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() name!: string;
   @Column({ type: 'varchar', nullable: true }) phone?: string | null;
 }
@@ -34,6 +47,7 @@ export class SupplierEntity {
 @Entity('product')
 export class ProductEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() categoryId!: number;
   @ManyToOne(() => ProductCategoryEntity) @JoinColumn({ name: 'categoryId' }) category!: ProductCategoryEntity;
   @Column() supplierId!: number;
@@ -48,6 +62,7 @@ export class ProductEntity {
 @Entity('goods_receipt')
 export class GoodsReceiptEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() seasonId!: number;
   @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
   @Column() supplierId!: number;
@@ -61,6 +76,7 @@ export class GoodsReceiptEntity {
 @Entity('box')
 export class BoxEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() seasonId!: number;
   @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
   @Column() productId!: number;
@@ -74,6 +90,7 @@ export class BoxEntity {
 @Entity('customer')
 export class CustomerEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() name!: string;
   @Column({ type: 'varchar', nullable: true }) phone?: string | null;
 }
@@ -81,6 +98,7 @@ export class CustomerEntity {
 @Entity('sale')
 export class SaleEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() seasonId!: number;
   @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
   @Column() customerId!: number;
@@ -97,6 +115,7 @@ export class SaleEntity {
 @Entity('payment')
 export class PaymentEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column({ type: 'varchar' }) direction!: PaymentDirection;
   @Column({ type: 'int', nullable: true }) customerId?: number | null;
   @ManyToOne(() => CustomerEntity, { nullable: true }) @JoinColumn({ name: 'customerId' }) customer?: CustomerEntity | null;
@@ -111,6 +130,7 @@ export class PaymentEntity {
 @Entity('expense')
 export class ExpenseEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
   @Column() seasonId!: number;
   @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
   @Column() description!: string;
@@ -120,6 +140,7 @@ export class ExpenseEntity {
 }
 
 export const ALL_ENTITIES = [
+  UserEntity,
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];

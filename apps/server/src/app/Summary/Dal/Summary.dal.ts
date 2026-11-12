@@ -5,6 +5,7 @@ import { BoxClosure, GoodsType } from '@seasonal-manager/shared-types';
 import { BoxEntity, ExpenseEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { owedToSupplierSql } from '../../Supplier/Helpers/Supplier.helpers';
 import { SummaryTotals } from '../Helpers/Summary.helpers';
+import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 const lineAmount = 'sale.quantity * COALESCE(sale.overridePrice, product.basePrice)';
 
@@ -18,7 +19,7 @@ export class SummaryDal {
   ) {}
 
   seasonExists(id: number) {
-    return this.seasons.existsBy({ id });
+    return this.seasons.existsBy({ id, userId: currentUserId() });
   }
 
   async totals(seasonId: number): Promise<SummaryTotals> {
@@ -29,22 +30,22 @@ export class SummaryDal {
       .innerJoin('box.goodsReceipt', 'receipt')
       .select(`COALESCE(SUM(${lineAmount}), 0)`, 'revenue')
       .addSelect(`COALESCE(SUM(${owedToSupplierSql(lineAmount)}) FILTER (WHERE receipt.type = :consignment), 0)`, 'consignmentOwed')
-      .where('sale.seasonId = :seasonId', { seasonId })
+      .where('sale.seasonId = :seasonId AND sale.userId = :uid', { seasonId, uid: currentUserId() })
       .setParameter('consignment', GoodsType.Consignment)
       .getRawOne();
     const bought = await this.boxes
       .createQueryBuilder('box')
       .innerJoin('box.goodsReceipt', 'receipt')
       .select('COALESCE(SUM(box.itemCount * receipt.unitCost), 0)', 'goodsCost')
-      .where('box.seasonId = :seasonId AND receipt.type = :regular', { seasonId, regular: GoodsType.Regular })
+      .where('box.seasonId = :seasonId AND box.userId = :uid AND receipt.type = :regular', { seasonId, uid: currentUserId(), regular: GoodsType.Regular })
       .getRawOne();
     const spoiled = await this.boxes
       .createQueryBuilder('box')
       .innerJoin('box.goodsReceipt', 'receipt')
       .select('COALESCE(SUM(box.itemCount * receipt.unitCost), 0)', 'loss')
-      .where('box.seasonId = :seasonId AND box.closedAs = :closed AND receipt.type = :regular', { seasonId, closed: BoxClosure.Spoiled, regular: GoodsType.Regular })
+      .where('box.seasonId = :seasonId AND box.userId = :uid AND box.closedAs = :closed AND receipt.type = :regular', { seasonId, uid: currentUserId(), closed: BoxClosure.Spoiled, regular: GoodsType.Regular })
       .getRawOne();
-    const spent = await this.expenses.createQueryBuilder('expense').select('COALESCE(SUM(expense.amount), 0)', 'total').where('expense.seasonId = :seasonId', { seasonId }).getRawOne();
+    const spent = await this.expenses.createQueryBuilder('expense').select('COALESCE(SUM(expense.amount), 0)', 'total').where('expense.seasonId = :seasonId AND expense.userId = :uid', { seasonId, uid: currentUserId() }).getRawOne();
     return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
   }
 }

@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { GoodsType, PaymentDirection } from '@seasonal-manager/shared-types';
 import { PaymentEntity, SaleEntity, SupplierEntity } from '../../entities/entities';
 import { ConsignmentTotals, SupplierTotals, owedToSupplierSql } from '../Helpers/Supplier.helpers';
+import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 @Injectable()
 export class SupplierDal {
@@ -14,7 +15,7 @@ export class SupplierDal {
   ) {}
 
   findAll() {
-    return this.suppliers.find({ order: { name: 'ASC' }, select: { id: true, name: true, phone: true } });
+    return this.suppliers.find({ where: { userId: currentUserId() }, order: { name: 'ASC' }, select: { id: true, name: true, phone: true } });
   }
 
   async consignmentTotals(): Promise<ConsignmentTotals[]> {
@@ -27,7 +28,7 @@ export class SupplierDal {
       .select('receipt.supplierId', 'supplierId')
       .addSelect(`SUM(${lineAmount})`, 'sold')
       .addSelect(`SUM(${owedToSupplierSql(lineAmount)})`, 'owed')
-      .where('receipt.type = :type', { type: GoodsType.Consignment })
+      .where('receipt.type = :type AND sale.userId = :uid', { type: GoodsType.Consignment, uid: currentUserId() })
       .groupBy('receipt.supplierId')
       .getRawMany();
     return rows.map((r) => ({ supplierId: Number(r.supplierId), sold: Number(r.sold), owed: Number(r.owed) }));
@@ -38,7 +39,7 @@ export class SupplierDal {
       .createQueryBuilder('payment')
       .select('payment.supplierId', 'supplierId')
       .addSelect('SUM(payment.amount)', 'total')
-      .where('payment.direction = :direction', { direction: PaymentDirection.ToSupplier })
+      .where('payment.direction = :direction AND payment.userId = :uid', { direction: PaymentDirection.ToSupplier, uid: currentUserId() })
       .groupBy('payment.supplierId')
       .getRawMany();
     return rows.map((r) => ({ supplierId: Number(r.supplierId), total: Number(r.total) }));

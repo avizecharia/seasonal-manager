@@ -1,4 +1,5 @@
 import { DataSourceOptions } from 'typeorm';
+import { TenantSubscriber } from '../Shared/Tenant/Tenant.subscriber';
 import { ALL_ENTITIES } from '../entities/entities';
 import { InitialSchema1731340800000 } from './1731340800000-InitialSchema';
 
@@ -6,12 +7,13 @@ import { ProductBelongsToSupplier1731427200000 } from './1731427200000-ProductBe
 import { AddBoxClosedAs1731614400000 } from './1731614400000-AddBoxClosedAs';
 import { AddProductMoisture1731607200000 } from './1731607200000-AddProductMoisture';
 import { AddPaymentRedeemedAt1731600000000 } from './1731600000000-AddPaymentRedeemedAt';
+import { AddUsers1731700000000 } from './1731700000000-AddUsers';
 import { CreateExpense1731513600000 } from './1731513600000-CreateExpense';
 
-export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000];
+export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000];
 
 export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
-  const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, migrationsRun: true, synchronize: false };
+  const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, subscribers: [TenantSubscriber], migrationsRun: true, synchronize: false };
   if (env['DATABASE_URL']) {
     const ssl = env['DB_SSL'] === 'false' ? false : /sslmode=require|neon\.tech/.test(env['DATABASE_URL']) ? { rejectUnauthorized: true } : false;
     return { ...common, url: env['DATABASE_URL'], ssl, extra: env['DB_SCHEMA'] ? { options: `-c search_path=${env['DB_SCHEMA']}` } : undefined };

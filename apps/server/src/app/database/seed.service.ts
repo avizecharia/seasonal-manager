@@ -1,23 +1,23 @@
-import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Injectable, Logger } from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
+import { currentUserId, runAsUser } from '../Shared/Tenant/Tenant.helpers';
 import { GoodsType, Grade, Species } from '@seasonal-manager/shared-types';
 import {
   BoxEntity, GoodsReceiptEntity, ProductCategoryEntity, ProductEntity, SeasonEntity, SupplierEntity,
 } from '../entities/entities';
 
 @Injectable()
-export class SeedService implements OnApplicationBootstrap {
+export class SeedService {
   private readonly log = new Logger(SeedService.name);
   constructor(private readonly ds: DataSource) {}
 
-  async onApplicationBootstrap() {
-    if (process.env['SEED_DEMO'] === 'false') return;
-    await this.seed();
+  async seed(userId: number): Promise<boolean> {
+    return this.ds.transaction((m) => runAsUser(userId, () => this.seedUser(m)));
   }
 
-  async seed(): Promise<boolean> {
-    return this.ds.transaction(async (m) => {
-      if ((await m.count(ProductCategoryEntity)) > 0) return false;
+  private async seedUser(m: EntityManager): Promise<boolean> {
+    {
+      if ((await m.count(SeasonEntity, { where: { userId: currentUserId() } })) > 0) return false;
       const [arba, matzot] = await m.save(ProductCategoryEntity, [{ name: 'ארבעת המינים' }, { name: 'מצות' }]);
       const [s1, s2] = await m.save(SeasonEntity, [
         { categoryId: arba.id, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true },
@@ -52,6 +52,6 @@ export class SeedService implements OnApplicationBootstrap {
       ]);
       this.log.log('נתוני דמה נטענו');
       return true;
-    });
+    }
   }
 }

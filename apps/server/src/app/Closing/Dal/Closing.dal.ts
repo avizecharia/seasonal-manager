@@ -3,6 +3,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { BoxClosure } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
+import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 @Injectable()
 export class ClosingDal {
@@ -14,17 +15,17 @@ export class ClosingDal {
   ) {}
 
   findSeason(id: number) {
-    return this.seasons.findOne({ where: { id }, relations: { category: true } });
+    return this.seasons.findOne({ where: { id, userId: currentUserId() }, relations: { category: true } });
   }
 
   findNextSeason(season: SeasonEntity) {
-    return this.seasons.findOneBy({ categoryId: season.categoryId, year: season.year + 1 });
+    return this.seasons.findOneBy({ categoryId: season.categoryId, year: season.year + 1, userId: currentUserId() });
   }
 
   async findOpenBoxes(seasonId: number) {
-    const sold = new Set((await this.sales.find({ where: { seasonId }, select: { boxId: true } })).map((s) => s.boxId));
+    const sold = new Set((await this.sales.find({ where: { seasonId, userId: currentUserId() }, select: { boxId: true } })).map((s) => s.boxId));
     const all = await this.boxes.find({
-      where: { seasonId },
+      where: { seasonId, userId: currentUserId() },
       relations: { product: true, goodsReceipt: { supplier: true } },
       order: { id: 'ASC' },
     });
@@ -33,10 +34,10 @@ export class ClosingDal {
 
   apply(plan: { keepIds: number[]; spoilIds: number[]; discardIds: number[]; nextSeason: SeasonEntity | Partial<SeasonEntity> | null }) {
     return this.ds.transaction(async (m) => {
-      const next = plan.nextSeason && (plan.nextSeason.id ? (plan.nextSeason as SeasonEntity) : await m.save(SeasonEntity, plan.nextSeason));
-      if (plan.keepIds.length && next) await m.update(BoxEntity, { id: In(plan.keepIds) }, { seasonId: next.id });
-      if (plan.spoilIds.length) await m.update(BoxEntity, { id: In(plan.spoilIds) }, { closedAs: BoxClosure.Spoiled });
-      if (plan.discardIds.length) await m.update(BoxEntity, { id: In(plan.discardIds) }, { closedAs: BoxClosure.Discarded });
+      const next = plan.nextSeason && (plan.nextSeason.id ? (plan.nextSeason as SeasonEntity) : await m.save(SeasonEntity, { ...plan.nextSeason, userId: currentUserId() }));
+      if (plan.keepIds.length && next) await m.update(BoxEntity, { id: In(plan.keepIds), userId: currentUserId() }, { seasonId: next.id });
+      if (plan.spoilIds.length) await m.update(BoxEntity, { id: In(plan.spoilIds), userId: currentUserId() }, { closedAs: BoxClosure.Spoiled });
+      if (plan.discardIds.length) await m.update(BoxEntity, { id: In(plan.discardIds), userId: currentUserId() }, { closedAs: BoxClosure.Discarded });
       return next;
     });
   }

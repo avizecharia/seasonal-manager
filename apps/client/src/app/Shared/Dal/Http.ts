@@ -1,3 +1,9 @@
+export const UNAUTHORIZED_EVENT = 'seasonal-manager:unauthorized';
+
+function notifyIfUnauthorized(res: Response) {
+  if (res.status === 401 && !res.url.includes('/api/auth/')) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+}
+
 export class ApiError extends Error {
   constructor(message: string, readonly errors: string[] = []) {
     super(message);
@@ -6,11 +12,13 @@ export class ApiError extends Error {
 
 export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
+  notifyIfUnauthorized(res);
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
 }
 
 async function throwApiError(res: Response): Promise<never> {
+  notifyIfUnauthorized(res);
   const data = await res.json().catch(() => ({}));
   throw new ApiError(data.message ?? 'שגיאה בשמירה', Array.isArray(data.errors) ? data.errors : []);
 }

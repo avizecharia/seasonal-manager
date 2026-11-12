@@ -201,3 +201,19 @@ export const validateSaleInput = (raw: unknown): ValidationResult<CreateSaleInpu
 
 export const validateProductInput = (raw: unknown): ValidationResult<CreateProductInput> =>
   validateWithSchema(createProductSchema, raw);
+
+export const credentialsSchema = Joi.object({
+  email: Joi.string().email({ tlds: { allow: false } }).max(200).required().messages({ '*': 'אימייל לא תקין' }),
+  password: Joi.string().min(8).max(200).required().messages({ '*': 'סיסמה חייבת להיות באורך 8 תווים לפחות' }),
+});
+
+export const createCategorySchema = Joi.object({
+  name: Joi.string().trim().min(2).max(60).required(),
+});
+
+export const createSeasonSchema = Joi.object({
+  categoryId: id(),
+  year: Joi.number().integer().min(2000).max(2100).required(),
+  startDate: isoDate().required(),
+  endDate: isoDate().required(),
+}).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך הסיום חייב להיות אחרי ההתחלה' });

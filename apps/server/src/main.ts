@@ -5,10 +5,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { AppModule } from './app/app.module';
+import { securityHeaders } from './app/Shared/Helpers/Security.helpers';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.getHttpAdapter().getInstance().disable('x-powered-by');
+  app.use(securityHeaders);
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
   const webDir = process.env.WEB_DIR || join(process.cwd(), 'dist/apps/client');
@@ -35,6 +37,7 @@ export default async function handler(req: unknown, res: unknown) {
   if (!cachedServer) {
     const app = await NestFactory.create<NestExpressApplication>(AppModule);
     app.getHttpAdapter().getInstance().disable('x-powered-by');
+    app.use(securityHeaders);
     app.setGlobalPrefix('api');
     await app.init();
     cachedServer = app.getHttpAdapter().getInstance();
