@@ -1010,12 +1010,34 @@ d('API מול PostgreSQL', () => {
       expect(after.balance - before.balance).toBeCloseTo(sold * 0.2);
     });
 
-    it('קנייה רגילה לא יוצרת חוב קונסיגנציה', async () => {
+    it('קנייה רגילה יוצרת חוב רק על מה שהגיע, והמכירה אינה מחייבת שוב', async () => {
       const before = await settlement('משה כהן - מושב');
       const box = await receive(1, 1);
+      const arrived = await settlement('משה כהן - מושב');
+      expect(arrived.owedAmount - before.owedAmount).toBe(500);
+      expect(arrived.balance - before.balance).toBe(500);
+      expect(arrived.regularPurchaseAmount - before.regularPurchaseAmount).toBe(500);
+      expect(arrived.consignmentOwedAmount).toBe(before.consignmentOwedAmount);
       expect((await sell(await newCustomer(), box.boxId, 'on_spot')).status).toBe(201);
-      expect(await settlement('משה כהן - מושב')).toEqual(before);
-      expect(before).toMatchObject({ owedAmount: 0, balance: 0, profit: 0 });
+      expect(await settlement('משה כהן - מושב')).toEqual(arrived);
+    });
+
+    it('רכישה חלקית מחייבת רק על הקרטונים שהגיעו ושורה שלא תגיע אינה מחייבת', async () => {
+      const before = await settlement('משה כהן - מושב');
+      const purchase = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', unitCost: 3, lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5 }, { productId: 2, boxCount: 2, itemsPerBox: 5 }] });
+      expect(purchase.status).toBe(201);
+      const created = await purchase.json();
+      await activate(created.id);
+      expect((await settlement('משה כהן - מושב')).owedAmount).toBe(before.owedAmount);
+      const result = await fetch(`${base}/purchases?seasonId=1`);
+      const record = (await result.json()).find((p: { id: number }) => p.id === created.id);
+      const first = record.lines.find((l: { productId: number }) => l.productId === 1);
+      const second = record.lines.find((l: { productId: number }) => l.productId === 2);
+      expect((await fetch(`${base}/purchases/${created.id}/lines/${first.id}/arrive`, { method: 'POST', headers: json, body: JSON.stringify({ boxCount: 6 }) })).status).toBe(201);
+      expect((await fetch(`${base}/purchases/${created.id}/lines/${second.id}/not-arriving`, { method: 'POST' })).status).toBe(204);
+      const after = await settlement('משה כהן - מושב');
+      expect(after.owedAmount - before.owedAmount).toBe(90);
+      expect(after.balance - before.balance).toBe(90);
     });
 
     it('ביטול הזמנה מבטל גם את החוב לספק, ותשלום לספק מקטין את היתרה', async () => {
@@ -1162,4 +1184,3 @@ d('API מול PostgreSQL', () => {
     });
   });
 });
-
