@@ -47,7 +47,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
   return (
     <div className="line-items">
       {purchase.lines.length > 0 && (
-        <table className="table">
+        <table className="table purchase-lines-table">
           <thead>
             <tr><th>מוצר</th><th>קרטונים</th><th>יחידות בקרטון</th><th>מצב</th><th>פעולות</th></tr>
           </thead>
@@ -129,7 +129,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
   return (
     <>
       {message && <div className="notice" role="status">{message}</div>}
-      <table className="table">
+      <table className="table purchases-table">
         <thead>
           <tr><th>ספק</th><th>סוג</th><th>עלות</th><th>שורות</th><th>סטטוס</th><th>פעולות</th></tr>
         </thead>
@@ -170,6 +170,21 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
           {purchases.length === 0 && <tr><td colSpan={6}>אין רכישות בעונה הזו</td></tr>}
         </tbody>
       </table>
+      <div className="cards purchase-cards">
+        {purchases.map((p) => (
+          <article className="card" key={p.id}>
+            <div className="top"><strong>{p.supplierName}</strong><span className="badge">{PURCHASE_STATUS_LABELS[p.status]}</span></div>
+            <div className="row"><span>סוג</span><span>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
+            <div className="row"><span>עלות</span><span>{p.type === GoodsType.Regular ? `₪${p.unitCost} ליחידה` : `${p.consignmentPercent}%`}</span></div>
+            <div className="row"><span>מוצרים שטופלו</span><span>{p.lines.filter((l) => l.status !== PurchaseLineStatus.Pending).length}/{p.lines.length}</span></div>
+            <button type="button" className="secondary" aria-expanded={expandedId === p.id} onClick={() => toggle(p)}>{expandedId === p.id ? 'סגור פרטים' : 'פרטים ומעקב הגעה'}</button>
+            {p.status === PurchaseStatus.Draft && <button type="button" className="secondary" onClick={() => actions.activate(p.id).catch((err) => setMessage((err as Error).message))}>הפעל</button>}
+            {p.status === PurchaseStatus.Fulfilled && <Link to={PURCHASE_DOC_PATH(seasonId, p.id)} className="purchase-doc-link">הפק קבלה</Link>}
+            {expandedId === p.id && <LinesPanel purchase={p} actions={actions} products={products} onError={setMessage} onDone={setMessage} />}
+          </article>
+        ))}
+        {purchases.length === 0 && <div className="status">אין רכישות בעונה הזו</div>}
+      </div>
     </>
   );
-}
+                }
