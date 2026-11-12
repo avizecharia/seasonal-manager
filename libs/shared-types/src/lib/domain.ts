@@ -142,6 +142,7 @@ export interface PaymentRow {
   paidAt: string;
   dueDate?: string;
   pending: boolean;
+  dueReached: boolean;
 }
 
 export interface SaleLineInput {

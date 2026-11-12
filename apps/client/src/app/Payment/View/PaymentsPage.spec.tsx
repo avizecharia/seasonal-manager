@@ -3,8 +3,8 @@ import { PaymentsPage } from './PaymentsPage';
 
 const customers = [{ id: 4, name: 'לקוח בדיקה', balance: 500, pendingChecks: 0 }];
 const existing = [
-  { id: 1, customerId: 4, customerName: 'לקוח בדיקה', amount: 200, paidAt: '2026-11-01', dueDate: '2099-01-01', pending: true },
-  { id: 2, customerId: 4, customerName: 'לקוח בדיקה', amount: 50, paidAt: '2026-11-02', pending: false },
+  { id: 1, customerId: 4, customerName: 'לקוח בדיקה', amount: 200, paidAt: '2026-11-01', dueDate: '2099-01-01', pending: true, dueReached: false },
+  { id: 2, customerId: 4, customerName: 'לקוח בדיקה', amount: 50, paidAt: '2026-11-02', pending: false, dueReached: false },
 ];
 
 function mockFetch(post: (body: unknown) => Response) {
@@ -23,8 +23,22 @@ describe('PaymentsPage', () => {
   it('מציג צ׳ק דחוי שטרם נפרע ותשלום רגיל', async () => {
     mockFetch(() => new Response('{}'));
     render(<PaymentsPage />);
-    expect((await screen.findAllByText(/צ'ק דחוי - נפרע ב/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/צ'ק דחוי - פירעון/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText('מזומן/העברה').length).toBeGreaterThan(0);
+  });
+
+  it('כפתור סמן כנפרע שולח בקשת פירעון רק לצ׳ק ממתין', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { method?: string }) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      return new Response(url.includes('/payments') && !init?.method ? JSON.stringify(existing) : '[]', { status: init?.method === 'PATCH' ? 204 : 200 });
+    }));
+    render(<PaymentsPage />);
+    const buttons = await screen.findAllByText('סמן כנפרע');
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(screen.getAllByText('-').length).toBeGreaterThan(0);
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(calls).toContain('PATCH /api/payments/1/redeem'));
   });
 
   it('תשלום בלי לקוח או בלי סכום נדחה בלקוח ולא נשלח', async () => {

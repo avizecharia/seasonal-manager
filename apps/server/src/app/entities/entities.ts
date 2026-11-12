@@ -103,6 +103,7 @@ export class PaymentEntity {
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) amount!: number;
   @Column({ type: 'date' }) paidAt!: string;
   @Column({ type: 'date', nullable: true }) dueDate?: string | null;
+  @Column({ type: 'date', nullable: true }) redeemedAt?: string | null;
 }
 
 @Entity('expense')

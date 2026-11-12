@@ -1,19 +1,27 @@
 import { fetchDueChecks } from '../../Payment/Service/Payment.servise';
+import { useEffect, useState } from 'react';
 import { reminderText } from '../../Expense/Helpers/Expense.helpers';
 import { useExpenseReminders } from '../../Expense/Control/Expense.controll';
 import { formatDate } from '../Helpers/Date.helpers';
 import { formatMoney } from '../Helpers/Money.helpers';
 import { useAsync } from '../Helpers/UseAsync';
+import { ALERTS_CHANGED, checkAlertText } from '../Helpers/Alerts.helpers';
 
 export function AlertsBanner({ seasonId }: { seasonId: number }) {
   const expenses = useExpenseReminders(seasonId).data ?? [];
-  const checks = useAsync(fetchDueChecks, []).data ?? [];
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    const onChange = () => setReloadKey((k) => k + 1);
+    window.addEventListener(ALERTS_CHANGED, onChange);
+    return () => window.removeEventListener(ALERTS_CHANGED, onChange);
+  }, []);
+  const checks = useAsync(fetchDueChecks, [reloadKey]).data ?? [];
   if (expenses.length + checks.length === 0) return null;
   return (
     <div className="alerts" role="region" aria-label="התראות">
       {checks.map((c) => (
         <div className="alert" key={`check-${c.id}`}>
-          {`צ'ק של ${c.customerName} על ${formatMoney(c.amount)} ממתין לפירעון ${reminderText(c.daysLeft)} (${formatDate(c.dueDate)})`}
+          {checkAlertText(c.customerName, formatMoney(c.amount), c.daysLeft, formatDate(c.dueDate))}
         </div>
       ))}
       {expenses.map((e) => (

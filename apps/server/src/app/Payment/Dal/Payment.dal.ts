@@ -32,6 +32,14 @@ export class PaymentDal {
     });
   }
 
+  findCustomerPayment(id: number) {
+    return this.payments.findOneBy({ id, direction: PaymentDirection.FromCustomer });
+  }
+
+  markRedeemed(id: number, redeemedAt: string) {
+    return this.payments.update({ id }, { redeemedAt });
+  }
+
   async createFromCustomer(input: CreatePaymentInput) {
     const saved = await this.payments.save(
       this.payments.create({ ...input, direction: PaymentDirection.FromCustomer, dueDate: input.dueDate ?? null }),
