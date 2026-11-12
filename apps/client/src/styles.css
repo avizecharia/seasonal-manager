@@ -100,3 +100,5 @@ section > .form { margin-top: 16px; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .modal-head h3 { margin: 0; }
 tr.clickable, .cards .card { cursor: pointer; }
+
+.help { cursor: help; color: #6b7280; border: 1px solid #d1d5db; border-radius: 50%; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }

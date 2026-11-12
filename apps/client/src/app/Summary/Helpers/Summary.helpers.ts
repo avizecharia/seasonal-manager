@@ -16,7 +16,7 @@ export const summaryItems = (s: SeasonSummary): SummaryItem[] => {
     { key: 'consignmentOwed', label: 'חוב לספקים (קונסיגנציה)', amount: s.consignmentOwed, sign: 'minus' },
     { key: 'totalExpenses', label: 'סה"כ הוצאות', amount: totalExpenses, sign: 'minus' },
     { key: 'profit', label: 'רווח כולל', amount: s.profit, sign: 'total' },
-    { key: 'spoilageLoss', label: 'מתוכו: הפסד על סחורה רטובה שהתקלקלה (להצגה בלבד)', amount: s.spoilageLoss, sign: 'info' },
+    { key: 'spoilageLoss', label: 'מתוכו: הפסד על סחורה שלא עוברת לעונה הבא (להצגה בלבד)', amount: s.spoilageLoss, sign: 'info' },
   ];
 };
 

@@ -12,7 +12,7 @@ import { AuthDal } from '../Auth/Dal/Auth.dal';
 import { AuthMiddleware } from '../Auth/Helpers/Auth.middleware';
 import { signSession } from '../Auth/Helpers/Auth.helpers';
 import { AuthService } from '../Auth/Service/Auth.servise';
-import { SeedService } from '../database/seed.service';
+import { seedFixtures } from './fixtures';
 import { ALL_ENTITIES } from '../entities/entities';
 import { CustomerController } from '../Customer/Control/Customer.controll';
 import { CustomerDal } from '../Customer/Dal/Customer.dal';
@@ -77,14 +77,14 @@ d('API מול PostgreSQL', () => {
       providers: [
         AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
-        InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
+        InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal,
       ],
     }).compile();
     app = mod.createNestApplication();
     const guard = new AuthMiddleware();
     app.use((req: never, res: never, next: never) => guard.use(req, res, next));
     await app.init();
-    await mod.get(SeedService).seed(1);
+    await seedFixtures(mod.get(DataSource), 1);
     globalThis.fetch = ((url: RequestInfo | URL, init?: RequestInit) =>
       realFetch(url, { ...init, headers: { cookie: `sid=${signSession(1)}`, ...(init?.headers as Record<string, string>) } })) as typeof fetch;
     await app.listen(0);
@@ -107,7 +107,7 @@ d('API מול PostgreSQL', () => {
   });
 
   it('seed רץ פעם אחת בלבד', async () => {
-    expect(await app.get(SeedService).seed(1)).toBe(false);
+    expect(await seedFixtures(app.get(DataSource), 1)).toBe(false);
     expect((await inventory(1)).length).toBe(6);
   });
 
@@ -351,22 +351,21 @@ d('API מול PostgreSQL', () => {
     });
 
     it('יוצר מוצר חדש לספק, ודוחה כפילות אצל אותו ספק אבל מאשר אצל ספק אחר', async () => {
-      const input = { seasonId: 1, supplierId: 1, name: 'אתרוג חדש', moisture: 'wet', grade: 'b', species: 'etrog', basePrice: 55 };
+      const input = { seasonId: 1, supplierId: 1, name: 'אתרוג חדש', carryOver: false, grade: 'מהודר', species: 'אתרוג', basePrice: 55 };
       const created = await postProduct(input);
       expect(created.status).toBe(201);
-      expect(await created.json()).toMatchObject({ name: 'אתרוג חדש', supplierId: 1, supplierName: 'משה כהן - מושב', moisture: 'wet', basePrice: 55 });
+      expect(await created.json()).toMatchObject({ name: 'אתרוג חדש', supplierId: 1, supplierName: 'משה כהן - מושב', carryOver: false, grade: 'מהודר', species: 'אתרוג', basePrice: 55 });
       expect((await postProduct(input)).status).toBe(400);
       expect((await postProduct({ ...input, supplierId: 2 })).status).toBe(201);
       expect((await postProduct({ ...input, grade: undefined })).status).toBe(201);
     });
 
     it('מוצר חדש בלי ספק, עם מחיר שלילי, ספק או עונה לא קיימים נדחים', async () => {
-      const ok = { seasonId: 1, supplierId: 1, name: 'מוצר בדיקה', moisture: 'dry', basePrice: 10 };
+      const ok = { seasonId: 1, supplierId: 1, name: 'מוצר בדיקה', carryOver: true, basePrice: 10 };
       expect((await postProduct({ ...ok, supplierId: undefined })).status).toBe(400);
       expect((await postProduct({ ...ok, basePrice: -1 })).status).toBe(400);
       expect((await postProduct({ ...ok, name: 'א' })).status).toBe(400);
-      expect((await postProduct({ ...ok, moisture: undefined })).status).toBe(400);
-      expect((await postProduct({ ...ok, moisture: 'x' })).status).toBe(400);
+      expect((await postProduct({ ...ok, carryOver: 'x' })).status).toBe(400);
       expect((await postProduct({ ...ok, supplierId: 999 })).status).toBe(404);
       expect((await postProduct({ ...ok, seasonId: 999 })).status).toBe(404);
       expect((await fetch(`${base}/products?seasonId=1&supplierId=x`)).status).toBe(400);
@@ -632,7 +631,7 @@ d('API מול PostgreSQL', () => {
       const before = await (await fetch(`${base}/summary?seasonId=1`)).json();
       const inventoryBefore = await (await fetch(`${base}/inventory?seasonId=1`)).json();
       const attempts: [string, string, unknown][] = [
-        ['PATCH', '/products/1', { moisture: 'dry' }],
+        ['PATCH', '/products/1', { carryOver: true }],
         ['PATCH', '/sales/1/pickup', {}],
         ['DELETE', '/sales/1', undefined],
         ['PATCH', '/payments/1/redeem', {}],
@@ -641,7 +640,7 @@ d('API מול PostgreSQL', () => {
         ['POST', '/sales', { seasonId: 1, customerId: 1, mode: 'on_spot', lines: [{ boxId: 1 }] }],
         ['POST', '/payments', { customerId: 1, method: 'cash', amount: 5, paidAt: '2026-09-01' }],
         ['POST', '/payments/supplier', { supplierId: 1, amount: 5, paidAt: '2026-09-01' }],
-        ['POST', '/products', { seasonId: 1, supplierId: 1, name: 'מוצר זר', moisture: 'wet', basePrice: 3 }],
+        ['POST', '/products', { seasonId: 1, supplierId: 1, name: 'מוצר זר', carryOver: false, basePrice: 3 }],
         ['POST', '/goods-receipts', { seasonId: 1, supplierId: 1, type: 'regular', unitCost: 1, receivedAt: '2026-09-01', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 1 }] }],
         ['POST', '/seasons', { categoryId: 1, year: 2031, startDate: '2031-09-01', endDate: '2031-10-01' }],
       ];
@@ -675,22 +674,24 @@ d('API מול PostgreSQL', () => {
       return { ...raw, items: raw.items.filter((i: { goodsType: string }) => i.goodsType === 'regular') };
     };
     const approve = (boxIds: number[]) => fetch(`${base}/closing`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 2, boxIds }) });
-    const setMoisture = (id: number, moisture: string) => fetch(`${base}/products/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ moisture }) });
+    const setCarryOver = (id: number, carryOver: boolean) => fetch(`${base}/products/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ carryOver }) });
 
-    it('עריכת מוצר מחליפה יבש/רטוב ודוחה ערך לא תקין ומוצר לא קיים', async () => {
+    it('עריכת מוצר מחליפה עובר/לא עובר ודוחה ערך לא תקין ומוצר לא קיים', async () => {
       const productId = (await (await fetch(`${base}/products?seasonId=2`)).json())[0].id;
-      const updated = await setMoisture(productId, 'dry');
+      const updated = await setCarryOver(productId, true);
       expect(updated.status).toBe(200);
-      expect((await updated.json()).moisture).toBe('dry');
-      expect((await setMoisture(productId, 'x')).status).toBe(400);
-      expect((await setMoisture(999999, 'dry')).status).toBe(404);
-      await setMoisture(productId, 'wet');
+      expect((await updated.json()).carryOver).toBe(true);
+      expect((await fetch(`${base}/products/${productId}`, { method: 'PATCH', headers: json, body: JSON.stringify({ carryOver: 'x' }) })).status).toBe(400);
+      expect((await setCarryOver(999999, true)).status).toBe(404);
+      await setCarryOver(productId, false);
     });
 
-    it('ההצעה מסווגת לפי יבש/רטוב, וסגירה מבצעת רק קרטונים שאושרו: יבש עובר לעונה הבאה, רטוב נרשם כהפסד ויוצא מהמלאי', async () => {
+    it('ההצעה מסווגת לפי "עובר לעונה הבא", וסגירה מבצעת רק קרטונים שאושרו: מוצר שעובר נשמר לעונה הבאה, מוצר שלא עובר נרשם כהפסד ויוצא מהמלאי', async () => {
       const products = await (await fetch(`${base}/products?seasonId=2`)).json();
       const dryProduct = products.find((p: { name: string }) => p.name === 'מצה שמורה');
-      await setMoisture(dryProduct.id, 'dry');
+      const wetProduct = products.find((p: { name: string }) => p.name === 'מצה מכונה');
+      await setCarryOver(dryProduct.id, true);
+      await setCarryOver(wetProduct.id, false);
       const before = await proposal();
       expect(before.nextSeasonExists).toBe(false);
       const dryBox = before.items.find((i: { productName: string }) => i.productName === 'מצה שמורה');
@@ -915,7 +916,7 @@ d('API מול PostgreSQL', () => {
 
     it('פיזי כולל שמור, תפוס רק מהזמנות שלא נאספו, זמין יורד אחרי הזמנה וחוזר אחרי ביטול או איסוף', async () => {
       const supplierId = 1;
-      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'אתרוג זמינות', moisture: 'wet', grade: 'a', basePrice: 80 }) })).json()).id;
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'אתרוג זמינות', carryOver: false, grade: 'a', basePrice: 80 }) })).json()).id;
       await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, type: 'regular', unitCost: 40, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 3, itemsPerBox: 10 }] }) });
       const row = () => availability().then((rows: { productName: string }[]) => rows.find((r) => r.productName === 'אתרוג זמינות'));
       expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 30, reserved: 0, available: 30 });
@@ -942,7 +943,7 @@ d('API מול PostgreSQL', () => {
 
     it('מכירה של כמה קרטונים מאוחדת לשורה אחת עם מוצרים ממוזגים, וקבלה מציגה את המוצרים שלה', async () => {
       const supplierId = 1;
-      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'הדס איחוד', moisture: 'wet', grade: 'b', basePrice: 25 }) })).json()).id;
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'הדס איחוד', carryOver: false, grade: 'b', basePrice: 25 }) })).json()).id;
       const receiptRes = await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 2, itemsPerBox: 10 }] }) });
       expect(receiptRes.status).toBe(201);
       const receipt = await receiptRes.json();
@@ -975,7 +976,7 @@ d('API מול PostgreSQL', () => {
 
     it('טיוטה לא תופסת מלאי, לא נראית במכירות, ועוברת טיוטה → פעילה → בוצעה', async () => {
       const supplierId = 1;
-      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'לולב מחזור', moisture: 'wet', grade: 'a', basePrice: 50 }) })).json()).id;
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'לולב מחזור', carryOver: false, grade: 'a', basePrice: 50 }) })).json()).id;
       await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, type: 'regular', unitCost: 20, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 2, itemsPerBox: 10 }] }) });
       expect(await row()).toEqual({ productName: 'לולב מחזור', physical: 20, reserved: 0, available: 20 });
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח מחזור' }) })).json()).id;

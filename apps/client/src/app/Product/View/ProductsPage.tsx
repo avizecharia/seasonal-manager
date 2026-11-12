@@ -5,17 +5,18 @@ import { ProductForm } from './ProductForm';
 import { ProductTable } from './ProductTable';
 
 export function ProductsPage({ season }: { season: Season }) {
-  const { products, error, reload, changeMoisture } = useProducts(season.id);
+  const { products, error, reload, changeCarryOver } = useProducts(season.id);
   const buyers = useProductBuyers(season.id);
   return (
     <section>
       <h2>מוצרים - {season.name}</h2>
       {error && <div className="status error">שגיאה בטעינת המוצרים</div>}
       {!error && products === null && <div className="status">טוען...</div>}
-      {products && <ProductTable products={products} onChangeMoisture={changeMoisture} onBuyers={buyers.open} />}
+      {products && <ProductTable products={products} onChangeCarryOver={changeCarryOver} onBuyers={buyers.open} />}
       {buyers.isOpen && buyers.error && <div className="status error">שגיאה בטעינת הקונים</div>}
       {buyers.buyers && <ProductBuyersPanel data={buyers.buyers} onClose={buyers.close} />}
       <ProductForm season={season} onCreated={reload} />
     </section>
   );
 }
+

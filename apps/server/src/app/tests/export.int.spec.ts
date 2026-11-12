@@ -10,7 +10,7 @@ import { AuthDal } from '../Auth/Dal/Auth.dal';
 import { AuthMiddleware } from '../Auth/Helpers/Auth.middleware';
 import { signSession } from '../Auth/Helpers/Auth.helpers';
 import { AuthService } from '../Auth/Service/Auth.servise';
-import { SeedService } from '../database/seed.service';
+import { seedFixtures } from './fixtures';
 import { ALL_ENTITIES } from '../entities/entities';
 import { ExportController } from '../Export/Control/Export.controll';
 import { ExportDal } from '../Export/Dal/Export.dal';
@@ -38,13 +38,13 @@ d('ייצוא גיבוי מול PostgreSQL', () => {
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
       controllers: [AuthController, ExportController],
-      providers: [AuthService, AuthDal, ExportService, ExportDal, SeedService],
+      providers: [AuthService, AuthDal, ExportService, ExportDal],
     }).compile();
     app = mod.createNestApplication();
     const guard = new AuthMiddleware();
     app.use((req: never, res: never, next: never) => guard.use(req, res, next));
     await app.init();
-    await mod.get(SeedService).seed(1);
+    await seedFixtures(mod.get(DataSource), 1);
     globalThis.fetch = ((url: RequestInfo | URL, init?: RequestInit) =>
       realFetch(url, { ...init, headers: { cookie: `sid=${signSession(1)}`, ...(init?.headers as Record<string, string>) } })) as typeof fetch;
     await app.listen(0);

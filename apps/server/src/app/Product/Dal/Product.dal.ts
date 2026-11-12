@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
-import { Grade, Species } from '@seasonal-manager/shared-types';
 import { ProductEntity, SaleEntity, SupplierEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
@@ -9,8 +8,8 @@ export interface ProductIdentity {
   categoryId: number;
   supplierId: number;
   name: string;
-  species?: Species;
-  grade?: Grade;
+  species?: string;
+  grade?: string;
 }
 
 @Injectable()
@@ -72,3 +71,4 @@ export class ProductDal {
     return this.products.findOneOrFail({ where: { id, userId: currentUserId() }, relations: { supplier: true } });
   }
 }
+

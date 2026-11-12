@@ -5,9 +5,9 @@ const season = { id: 2, name: 'מצות 2026' } as never;
 const proposal = {
   seasonId: 2, seasonName: 'מצות 2026', nextSeasonName: 'מצות 2027', nextSeasonExists: false,
   items: [
-    { boxId: 1, productName: 'מצה שמורה', supplierName: 'מאפייה', itemCount: 10, goodsType: 'regular', moisture: 'dry', action: 'keep', lossAmount: 0 },
-    { boxId: 2, productName: 'אתרוג', supplierName: 'משה', itemCount: 5, goodsType: 'regular', moisture: 'wet', action: 'spoil', lossAmount: 400 },
-    { boxId: 3, productName: 'הדס', supplierName: 'גליל', itemCount: 20, goodsType: 'consignment', moisture: 'wet', action: 'discard', lossAmount: 0 },
+    { boxId: 1, productName: 'מצה שמורה', supplierName: 'מאפייה', itemCount: 10, goodsType: 'regular', carryOver: true, action: 'keep', lossAmount: 0 },
+    { boxId: 2, productName: 'אתרוג', supplierName: 'משה', itemCount: 5, goodsType: 'regular', carryOver: false, action: 'spoil', lossAmount: 400 },
+    { boxId: 3, productName: 'הדס', supplierName: 'גליל', itemCount: 20, goodsType: 'consignment', carryOver: false, action: 'discard', lossAmount: 0 },
   ],
 };
 
@@ -36,3 +36,4 @@ describe('ClosingPage', () => {
     expect(await screen.findByText('אין מלאי פתוח לסגירה בעונה הזו')).toBeTruthy();
   });
 });
+

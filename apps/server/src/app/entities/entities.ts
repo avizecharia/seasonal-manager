@@ -54,9 +54,10 @@ export class ProductEntity {
   @Column() supplierId!: number;
   @ManyToOne(() => SupplierEntity) @JoinColumn({ name: 'supplierId' }) supplier!: SupplierEntity;
   @Column() name!: string;
-  @Column({ type: 'varchar', nullable: true }) species?: Species | null;
-  @Column({ type: 'varchar', nullable: true }) grade?: Grade | null;
+  @Column({ type: 'varchar', nullable: true }) species?: string | null;
+  @Column({ type: 'varchar', nullable: true }) grade?: string | null;
   @Column({ type: 'varchar', default: Moisture.Wet }) moisture!: Moisture;
+  @Column({ type: 'boolean', default: true }) carryOver!: boolean;
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) basePrice!: number;
 }
 
