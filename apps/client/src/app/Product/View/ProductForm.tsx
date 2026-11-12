@@ -29,13 +29,13 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
         <input value={values.name} onChange={(e) => setField('name', e.target.value)} />
       </label>
       <label>מין (לא חובה)
-        <input list="species-suggestions" value={values.species} placeholder="טקסט חופשי, למשל: אתרוג" onChange={(e) => setField('species', e.target.value)} />
+        <input list="species-suggestions" value={values.species} placeholder="טקסט חופשי, למשל: זן" onChange={(e) => setField('species', e.target.value)} />
         <datalist id="species-suggestions">
           {speciesOptions(products ?? []).map((o) => <option key={o.value} value={o.value} />)}
         </datalist>
       </label>
       <label>דרגה (לא חובה)
-        <input value={values.grade} placeholder="טקסט חופשי, למשל: מהודר" onChange={(e) => setField('grade', e.target.value)} />
+        <input value={values.grade} placeholder="טקסט חופשי, למשל: פרימיום" onChange={(e) => setField('grade', e.target.value)} />
       </label>
       <label className="inline">עובר לעונה הבא?
         <input type="checkbox" checked={values.carryOver} onChange={(e) => setField('carryOver', e.target.checked)} />
