@@ -38,8 +38,14 @@ export const patch = (url: string) => sendWithoutBody('PATCH', url);
 
 export const remove = (url: string) => sendWithoutBody('DELETE', url);
 
+export async function post(url: string, body?: unknown): Promise<void> {
+  const res = await fetch(url, body === undefined ? { method: 'POST' } : jsonInit('POST', body));
+  if (!res.ok) throw new ApiError(res.status, await jsonOf(res));
+}
+
 export async function patchJson<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) return throwApiError(res);
   return res.json();
 }
+
