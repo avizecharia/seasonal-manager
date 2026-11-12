@@ -438,6 +438,23 @@ d('API מול PostgreSQL', () => {
       expect(after.revenue - before.revenue).toBeCloseTo(row.itemCount * row.unitPrice, 2);
     });
 
+    it('קבלת סחורה רגילה נכנסת לעלות גם בלי מכירה, וקונסיגנציה שלא נמכרה לא יוצרת עלות', async () => {
+      const supplierId = 1;
+      const productId = (await (await fetch(`${base}/products?seasonId=1&supplierId=${supplierId}`)).json())[0].id;
+      const before = await summary();
+      const regular = { seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 1, itemsPerBox: 7 }] };
+      const consignment = { seasonId: 1, supplierId, type: 'consignment', consignmentPercent: 50, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 1, itemsPerBox: 7 }] };
+      const r1 = await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify(regular) });
+      expect(r1.status).toBe(201);
+      const mid = await summary();
+      expect(mid.goodsCost - before.goodsCost).toBeCloseTo(70, 2);
+      const r2 = await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify(consignment) });
+      expect(r2.status).toBe(201);
+      const after = await summary();
+      expect(after.goodsCost).toBeCloseTo(mid.goodsCost, 2);
+      expect(after.profit).toBeCloseTo(mid.profit, 2);
+    });
+
     it('עונה שלא קיימת מחזירה 404 ופרמטר לא תקין 400', async () => {
       expect((await fetch(`${base}/summary?seasonId=999999`)).status).toBe(404);
       expect((await fetch(`${base}/summary?seasonId=x`)).status).toBe(400);

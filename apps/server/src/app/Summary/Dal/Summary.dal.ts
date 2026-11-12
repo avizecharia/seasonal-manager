@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { GoodsType } from '@seasonal-manager/shared-types';
-import { ExpenseEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
+import { BoxEntity, ExpenseEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { owedToSupplierSql } from '../../Supplier/Helpers/Supplier.helpers';
 import { SummaryTotals } from '../Helpers/Summary.helpers';
 
@@ -12,6 +12,7 @@ const lineAmount = 'sale.quantity * COALESCE(sale.overridePrice, product.basePri
 export class SummaryDal {
   constructor(
     @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
+    @InjectRepository(BoxEntity) private readonly boxes: Repository<BoxEntity>,
     @InjectRepository(ExpenseEntity) private readonly expenses: Repository<ExpenseEntity>,
     @InjectRepository(SeasonEntity) private readonly seasons: Repository<SeasonEntity>,
   ) {}
@@ -27,12 +28,17 @@ export class SummaryDal {
       .innerJoin('box.product', 'product')
       .innerJoin('box.goodsReceipt', 'receipt')
       .select(`COALESCE(SUM(${lineAmount}), 0)`, 'revenue')
-      .addSelect(`COALESCE(SUM(sale.quantity * receipt.unitCost) FILTER (WHERE receipt.type = :regular), 0)`, 'goodsCost')
       .addSelect(`COALESCE(SUM(${owedToSupplierSql(lineAmount)}) FILTER (WHERE receipt.type = :consignment), 0)`, 'consignmentOwed')
       .where('sale.seasonId = :seasonId', { seasonId })
-      .setParameters({ regular: GoodsType.Regular, consignment: GoodsType.Consignment })
+      .setParameter('consignment', GoodsType.Consignment)
+      .getRawOne();
+    const bought = await this.boxes
+      .createQueryBuilder('box')
+      .innerJoin('box.goodsReceipt', 'receipt')
+      .select('COALESCE(SUM(box.itemCount * receipt.unitCost), 0)', 'goodsCost')
+      .where('box.seasonId = :seasonId AND receipt.type = :regular', { seasonId, regular: GoodsType.Regular })
       .getRawOne();
     const spent = await this.expenses.createQueryBuilder('expense').select('COALESCE(SUM(expense.amount), 0)', 'total').where('expense.seasonId = :seasonId', { seasonId }).getRawOne();
-    return { revenue: Number(sales.revenue), goodsCost: Number(sales.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total) };
+    return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total) };
   }
 }
