@@ -7,10 +7,10 @@ import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
 import { PURCHASES_PATH } from '../Route/GoodsReceipt.route';
 
 export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number) => void; season?: Season }) {
-  const { seasons, purchases, purchasesLoaded, selectedPurchase, isConsignment, products, lines, errors, lineError, saving, loadError, loaded, values, set, setLine, addLine, removeLine, submit } =
+  const { seasons, purchases, purchasesLoaded, products, lines, errors, lineError, saving, loadError, loaded, values, set, setLine, addLine, removeLine, submit } =
     useGoodsReceiptForm(onSaved, season);
-  const { seasonId, purchaseId, unitCost, receivedAt } = values;
-  const setSeasonId = set.seasonId, setPurchaseId = set.purchaseId, setUnitCost = set.unitCost, setReceivedAt = set.receivedAt;
+  const { seasonId, purchaseId, receivedAt } = values;
+  const setSeasonId = set.seasonId, setPurchaseId = set.purchaseId, setReceivedAt = set.receivedAt;
 
   if (loadError) return <div className="status error">שגיאה בטעינת הנתונים</div>;
   if (purchasesLoaded && purchases.length === 0)
@@ -43,11 +43,6 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
         onSelect={(p) => setPurchaseId(String(p.id))}
         onClear={() => setPurchaseId('')}
       />
-      {selectedPurchase && !isConsignment && (
-        <label>מחיר קנייה ליחידה (₪)
-          <input inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
-        </label>
-      )}
       <label>תאריך קבלה
         <input type="date" value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
       </label>

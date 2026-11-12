@@ -29,7 +29,8 @@ export class PurchaseService {
       type: input.type,
       consignmentPercent: input.type === GoodsType.Consignment ? input.consignmentPercent : null,
       unitCost: input.type === GoodsType.Regular ? input.unitCost ?? null : null,
-      status: PurchaseStatus.Draft,
+      status: input.status === PurchaseStatus.Active ? PurchaseStatus.Active : PurchaseStatus.Draft,
+      activatedAt: input.status === PurchaseStatus.Active ? new Date() : null,
     });
     const full = await this.dal.findById(saved.id);
     return toPurchaseRecord(full!, 0);
@@ -41,15 +42,6 @@ export class PurchaseService {
     if (purchase.status !== PurchaseStatus.Draft) throw new BadRequestException('אפשר להפעיל רק רכישה בסטטוס טיוטה');
     purchase.status = PurchaseStatus.Active;
     purchase.activatedAt = new Date();
-    await this.dal.save(purchase);
-  }
-
-  async fulfill(id: number): Promise<void> {
-    const purchase = await this.dal.findById(id);
-    if (!purchase) throw new NotFoundException('הרכישה לא נמצאה');
-    if (purchase.status !== PurchaseStatus.Active) throw new BadRequestException('אפשר לסמן כהושלמה רק רכישה פעילה');
-    purchase.status = PurchaseStatus.Fulfilled;
-    purchase.fulfilledAt = new Date();
     await this.dal.save(purchase);
   }
 }

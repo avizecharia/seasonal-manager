@@ -1,4 +1,4 @@
-import { GoodsType, Season } from '@seasonal-manager/shared-types';
+import { GoodsType, PurchaseStatus, Season } from '@seasonal-manager/shared-types';
 import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
 import { SUPPLIERS_PATH } from '../../Supplier/Route/Supplier.route';
@@ -14,7 +14,7 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
   return (
     <form className="form" onSubmit={submit} noValidate>
       <h3>רכישה חדשה</h3>
-      <p className="season-fixed">רכישה חדשה נפתחת כטיוטה. אפשר לקלוט סחורה רק אחרי שמפעילים אותה.</p>
+      <p className="season-fixed">קבלת סחורה אחת סוגרת את הרכישה אוטומטית. סבב אספקה נוסף דורש רכישה חדשה.</p>
       <ComboBox
         label="ספק"
         placeholder="הקלד שם או בחר ספק..."
@@ -35,10 +35,15 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
           <input inputMode="decimal" value={values.percent} onChange={(e) => setField('percent', e.target.value)} placeholder="למשל 25" />
         </label>
       ) : (
-        <label>מחיר קנייה ליחידה (₪, לא חובה)
+        <label>מחיר קנייה ליחידה (₪)
           <input inputMode="decimal" value={values.unitCost} onChange={(e) => setField('unitCost', e.target.value)} />
         </label>
       )}
+      <fieldset>
+        <legend>סטטוס הרכישה</legend>
+        <label className="inline"><input type="radio" name="purchase-status" checked={values.status === PurchaseStatus.Active} onChange={() => setField('status', PurchaseStatus.Active)} /> פעילה (אפשר לקלוט סחורה מיד)</label>
+        <label className="inline"><input type="radio" name="purchase-status" checked={values.status === PurchaseStatus.Draft} onChange={() => setField('status', PurchaseStatus.Draft)} /> טיוטה (תוכנית בלבד, אי אפשר לקלוט נגדה)</label>
+      </fieldset>
       {errors.length > 0 && <ul className="errors" role="alert">{errors.map((message) => <li key={message}>{message}</li>)}</ul>}
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'פתח רכישה'}</button>
     </form>

@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
-  CreateGoodsReceiptInput, GoodsType, ProductRow, PurchaseRecord, PurchaseStatus, Season, validateGoodsReceiptInput,
+  CreateGoodsReceiptInput, ProductRow, PurchaseRecord, PurchaseStatus, Season, validateGoodsReceiptInput,
 } from '@seasonal-manager/shared-types';
 import { ApiError } from '../../Shared/Dal/Http';
 import { LineState, emptyLine, formToInput, today } from '../Helpers/GoodsReceipt.helpers';
@@ -18,7 +18,6 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [seasonId, setSeasonId] = useState(season ? String(season.id) : '');
   const [purchaseId, setPurchaseId] = useState('');
-  const [unitCost, setUnitCost] = useState('');
   const [receivedAt, setReceivedAt] = useState(today());
   const [lines, setLines] = useState<LineState[]>([emptyLine()]);
   const [errors, setErrors] = useState<string[]>([]);
@@ -55,7 +54,6 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   }, [seasonId]);
 
   const selectedPurchase = purchases.find((p) => String(p.id) === purchaseId);
-  const isConsignment = selectedPurchase?.type === GoodsType.Consignment;
 
   useEffect(() => {
     setProducts([]);
@@ -78,7 +76,7 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const checked = validateGoodsReceiptInput(formToInput({ seasonId, purchaseId, unitCost: isConsignment ? '' : unitCost, receivedAt, lines }));
+    const checked = validateGoodsReceiptInput(formToInput({ seasonId, purchaseId, receivedAt, lines }));
     if ('errors' in checked) return setErrors(checked.errors);
     setErrors([]);
     setSaving(true);
@@ -93,9 +91,9 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   }
 
   return {
-    seasons, purchases, purchasesLoaded, selectedPurchase, isConsignment, products, lines, errors, lineError, saving, loadError, loaded,
-    values: { seasonId, purchaseId, unitCost, receivedAt },
-    set: { seasonId: setSeasonId, purchaseId: setPurchaseId, unitCost: setUnitCost, receivedAt: setReceivedAt },
+    seasons, purchases, purchasesLoaded, selectedPurchase, products, lines, errors, lineError, saving, loadError, loaded,
+    values: { seasonId, purchaseId, receivedAt },
+    set: { seasonId: setSeasonId, purchaseId: setPurchaseId, receivedAt: setReceivedAt },
     setLine, addLine, removeLine, submit,
   };
 }

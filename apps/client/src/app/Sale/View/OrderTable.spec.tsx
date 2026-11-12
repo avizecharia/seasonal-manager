@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { OrderStatus, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
+import { MemoryRouter } from 'react-router-dom';
 import { OrderTable } from './OrderTable';
 
 const order: SaleRow = {
@@ -23,11 +24,12 @@ describe('OrderTable', () => {
     expect(onCancel).toHaveBeenCalledWith(5);
   });
 
-  it('הזמנה שנאספה מציגה סטטוס ובלי כפתור', () => {
-    render(<OrderTable orders={[{ ...order, pickedUp: true }]} onPickedUp={vi.fn()} onActivate={vi.fn()} onCancel={vi.fn()} />);
+  it('הזמנה שנאספה מציגה סטטוס וקישור הפק קבלה, ובלי כפתור', () => {
+    render(<MemoryRouter><OrderTable orders={[{ ...order, pickedUp: true }]} docHref={() => '/season/1/orders/g/doc'} onPickedUp={vi.fn()} onActivate={vi.fn()} onCancel={vi.fn()} /></MemoryRouter>);
     expect(screen.getAllByText('נאסף').length).toBeGreaterThan(0);
     expect(screen.queryByText('סמן כנאסף')).toBeNull();
     expect(screen.queryByText('בטל הזמנה')).toBeNull();
+    expect(screen.getByText('הפק קבלה').closest('a')).toHaveAttribute('href', '/season/1/orders/g/doc');
   });
 
   it('שורת הזמנה מציגה פרטים כלליים, ובלחיצה נפתח פירוט המוצר', () => {

@@ -3,13 +3,13 @@ import { CreatePurchaseInput, PurchaseStatus, Season, validatePurchaseInput } fr
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
-import { activatePurchase, createPurchase, fetchPurchaseRecords, fulfillPurchase } from '../Service/Purchase.servise';
+import { activatePurchase, createPurchase, fetchPurchaseRecords } from '../Service/Purchase.servise';
 import { emptyPurchaseForm, purchaseFormToInput, PurchaseFormState } from '../Helpers/Purchase.helpers';
 
 export function usePurchases(seasonId: number) {
   const { data, error, reload } = useAsync(() => fetchPurchaseRecords(seasonId), [seasonId]);
-  const act = async (id: number, action: 'activate' | 'fulfill') => {
-    await (action === 'activate' ? activatePurchase(id) : fulfillPurchase(id));
+  const act = async (id: number, action: 'activate') => {
+    await activatePurchase(id);
     reload();
   };
   return { purchases: data, error, reload, act };

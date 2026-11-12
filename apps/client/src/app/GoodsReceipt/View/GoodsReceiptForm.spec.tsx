@@ -26,13 +26,9 @@ async function pick(inputName: string, optionText: string) {
 }
 
 describe('formToInput', () => {
-  const base = { seasonId: '1', purchaseId: '11', unitCost: '12', receivedAt: '2026-09-10', lines: [{ productId: '3', boxCount: '2', itemsPerBox: '10' }] };
+  const base = { seasonId: '1', purchaseId: '11', receivedAt: '2026-09-10', lines: [{ productId: '3', boxCount: '2', itemsPerBox: '10' }] };
   it('ממיר מחרוזות למספרים', () => {
-    expect(formToInput(base)).toMatchObject({ seasonId: 1, purchaseId: 11, unitCost: 12, lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10 }] });
-  });
-  it('מחיר ריק לא נשלח', () => {
-    const r = formToInput({ ...base, unitCost: '' }) as Record<string, unknown>;
-    expect('unitCost' in r).toBe(false);
+    expect(formToInput(base)).toEqual({ seasonId: 1, purchaseId: 11, receivedAt: '2026-09-10', lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10 }] });
   });
 });
 
@@ -43,16 +39,6 @@ describe('GoodsReceiptForm', () => {
     fireEvent.focus(await screen.findByLabelText('רכישה'));
     expect(await screen.findAllByRole('option')).toHaveLength(2);
     expect(screen.queryByRole('option', { name: /ספק טיוטה/ })).toBeNull();
-  });
-
-  it('שדה מחיר קנייה מופיע רק לרכישה רגילה', async () => {
-    mockFetch();
-    render(<GoodsReceiptForm onSaved={() => undefined} />);
-    await pick('רכישה', 'ספק בדיקה - קונסיגנציה');
-    expect(screen.queryByLabelText(/מחיר קנייה/)).toBeNull();
-    fireEvent.change(screen.getByLabelText('רכישה'), { target: { value: '' } });
-    await pick('רכישה', 'ספק בדיקה - קנייה רגילה');
-    expect(await screen.findByLabelText(/מחיר קנייה/)).toBeTruthy();
   });
 
   it('מוצרים נטענים רק אחרי בחירת רכישה ורק של הספק שלה', async () => {
@@ -92,13 +78,13 @@ describe('GoodsReceiptForm', () => {
     render(<GoodsReceiptForm onSaved={onSaved} />);
     await pick('רכישה', 'ספק בדיקה - קנייה רגילה');
     await pick('מוצר בשורה 1', 'לולב');
-    fireEvent.change(screen.getByLabelText('מחיר קנייה ליחידה (₪)'), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('מספר קרטונים בשורה 1'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('יחידות בקרטון בשורה 1'), { target: { value: '10' } });
     fireEvent.click(screen.getByText('שמור קבלה'));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(2));
-    expect(sent).toMatchObject({ seasonId: 1, purchaseId: 11, unitCost: 12, lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10 }] });
+    expect(sent).toMatchObject({ seasonId: 1, purchaseId: 11, lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10 }] });
     expect(sent).not.toHaveProperty('supplierId');
+    expect(sent).not.toHaveProperty('unitCost');
   });
 
   it('שגיאת שרת מוצגת למשתמש', async () => {
@@ -106,7 +92,6 @@ describe('GoodsReceiptForm', () => {
     render(<GoodsReceiptForm onSaved={() => undefined} />);
     await pick('רכישה', 'ספק בדיקה - קנייה רגילה');
     await pick('מוצר בשורה 1', 'לולב');
-    fireEvent.change(screen.getByLabelText('מחיר קנייה ליחידה (₪)'), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('מספר קרטונים בשורה 1'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('יחידות בקרטון בשורה 1'), { target: { value: '1' } });
     fireEvent.click(screen.getByText('שמור קבלה'));

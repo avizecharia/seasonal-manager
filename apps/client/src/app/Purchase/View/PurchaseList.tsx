@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { GoodsType, PURCHASE_STATUS_LABELS, PurchaseStatus, Season } from '@seasonal-manager/shared-types';
+import { PURCHASE_DOC_PATH } from '../../GoodsReceipt/Route/GoodsReceipt.route';
 import { usePurchases } from '../Control/Purchase.controll';
 import { PurchaseForm } from './PurchaseForm';
 
@@ -7,7 +9,7 @@ export function PurchaseList({ season }: { season: Season }) {
   const { purchases, error, reload, act } = usePurchases(season.id);
   const [actionError, setActionError] = useState('');
 
-  const run = (id: number, action: 'activate' | 'fulfill') =>
+  const run = (id: number, action: 'activate') =>
     act(id, action).catch((e) => setActionError((e as Error).message || 'שגיאה בפעולה'));
 
   if (error) return <div className="status error">שגיאה בטעינת הרכישות</div>;
@@ -50,8 +52,9 @@ export function PurchaseList({ season }: { season: Season }) {
                   {p.status === PurchaseStatus.Draft && (
                     <button type="button" className="secondary" onClick={() => run(p.id, 'activate')}>הפעל</button>
                   )}
-                  {p.status === PurchaseStatus.Active && (
-                    <button type="button" className="secondary" onClick={() => run(p.id, 'fulfill')}>סמן כהושלמה</button>
+                  {p.status === PurchaseStatus.Active && <span className="muted">ממתינה לקבלה</span>}
+                  {p.status === PurchaseStatus.Fulfilled && (
+                    <Link className="secondary" to={PURCHASE_DOC_PATH(season.id, p.id)}>הפק קבלה</Link>
                   )}
                 </td>
               </tr>

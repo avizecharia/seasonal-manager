@@ -6,7 +6,7 @@ import { SaleForm } from '../Sale/View/SaleForm';
 import { OrdersPage } from '../Sale/View/OrdersPage';
 import { SalesPage } from '../Sale/View/SalesPage';
 import { PurchasesPage } from '../GoodsReceipt/View/PurchasesPage';
-import { ORDERS_PATH, SALES_PATH, SALE_PATH } from '../Sale/Route/Sale.route';
+import { ORDER_DOC_PATH, ORDERS_PATH, SALES_PATH, SALE_PATH } from '../Sale/Route/Sale.route';
 import { ExpensesPage } from '../Expense/View/ExpensesPage';
 import { EXPENSES_PATH } from '../Expense/Route/Expense.route';
 import { SummaryPage } from '../Summary/View/SummaryPage';
@@ -23,7 +23,9 @@ import { CUSTOMERS_PATH } from '../Customer/Route/Customer.route';
 import { GoodsReceiptForm } from '../GoodsReceipt/View/GoodsReceiptForm';
 import { InventoryPage } from '../Inventory/View/InventoryPage';
 import { SeasonSelectView } from '../Season/View/SeasonSelect.view';
-import { GOODS_RECEIPT_PATH, PURCHASES_PATH } from '../GoodsReceipt/Route/GoodsReceipt.route';
+import { PurchaseDocPage } from '../Doc/View/PurchaseDocPage';
+import { OrderDocPage } from '../Doc/View/OrderDocPage';
+import { GOODS_RECEIPT_PATH, PURCHASE_DOC_PATH, PURCHASES_PATH } from '../GoodsReceipt/Route/GoodsReceipt.route';
 import { INVENTORY_PATH } from '../Inventory/Route/Inventory.route';
 import { SEASON_PATH } from '../Season/Route/Season.route';
 
@@ -57,6 +59,8 @@ export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
         <Route path={ORDERS_PATH()} element={<OrdersPage season={season} />} />
         <Route path={SALES_PATH()} element={<SalesPage season={season} />} />
         <Route path={PURCHASES_PATH()} element={<PurchasesPage season={season} />} />
+        <Route path={PURCHASE_DOC_PATH()} element={<PurchaseDocPage season={season} />} />
+        <Route path={ORDER_DOC_PATH()} element={<OrderDocPage season={season} />} />
         <Route path={PRODUCTS_PATH()} element={<ProductsPage season={season} />} />
         <Route path={CLOSING_PATH()} element={<ClosingPage season={season} />} />
         <Route path={SUMMARY_PATH()} element={<SummaryPage season={season} />} />
@@ -69,3 +73,4 @@ export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
     </>
   );
 }
+

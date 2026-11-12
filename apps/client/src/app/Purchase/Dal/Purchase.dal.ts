@@ -6,4 +6,4 @@ export const getPurchaseRecords = (seasonId: number) => getJson<PurchaseRecord[]
 
 export const postPurchase = (input: CreatePurchaseInput) => postJson<PurchaseRecord>(PURCHASES_API, input);
 
-export const patchPurchase = (id: number, action: 'activate' | 'fulfill') => patchJson(`${PURCHASES_API}/${id}/${action}`, {});
+export const patchPurchase = (id: number, action: 'activate') => patchJson(`${PURCHASES_API}/${id}/${action}`, {});
