@@ -11,6 +11,8 @@ describe('דו"ח לקוח', () => {
   it('מציג את שם העונה הקודמת, המכירות, הסכום והיתרה הנוכחית', () => {
     render(<CustomerReportPanel report={report} onClose={() => undefined} />);
     expect(screen.getByText(/ארבעת המינים 2025/)).toBeTruthy();
+    expect(screen.queryByText(/לולב/)).toBeNull();
+    fireEvent.click(screen.getAllByText('דוד')[0]);
     expect(screen.getAllByText(/לולב/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/70/).length).toBeGreaterThan(0);
   });

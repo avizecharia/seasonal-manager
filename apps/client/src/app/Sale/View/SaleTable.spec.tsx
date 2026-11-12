@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SaleMode, SaleGroupRow } from '@seasonal-manager/shared-types';
 import { SaleTable } from './SaleTable';
@@ -8,6 +8,7 @@ const sale: SaleGroupRow = {
   createdAt: '2026-09-21T10:00:00.000Z',
   customerName: 'דוד לוי',
   mode: SaleMode.OnSpot,
+  status: 'active' as SaleGroupRow['status'],
   pickedUp: false,
   items: [
     { productName: 'אתרוג', gradeLabel: 'מהודר', quantity: 4, unitPrice: 120, lineTotal: 480 },
@@ -18,14 +19,20 @@ const sale: SaleGroupRow = {
 };
 
 describe('SaleTable', () => {
-  it('מציג עסקה אחת עם כל המוצרים, הכמויות והסכום הכולל', () => {
+  it('מציג עסקה עם פרטים כלליים בלבד, ובלחיצה נפתח פירוט מלא של המוצרים', () => {
     render(<SaleTable sales={[sale]} />);
     expect(screen.getAllByText('דוד לוי').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/אתרוג מהודר/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/לולב/).length).toBeGreaterThan(0);
     expect(screen.getAllByText('6').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/540/).length).toBeGreaterThan(0);
     expect(screen.getAllByText('במקום').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/אתרוג מהודר/)).toBeNull();
+
+    fireEvent.click(screen.getAllByText('דוד לוי')[0]);
+    expect(screen.getAllByText(/אתרוג מהודר — 4 יח' ×/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/לולב — 2 יח' ×/).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByText('סגור'));
+    expect(screen.queryByText(/אתרוג מהודר/)).toBeNull();
   });
 
   it('מציג הודעה כשאין מכירות', () => {
