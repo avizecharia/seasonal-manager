@@ -42,7 +42,7 @@ export class GoodsReceiptDal {
   }
 
   boxesBySeason(seasonId: number) {
-    return this.boxes.find({ where: { seasonId, userId: currentUserId() }, relations: { product: true }, select: { id: true, goodsReceiptId: true, itemCount: true, product: { basePrice: true } } });
+    return this.boxes.find({ where: { seasonId, userId: currentUserId() }, relations: { product: true }, select: { id: true, goodsReceiptId: true, itemCount: true, product: { basePrice: true, name: true, grade: true } } });
   }
 
   transaction<T>(work: (tx: ReceiptTx) => Promise<T>): Promise<T> {

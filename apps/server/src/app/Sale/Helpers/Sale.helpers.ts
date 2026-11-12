@@ -32,6 +32,7 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
   const unitPrice = unitPriceOf(sale.box, sale.overridePrice ?? undefined);
   return {
     id: sale.id,
+    groupId: `${sale.customerId}:${sale.mode}:${sale.createdAt.toISOString()}`,
     createdAt: sale.createdAt.toISOString(),
     customerName: sale.customer.name,
     productName: sale.box.product.name,
@@ -43,3 +44,4 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
     lineTotal: roundToAgorot(sale.quantity * unitPrice),
   };
 }
+

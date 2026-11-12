@@ -1,4 +1,4 @@
-import { CreateGoodsReceiptInput, GoodsType, PurchaseRow } from '@seasonal-manager/shared-types';
+import { CreateGoodsReceiptInput, GoodsType, GRADE_LABELS, PurchaseItemRow, PurchaseRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, GoodsReceiptEntity } from '../../entities/entities';
 
 const INSERT_CHUNK = 500;
@@ -49,7 +49,25 @@ export function toPurchaseRows(receipts: GoodsReceiptEntity[], boxes: BoxEntity[
       boxCount: own.length,
       itemCount: own.reduce((sum, box) => sum + box.itemCount, 0),
       cost: receiptCost(receipt, own),
+      items: toPurchaseItems(own),
     };
   });
+}
+
+function toPurchaseItems(boxes: BoxEntity[]): PurchaseItemRow[] {
+  const items = new Map<string, PurchaseItemRow>();
+  for (const box of boxes) {
+    const key = `${box.product.name}|${box.product.grade ?? ''}`;
+    const item = items.get(key) ?? {
+      productName: box.product.name,
+      gradeLabel: box.product.grade ? GRADE_LABELS[box.product.grade] : undefined,
+      boxCount: 0,
+      itemCount: 0,
+    };
+    item.boxCount += 1;
+    item.itemCount += box.itemCount;
+    items.set(key, item);
+  }
+  return [...items.values()];
 }
 

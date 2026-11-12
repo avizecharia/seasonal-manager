@@ -936,5 +936,35 @@ d('API מול PostgreSQL', () => {
       expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 20, reserved: 0, available: 20 });
     });
   });
+
+  describe('איחוד שורות עסקה ומוצרים בקבלה', () => {
+    const json = { 'content-type': 'application/json' };
+
+    it('מכירה של כמה קרטונים מאוחדת לשורה אחת עם מוצרים ממוזגים, וקבלה מציגה את המוצרים שלה', async () => {
+      const supplierId = 1;
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'הדס איחוד', moisture: 'wet', grade: 'b', basePrice: 25 }) })).json()).id;
+      const receiptRes = await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 2, itemsPerBox: 10 }] }) });
+      expect(receiptRes.status).toBe(201);
+      const receipt = await receiptRes.json();
+
+      const purchases = await (await fetch(`${base}/goods-receipts?seasonId=1`)).json();
+      const purchase = purchases.find((p: { id: number }) => p.id === receipt.goodsReceiptId);
+      expect(purchase.items).toEqual([{ productName: 'הדס איחוד', gradeLabel: 'ב', boxCount: 2, itemCount: 20 }]);
+
+      const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'הדס איחוד');
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח איחוד' }) })).json()).id;
+      const sale = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }, { boxId: boxes[1].boxId, overridePrice: 30 }] }) });
+      expect(sale.status).toBe(201);
+
+      const groups = await (await fetch(`${base}/sales/groups?seasonId=1`)).json();
+      const group = groups.find((g: { customerName: string }) => g.customerName === 'לקוח איחוד');
+      expect(group.mode).toBe('on_spot');
+      expect(group.quantity).toBe(20);
+      expect(group.total).toBeCloseTo(10 * 25 + 10 * 30, 2);
+      expect(group.items).toHaveLength(2);
+      const regular = group.items.find((i: { unitPrice: number }) => i.unitPrice === 25);
+      expect(regular).toMatchObject({ productName: 'הדס איחוד', gradeLabel: 'ב', quantity: 10, lineTotal: 250 });
+    });
+  });
 });
 
