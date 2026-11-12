@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { GoodsType, PaymentDirection } from '@seasonal-manager/shared-types';
+import { CreateSupplierInput, GoodsType, PaymentDirection } from '@seasonal-manager/shared-types';
 import { PaymentEntity, SaleEntity, SupplierEntity } from '../../entities/entities';
 import { ConsignmentTotals, SupplierTotals, owedToSupplierSql } from '../Helpers/Supplier.helpers';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
@@ -16,6 +16,10 @@ export class SupplierDal {
 
   findAll() {
     return this.suppliers.find({ where: { userId: currentUserId() }, order: { name: 'ASC' }, select: { id: true, name: true, phone: true } });
+  }
+
+  create(input: CreateSupplierInput) {
+    return this.suppliers.save(this.suppliers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null }));
   }
 
   async consignmentTotals(): Promise<ConsignmentTotals[]> {
@@ -45,3 +49,4 @@ export class SupplierDal {
     return rows.map((r) => ({ supplierId: Number(r.supplierId), total: Number(r.total) }));
   }
 }
+

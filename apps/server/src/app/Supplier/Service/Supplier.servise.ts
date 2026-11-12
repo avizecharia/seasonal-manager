@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Supplier, SupplierSettlement } from '@seasonal-manager/shared-types';
+import { CreateSupplierInput, Supplier, SupplierSettlement } from '@seasonal-manager/shared-types';
 import { SupplierDal } from '../Dal/Supplier.dal';
 import { toSupplierSettlement } from '../Helpers/Supplier.helpers';
 
@@ -11,6 +11,10 @@ export class SupplierService {
     return this.dal.findAll() as Promise<Supplier[]>;
   }
 
+  create(input: CreateSupplierInput): Promise<Supplier> {
+    return this.dal.create(input) as Promise<Supplier>;
+  }
+
   async settlements(): Promise<SupplierSettlement[]> {
     const [suppliers, consignment, payments] = await Promise.all([
       this.dal.findAll(),
@@ -20,3 +24,4 @@ export class SupplierService {
     return suppliers.map((supplier) => toSupplierSettlement(supplier, consignment, payments));
   }
 }
+
