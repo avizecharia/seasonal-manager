@@ -10,9 +10,10 @@ export interface PurchaseFormState {
   type: GoodsType;
   percent: string;
   unitCost: string;
+  status: PurchaseStatus;
 }
 
-export const emptyPurchaseForm: PurchaseFormState = { supplierId: '', type: GoodsType.Regular, percent: '', unitCost: '' };
+export const emptyPurchaseForm: PurchaseFormState = { supplierId: '', type: GoodsType.Regular, percent: '', unitCost: '', status: PurchaseStatus.Active };
 
 export function purchaseFormToInput(seasonId: number, form: PurchaseFormState): CreatePurchaseInput {
   const n = (s: string) => (s.trim() === '' ? undefined : Number(s));
@@ -22,5 +23,6 @@ export function purchaseFormToInput(seasonId: number, form: PurchaseFormState): 
     type: form.type,
     consignmentPercent: form.type === GoodsType.Consignment ? n(form.percent) : undefined,
     unitCost: form.type === GoodsType.Regular ? n(form.unitCost) : undefined,
+    status: form.status,
   };
 }

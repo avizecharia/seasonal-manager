@@ -40,9 +40,11 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
         ))}
       </fieldset>
       {form.mode === SaleMode.PreOrder && (
-        <label className="inline">
-          <input type="checkbox" checked={form.draft} onChange={(e) => form.setDraft(e.target.checked)} /> שמור כטיוטה (לא תופס מלאי)
-        </label>
+        <fieldset>
+          <legend>סטטוס ההזמנה</legend>
+          <label className="inline"><input type="radio" name="order-status" checked={!form.draft} onChange={() => form.setDraft(false)} /> פעילה (תופסת מלאי)</label>
+          <label className="inline"><input type="radio" name="order-status" checked={form.draft} onChange={() => form.setDraft(true)} /> טיוטה (לא תופסת מלאי)</label>
+        </fieldset>
       )}
       {lines.map((line, i) => (
         <div className="line" key={i}>
