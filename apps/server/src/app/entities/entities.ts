@@ -1,5 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
-import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, SaleMode, Species } from '@seasonal-manager/shared-types';
+import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, SaleMode, Species } from '@seasonal-manager/shared-types';
 
 const num: ValueTransformer = {
   to: (v?: number | null) => v,
@@ -61,6 +61,23 @@ export class ProductEntity {
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) basePrice!: number;
 }
 
+@Entity('purchase')
+export class PurchaseEntity {
+  @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
+  @Column() seasonId!: number;
+  @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
+  @Column() supplierId!: number;
+  @ManyToOne(() => SupplierEntity) @JoinColumn({ name: 'supplierId' }) supplier!: SupplierEntity;
+  @Column({ type: 'varchar' }) type!: GoodsType;
+  @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
+  @Column({ type: 'varchar', default: PurchaseStatus.Draft }) status!: PurchaseStatus;
+  @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt!: Date;
+  @Column({ type: 'timestamptz', nullable: true }) activatedAt?: Date | null;
+  @Column({ type: 'timestamptz', nullable: true }) fulfilledAt?: Date | null;
+}
+
 @Entity('goods_receipt')
 export class GoodsReceiptEntity {
   @PrimaryGeneratedColumn() id!: number;
@@ -73,6 +90,8 @@ export class GoodsReceiptEntity {
   @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
   @Column({ type: 'date' }) receivedAt!: string;
+  @Column({ nullable: true }) purchaseId?: number | null;
+  @ManyToOne(() => PurchaseEntity) @JoinColumn({ name: 'purchaseId' }) purchase?: PurchaseEntity | null;
 }
 
 @Entity('box')
@@ -147,7 +166,7 @@ export class ExpenseEntity {
 
 export const ALL_ENTITIES = [
   UserEntity,
-  ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, GoodsReceiptEntity,
+  ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];
 
