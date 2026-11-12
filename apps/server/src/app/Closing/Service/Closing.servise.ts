@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ApproveClosingInput, ClosingAction, ClosingProposal, ClosingResult } from '@seasonal-manager/shared-types';
 import { ClosingDal } from '../Dal/Closing.dal';
 import { addOneYearToDate, toClosingItem } from '../Helpers/Closing.helpers';
@@ -8,8 +9,7 @@ export class ClosingService {
   constructor(private readonly dal: ClosingDal) {}
 
   private async load(seasonId: number) {
-    const season = await this.dal.findSeason(seasonId);
-    if (!season) throw new NotFoundException('העונה לא נמצאה');
+    const season = ensureOwned(await this.dal.findSeason(seasonId), 'העונה לא נמצאה');
     return { season, next: await this.dal.findNextSeason(season), boxes: await this.dal.findOpenBoxes(seasonId) };
   }
 
