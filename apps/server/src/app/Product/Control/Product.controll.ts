@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CreateProductInput, UpdateProductInput, createProductSchema, updateProductSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
-import { idParam, productQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
+import { idParam, productQuery, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
 import { PRODUCT_ROUTE } from '../Route/Product.route';
 import { ProductService } from '../Service/Product.servise';
 
@@ -12,6 +12,11 @@ export class ProductController {
   @Get()
   list(@Query(productQuery) q: { seasonId: number; supplierId?: number }) {
     return this.service.forSeason(q.seasonId, q.supplierId);
+  }
+
+  @Get(':id/buyers')
+  buyers(@Param(idParam) p: { id: number }, @Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.buyers(p.id, q.seasonId);
   }
 
   @Patch(':id')

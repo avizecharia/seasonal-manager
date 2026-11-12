@@ -3,7 +3,7 @@ import { validateCustomerInput } from '@seasonal-manager/shared-types';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { CustomerFormState, customerFormToInput, emptyCustomerForm } from '../Helpers/Customer.helpers';
-import { createCustomer, fetchCustomers, fetchLastSeasonReport } from '../Service/Customer.servise';
+import { createCustomer, fetchCustomers, fetchLastSeasonReport, fetchSeasonPurchases } from '../Service/Customer.servise';
 
 export function useCustomers() {
   const [reloadKey, setReloadKey] = useState(0);
@@ -43,6 +43,15 @@ export function useCustomerReport(seasonId: number) {
   const [customerId, setCustomerId] = useState<number | null>(null);
   const { data, error } = useAsync(
     () => (customerId ? fetchLastSeasonReport(customerId, seasonId) : Promise.resolve(null)),
+    [customerId, seasonId],
+  );
+  return { report: data, error, open: setCustomerId, close: () => setCustomerId(null), isOpen: customerId !== null };
+}
+
+export function useCustomerPurchases(seasonId: number) {
+  const [customerId, setCustomerId] = useState<number | null>(null);
+  const { data, error } = useAsync(
+    () => (customerId ? fetchSeasonPurchases(customerId, seasonId) : Promise.resolve(null)),
     [customerId, seasonId],
   );
   return { report: data, error, open: setCustomerId, close: () => setCustomerId(null), isOpen: customerId !== null };

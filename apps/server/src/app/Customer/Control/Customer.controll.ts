@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { CreateCustomerInput, createCustomerSchema } from '@seasonal-manager/shared-types';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { CreateCustomerInput, UpdateCustomerInput, createCustomerSchema, updateCustomerSchema } from '@seasonal-manager/shared-types';
 import { idParam, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
 import { CUSTOMER_ROUTE } from '../Route/Customer.route';
@@ -17,6 +17,16 @@ export class CustomerController {
   @Get(':id/last-season-report')
   lastSeasonReport(@Param(idParam) p: { id: number }, @Query(seasonQuery) q: { seasonId: number }) {
     return this.service.lastSeasonReport(p.id, q.seasonId);
+  }
+
+  @Get(':id/purchases')
+  purchases(@Param(idParam) p: { id: number }, @Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.seasonPurchases(p.id, q.seasonId);
+  }
+
+  @Patch(':id')
+  update(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updateCustomerSchema)) body: UpdateCustomerInput) {
+    return this.service.update(p.id, body);
   }
 
   @Post()

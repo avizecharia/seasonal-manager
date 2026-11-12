@@ -1,3 +1,6 @@
+import { CustomerType } from '@seasonal-manager/shared-types';
+import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { CUSTOMER_TYPES } from '../Helpers/Customer.helpers';
 import { useCustomerForm } from '../Control/Customer.controll';
 
 export function CustomerForm({ onCreated }: { onCreated: () => void }) {
@@ -11,6 +14,16 @@ export function CustomerForm({ onCreated }: { onCreated: () => void }) {
       <label>טלפון (לא חובה)
         <input inputMode="tel" value={values.phone} onChange={(e) => setField('phone', e.target.value)} />
       </label>
+      <ComboBox
+        label="סוג לקוח (לא חובה)"
+        placeholder="הקלד או בחר סוג..."
+        items={CUSTOMER_TYPES}
+        selectedKey={values.type}
+        getKey={(t) => t.value}
+        getLabel={(t) => t.label}
+        onSelect={(t) => setField('type', t.value as CustomerType)}
+        onClear={() => setField('type', '')}
+      />
       {errors.length > 0 && <ul className="errors" role="alert">{errors.map((message) => <li key={message}>{message}</li>)}</ul>}
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'הוסף לקוח'}</button>
     </form>

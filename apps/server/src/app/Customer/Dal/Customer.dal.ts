@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateCustomerInput } from '@seasonal-manager/shared-types';
+import { CreateCustomerInput, CustomerType } from '@seasonal-manager/shared-types';
 import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { CustomerTotals } from '../Helpers/Customer.helpers';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
@@ -23,9 +23,17 @@ export class CustomerDal {
     return this.customers.findOneBy({ id, userId: currentUserId() });
   }
 
+  findSeason(id: number) {
+    return this.seasons.findOneBy({ id, userId: currentUserId() });
+  }
+
   async findPreviousSeason(seasonId: number) {
     const current = await this.seasons.findOneBy({ id: seasonId, userId: currentUserId() });
     return current ? this.seasons.findOneBy({ categoryId: current.categoryId, year: current.year - 1, userId: currentUserId() }) : null;
+  }
+
+  update(id: number, type: CustomerType) {
+    return this.customers.update({ id, userId: currentUserId() }, { type });
   }
 
   findSales(customerId: number, seasonId: number) {
@@ -37,7 +45,7 @@ export class CustomerDal {
   }
 
   create(input: CreateCustomerInput) {
-    return this.customers.save(this.customers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null }));
+    return this.customers.save(this.customers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null, type: input.type ?? null }));
   }
 
   async salesTotals(): Promise<CustomerTotals[]> {

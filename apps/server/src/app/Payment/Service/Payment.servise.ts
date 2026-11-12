@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreatePaymentInput, CreateSupplierPaymentInput, DueCheck, PaymentRow } from '@seasonal-manager/shared-types';
+import { CreatePaymentInput, PaymentMethod, CreateSupplierPaymentInput, DueCheck, PaymentRow } from '@seasonal-manager/shared-types';
 import { PaymentDal } from '../Dal/Payment.dal';
 import { toDueChecks, toPaymentRow, todayInIsrael } from '../Helpers/Payment.helpers';
 
@@ -25,7 +25,7 @@ export class PaymentService {
   async redeem(id: number): Promise<void> {
     const payment = await this.dal.findCustomerPayment(id);
     if (!payment) throw new NotFoundException('התשלום לא נמצא');
-    if (!payment.dueDate) throw new BadRequestException('התשלום אינו צ׳ק דחוי');
+    if (payment.method !== PaymentMethod.Check || !payment.dueDate) throw new BadRequestException('רק צ׳ק דחוי אפשר לסמן כנפרע');
     if (payment.redeemedAt) throw new ConflictException('הצ׳ק כבר סומן כנפרע');
     await this.dal.markRedeemed(id, todayInIsrael());
   }

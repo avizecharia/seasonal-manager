@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, SaleMode, Species, ValidationResult } from './domain';
+import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -44,6 +44,11 @@ export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
 export const createCustomerSchema = Joi.object<CreateCustomerInput>({
   name: Joi.string().trim().min(2).max(100).required(),
   phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/),
+  type: Joi.string().valid(...Object.values(CustomerType)),
+});
+
+export const updateCustomerSchema = Joi.object<UpdateCustomerInput>({
+  type: Joi.string().valid(...Object.values(CustomerType)).required(),
 });
 
 const isoDate = () => Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate);
@@ -53,9 +58,10 @@ const notBeforePaidAt = (value: string, helpers: Joi.CustomHelpers) =>
 
 export const createPaymentSchema = Joi.object<CreatePaymentInput>({
   customerId: id(),
+  method: Joi.string().valid(...Object.values(PaymentMethod)).required(),
   amount: Joi.number().greater(0).max(10_000_000).required(),
   paidAt: isoDate().required(),
-  dueDate: isoDate().custom(notBeforePaidAt),
+  dueDate: Joi.when('method', { is: PaymentMethod.Check, then: isoDate().custom(notBeforePaidAt), otherwise: Joi.forbidden() }),
 });
 
 export const createExpenseSchema = Joi.object<CreateExpenseInput>({
