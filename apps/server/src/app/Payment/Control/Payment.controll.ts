@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CreatePaymentInput, CreateSupplierPaymentInput, createPaymentSchema, createSupplierPaymentSchema, customerIdQuerySchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
+import { idParam } from '../../Shared/Helpers/SeasonQuery.helpers';
 import { PAYMENT_ROUTE } from '../Route/Payment.route';
 import { PaymentService } from '../Service/Payment.servise';
 
@@ -18,6 +19,12 @@ export class PaymentController {
   @Get('due-checks')
   dueChecks() {
     return this.service.dueChecks();
+  }
+
+  @Patch(':id/redeem')
+  @HttpCode(204)
+  redeem(@Param(idParam) p: { id: number }) {
+    return this.service.redeem(p.id);
   }
 
   @Post('supplier')

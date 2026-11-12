@@ -3,13 +3,22 @@ import { validatePaymentInput } from '@seasonal-manager/shared-types';
 import { fetchCustomers } from '../../Customer/Service/Customer.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
+import { ALERTS_CHANGED } from '../../Shared/Helpers/Alerts.helpers';
 import { PaymentFormState, emptyPaymentForm, paymentFormToInput } from '../Helpers/Payment.helpers';
-import { createPayment, fetchPayments } from '../Service/Payment.servise';
+import { createPayment, fetchPayments, redeemPayment } from '../Service/Payment.servise';
 
 export function usePayments() {
   const [reloadKey, setReloadKey] = useState(0);
   const { data, error } = useAsync(fetchPayments, [reloadKey]);
-  return { payments: data, error, reload: () => setReloadKey((k) => k + 1) };
+  const reload = () => {
+    setReloadKey((k) => k + 1);
+    window.dispatchEvent(new Event(ALERTS_CHANGED));
+  };
+  const redeem = async (id: number) => {
+    await redeemPayment(id);
+    reload();
+  };
+  return { payments: data, error, reload, redeem };
 }
 
 export function usePaymentForm(onCreated: () => void) {

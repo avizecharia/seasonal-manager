@@ -57,8 +57,8 @@ export class CustomerDal {
       .select('payment.customerId', 'customerId')
       .addSelect('SUM(payment.amount)', 'total')
       .where("payment.direction = 'from_customer'");
-    if (scope === 'pending') query.andWhere('payment.dueDate > :today', { today });
-    else query.andWhere('(payment.dueDate IS NULL OR payment.dueDate <= :today)', { today });
+    if (scope === 'pending') query.andWhere('payment.dueDate IS NOT NULL AND payment.redeemedAt IS NULL');
+    else query.andWhere('(payment.dueDate IS NULL OR payment.redeemedAt IS NOT NULL)');
     const rows = await query.groupBy('payment.customerId').getRawMany();
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
   }

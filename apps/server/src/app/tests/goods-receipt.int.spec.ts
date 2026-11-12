@@ -359,21 +359,34 @@ d('API מול PostgreSQL', () => {
       const check = await pay({ customerId: id, amount: 200, paidAt: today, dueDate: inDays(30) });
       expect(await check.json()).toMatchObject({ amount: 200, pending: true, customerName: 'לקוח תשלומים' });
       expect(await find(id)).toMatchObject({ balance: owed - 100, pendingChecks: 200 });
+      const paidList = await (await fetch(`${base}/payments?customerId=${id}`)).json();
+      expect(paidList.find((x: { amount: number }) => x.amount === 200)).toMatchObject({ pending: true, dueReached: false });
 
-      const paidCheck = await pay({ customerId: id, amount: 50, paidAt: inDays(-10), dueDate: inDays(-2) });
-      expect((await paidCheck.json()).pending).toBe(false);
+      const dueCheck = await pay({ customerId: id, amount: 50, paidAt: inDays(-10), dueDate: inDays(-2) });
+      const due = await dueCheck.json();
+      expect(due).toMatchObject({ pending: true, dueReached: true });
+      expect(await find(id)).toMatchObject({ balance: owed - 100, pendingChecks: 250 });
+
+      const redeem = (paymentId: number) => fetch(`${base}/payments/${paymentId}/redeem`, { method: 'PATCH' });
+      expect((await redeem(due.id)).status).toBe(204);
       expect(await find(id)).toMatchObject({ balance: owed - 150, pendingChecks: 200 });
+      expect((await redeem(due.id)).status).toBe(409);
+      const cash = await (await pay({ customerId: id, amount: 5, paidAt: today })).json();
+      expect((await redeem(cash.id)).status).toBe(400);
+      expect((await redeem(999999)).status).toBe(404);
     });
 
-    it('התראה על צ׳קים שמועד הפירעון שלהם בשבוע הקרוב, ממוינת לפי קרבה, בלי צ׳קים רחוקים או כבר נפרעים', async () => {
+    it('התראה על צ׳קים שמועד הפירעון שלהם בשבוע הקרוב, ממוינת לפי קרבה, בלי צ׳קים רחוקים, וצ׳ק שעבר מועדו נשאר עד שנפרע', async () => {
       const id = await customer('לקוח התראות');
       await pay({ customerId: id, amount: 11, paidAt: today, dueDate: inDays(0) });
       await pay({ customerId: id, amount: 22, paidAt: today, dueDate: inDays(5) });
       await pay({ customerId: id, amount: 33, paidAt: today, dueDate: inDays(30) });
       await pay({ customerId: id, amount: 44, paidAt: inDays(-9), dueDate: inDays(-1) });
+      const redeemed = await (await pay({ customerId: id, amount: 66, paidAt: inDays(-9), dueDate: inDays(-3) })).json();
+      await fetch(`${base}/payments/${redeemed.id}/redeem`, { method: 'PATCH' });
       await pay({ customerId: id, amount: 55, paidAt: today });
-      const due = (await (await fetch(`${base}/payments/due-checks`)).json()).filter((d: { customerName: string }) => d.customerName === 'לקוח התראות');
-      expect(due.map((d: { amount: number; daysLeft: number }) => [d.amount, d.daysLeft])).toEqual([[11, 0], [22, 5]]);
+      const dueChecks = (await (await fetch(`${base}/payments/due-checks`)).json()).filter((d: { customerName: string }) => d.customerName === 'לקוח התראות');
+      expect(dueChecks.map((d: { amount: number; daysLeft: number }) => [d.amount, d.daysLeft])).toEqual([[44, -1], [11, 0], [22, 5]]);
     });
 
     it('רשימת תשלומים מסוננת לפי לקוח', async () => {
