@@ -1,16 +1,18 @@
 import { CreateGoodsReceiptInput, GoodsType, gradeLabel, PurchaseItemRow, PurchaseRow } from '@seasonal-manager/shared-types';
+import { PurchaseEntity } from '../../entities/entities';
 import { BoxEntity, GoodsReceiptEntity } from '../../entities/entities';
 
 const INSERT_CHUNK = 500;
 
-export function toReceiptRecord(input: CreateGoodsReceiptInput): Partial<GoodsReceiptEntity> {
+export function toReceiptRecord(input: CreateGoodsReceiptInput, purchase: PurchaseEntity): Partial<GoodsReceiptEntity> {
   return {
     seasonId: input.seasonId,
-    supplierId: input.supplierId,
-    type: input.type,
-    consignmentPercent: input.type === GoodsType.Consignment ? input.consignmentPercent : null,
-    unitCost: input.type === GoodsType.Regular ? input.unitCost ?? null : null,
+    supplierId: purchase.supplierId,
+    type: purchase.type,
+    consignmentPercent: purchase.type === GoodsType.Consignment ? purchase.consignmentPercent ?? null : null,
+    unitCost: purchase.type === GoodsType.Regular ? input.unitCost ?? null : null,
     receivedAt: input.receivedAt,
+    purchaseId: purchase.id,
   };
 }
 
