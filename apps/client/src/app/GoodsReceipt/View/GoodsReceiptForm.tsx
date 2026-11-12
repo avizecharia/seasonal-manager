@@ -1,19 +1,20 @@
-import { GoodsType, Season } from '@seasonal-manager/shared-types';
+import { Season } from '@seasonal-manager/shared-types';
 import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { useGoodsReceiptForm } from '../Control/GoodsReceipt.controll';
 import { productLabel } from '../../Product/Helpers/Product.helpers';
+import { purchaseLabel } from '../../Purchase/Helpers/Purchase.helpers';
 import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
-import { SUPPLIERS_PATH } from '../../Supplier/Route/Supplier.route';
+import { PURCHASES_PATH } from '../Route/GoodsReceipt.route';
 
 export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number) => void; season?: Season }) {
-  const { seasons, suppliers, products, lines, errors, saving, loadError, loaded, values, set, setLine, addLine, removeLine, submit } =
+  const { seasons, purchases, purchasesLoaded, selectedPurchase, isConsignment, products, lines, errors, saving, loadError, loaded, values, set, setLine, addLine, removeLine, submit } =
     useGoodsReceiptForm(onSaved, season);
-  const { seasonId, supplierId, type, percent, unitCost, receivedAt } = values;
-  const setSeasonId = set.seasonId, setSupplierId = set.supplierId, setType = set.type, setPercent = set.percent, setUnitCost = set.unitCost, setReceivedAt = set.receivedAt;
+  const { seasonId, purchaseId, unitCost, receivedAt } = values;
+  const setSeasonId = set.seasonId, setPurchaseId = set.purchaseId, setUnitCost = set.unitCost, setReceivedAt = set.receivedAt;
 
   if (loadError) return <div className="status error">שגיאה בטעינת הנתונים</div>;
-  if (loaded && suppliers.length === 0)
-    return <MissingPrereq text="עוד אין ספקים. כדי לקבל סחורה צריך קודם ספק." linkTo={SUPPLIERS_PATH} linkText="הוסף ספק ראשון" />;
+  if (purchasesLoaded && purchases.length === 0)
+    return <MissingPrereq text="אין רכישה פעילה בעונה הזו. כדי לקבל סחורה צריך קודם רכישה פעילה." linkTo={season ? PURCHASES_PATH(season.id) : '/'} linkText="למסך הרכישות" />;
 
   return (
     <form className="form" onSubmit={submit} noValidate>
@@ -33,25 +34,16 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
         />
       )}
       <ComboBox
-        label="ספק"
-        placeholder="הקלד שם או בחר ספק..."
-        items={suppliers}
-        selectedKey={supplierId}
-        getKey={(x) => x.id}
-        getLabel={(x) => x.name}
-        onSelect={(x) => setSupplierId(String(x.id))}
-        onClear={() => setSupplierId('')}
+        label="רכישה"
+        placeholder="בחר רכישה פעילה..."
+        items={purchases}
+        selectedKey={purchaseId}
+        getKey={(p) => p.id}
+        getLabel={purchaseLabel}
+        onSelect={(p) => setPurchaseId(String(p.id))}
+        onClear={() => setPurchaseId('')}
       />
-      <fieldset>
-        <legend>סוג סחורה</legend>
-        <label className="inline"><input type="radio" name="type" checked={type === GoodsType.Regular} onChange={() => setType(GoodsType.Regular)} /> קנייה רגילה</label>
-        <label className="inline"><input type="radio" name="type" checked={type === GoodsType.Consignment} onChange={() => setType(GoodsType.Consignment)} /> קונסיגנציה</label>
-      </fieldset>
-      {type === GoodsType.Consignment ? (
-        <label>אחוז לספק (%)
-          <input inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} placeholder="למשל 25" />
-        </label>
-      ) : (
+      {selectedPurchase && !isConsignment && (
         <label>מחיר קנייה ליחידה (₪)
           <input inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
         </label>
@@ -65,7 +57,7 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
         <div className="line" key={i}>
           <ComboBox
             ariaLabel={`מוצר בשורה ${i + 1}`}
-            placeholder={supplierId ? 'הקלד או בחר מוצר של הספק...' : 'בחר ספק קודם'}
+            placeholder={purchaseId ? 'הקלד או בחר מוצר של הספק...' : 'בחר רכישה קודם'}
             items={products}
             selectedKey={l.productId}
             getKey={(p) => p.id}
@@ -87,4 +79,3 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
     </form>
   );
 }
-

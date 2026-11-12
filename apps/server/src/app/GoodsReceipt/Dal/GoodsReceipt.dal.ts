@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { BoxEntity, GoodsReceiptEntity, ProductEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
+import { BoxEntity, GoodsReceiptEntity, ProductEntity, PurchaseEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
 import { chunk } from '../Helpers/GoodsReceipt.helpers';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
@@ -12,8 +12,8 @@ export class ReceiptTx {
     return this.m.findOne(SeasonEntity, { where: { id, userId: currentUserId() } });
   }
 
-  supplierExists(id: number) {
-    return this.m.exists(SupplierEntity, { where: { id, userId: currentUserId() } });
+  findPurchase(id: number) {
+    return this.m.findOne(PurchaseEntity, { where: { id, userId: currentUserId() } });
   }
 
   findProducts(ids: number[]) {

@@ -1,25 +1,23 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
-  CreateGoodsReceiptInput, GoodsType, ProductRow, Season, Supplier, validateGoodsReceiptInput,
+  CreateGoodsReceiptInput, GoodsType, ProductRow, PurchaseRecord, PurchaseStatus, Season, validateGoodsReceiptInput,
 } from '@seasonal-manager/shared-types';
 import { ApiError } from '../../Shared/Dal/Http';
 import { LineState, emptyLine, formToInput, today } from '../Helpers/GoodsReceipt.helpers';
 import { fetchProducts } from '../../Product/Service/Product.servise';
 import { fetchSeasons } from '../../Season/Service/Season.servise';
-import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
 import { createGoodsReceipt, fetchPurchases } from '../Service/GoodsReceipt.servise';
+import { fetchPurchaseRecords } from '../../Purchase/Service/Purchase.servise';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 
 export const usePurchases = (seasonId: number) => useAsync(() => fetchPurchases(seasonId), [seasonId]);
 
 export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: Season) {
   const [seasons, setSeasons] = useState<Season[]>([]);
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [seasonId, setSeasonId] = useState(season ? String(season.id) : '');
-  const [supplierId, setSupplierId] = useState('');
-  const [type, setType] = useState<GoodsType>(GoodsType.Regular);
-  const [percent, setPercent] = useState('');
+  const [purchaseId, setPurchaseId] = useState('');
   const [unitCost, setUnitCost] = useState('');
   const [receivedAt, setReceivedAt] = useState(today());
   const [lines, setLines] = useState<LineState[]>([emptyLine()]);
@@ -27,12 +25,12 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [purchasesLoaded, setPurchasesLoaded] = useState(false);
 
   useEffect(() => {
-    Promise.all([fetchSeasons(), fetchSuppliers()])
-      .then(([s, sup]) => {
+    Promise.all([fetchSeasons(), fetchPurchaseRecords(0).catch(() => [])])
+      .then(([s]) => {
         setSeasons(s);
-        setSuppliers(sup);
         if (!season && s[0]) setSeasonId(String(s[0].id));
         setLoaded(true);
       })
@@ -41,11 +39,29 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   }, []);
 
   useEffect(() => {
+    setPurchases([]);
+    setPurchasesLoaded(false);
+    setPurchaseId('');
     setProducts([]);
     setLines([emptyLine()]);
-    if (!seasonId || !supplierId) return;
-    fetchProducts(Number(seasonId), Number(supplierId)).then(setProducts).catch(() => setLoadError(true));
-  }, [seasonId, supplierId]);
+    if (!seasonId) return;
+    fetchPurchaseRecords(Number(seasonId))
+      .then((ps) => {
+        setPurchases(ps.filter((p) => p.status === PurchaseStatus.Active));
+        setPurchasesLoaded(true);
+      })
+      .catch(() => setLoadError(true));
+  }, [seasonId]);
+
+  const selectedPurchase = purchases.find((p) => String(p.id) === purchaseId);
+  const isConsignment = selectedPurchase?.type === GoodsType.Consignment;
+
+  useEffect(() => {
+    setProducts([]);
+    setLines([emptyLine()]);
+    if (!seasonId || !selectedPurchase) return;
+    fetchProducts(Number(seasonId), selectedPurchase.supplierId).then(setProducts).catch(() => setLoadError(true));
+  }, [seasonId, purchaseId]);
 
   const setLine = (i: number, patch: Partial<LineState>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
@@ -54,7 +70,7 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const checked = validateGoodsReceiptInput(formToInput({ seasonId, supplierId, type, percent, unitCost, receivedAt, lines }));
+    const checked = validateGoodsReceiptInput(formToInput({ seasonId, purchaseId, unitCost: isConsignment ? '' : unitCost, receivedAt, lines }));
     if ('errors' in checked) return setErrors(checked.errors);
     setErrors([]);
     setSaving(true);
@@ -69,10 +85,9 @@ export function useGoodsReceiptForm(onSaved: (boxes: number) => void, season?: S
   }
 
   return {
-    seasons, suppliers, products, lines, errors, saving, loadError, loaded,
-    values: { seasonId, supplierId, type, percent, unitCost, receivedAt },
-    set: { seasonId: setSeasonId, supplierId: setSupplierId, type: setType, percent: setPercent, unitCost: setUnitCost, receivedAt: setReceivedAt },
+    seasons, purchases, purchasesLoaded, selectedPurchase, isConsignment, products, lines, errors, saving, loadError, loaded,
+    values: { seasonId, purchaseId, unitCost, receivedAt },
+    set: { seasonId: setSeasonId, purchaseId: setPurchaseId, unitCost: setUnitCost, receivedAt: setReceivedAt },
     setLine, addLine, removeLine, submit,
   };
 }
-
