@@ -1,4 +1,4 @@
-import { CreatePurchaseInput, GoodsType, PurchaseRecord } from '@seasonal-manager/shared-types';
+import { CreatePurchaseInput, GoodsType, PurchaseRecord, PurchaseStatus } from '@seasonal-manager/shared-types';
 
 export interface PurchaseLineFormState {
   productId: string;
@@ -14,7 +14,7 @@ export interface PurchaseFormState {
   type: '' | GoodsType;
   consignmentPercent: string;
   unitCost: string;
-  status: '' | 'draft' | 'active';
+  status: '' | PurchaseStatus.Draft | PurchaseStatus.Active;
   lines: PurchaseLineFormState[];
 }
 
