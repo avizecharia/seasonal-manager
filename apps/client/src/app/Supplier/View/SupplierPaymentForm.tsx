@@ -1,5 +1,5 @@
 import { SupplierSettlement } from '@seasonal-manager/shared-types';
-import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { ComboBox } from '@seasonal-manager/client-utils';
 import { useSupplierPaymentForm } from '../Control/Supplier.controll';
 
 export function SupplierPaymentForm({ suppliers, onCreated }: { suppliers: SupplierSettlement[]; onCreated: () => void }) {
@@ -29,3 +29,4 @@ export function SupplierPaymentForm({ suppliers, onCreated }: { suppliers: Suppl
     </form>
   );
 }
+

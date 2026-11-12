@@ -1,0 +1,8 @@
+{
+  "name": "client-utils",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/client-utils/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {}
+}

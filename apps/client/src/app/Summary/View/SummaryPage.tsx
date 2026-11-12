@@ -1,5 +1,5 @@
 import { Season } from '@seasonal-manager/shared-types';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { formatMoney } from '@seasonal-manager/client-utils';
 import { useSummary } from '../Control/Summary.controll';
 import { summaryItems } from '../Helpers/Summary.helpers';
 
@@ -23,3 +23,4 @@ export function SummaryPage({ season }: { season: Season }) {
     </section>
   );
 }
+

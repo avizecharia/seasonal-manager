@@ -1,7 +1,7 @@
 import { PAYMENT_METHOD_LABELS, PaymentMethod, PaymentRow } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
-import { formatDate } from '../../Shared/Helpers/Date.helpers';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { formatDate } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 
 const kindLabel = (p: PaymentRow) => {
   if (p.method !== PaymentMethod.Check) return PAYMENT_METHOD_LABELS[p.method];
@@ -25,3 +25,4 @@ const paymentColumns = (onRedeem: (id: number) => void): Column<PaymentRow>[] =>
 export function PaymentTable({ payments, onRedeem }: { payments: PaymentRow[]; onRedeem: (id: number) => void }) {
   return <DataTable columns={paymentColumns(onRedeem)} rows={payments} rowKey={(p) => p.id} emptyText="עדיין אין תשלומים" />;
 }
+

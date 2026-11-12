@@ -1,8 +1,8 @@
 import { FormEvent, useState } from 'react';
 import { Season, validateProductInput } from '@seasonal-manager/shared-types';
 import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
-import { ApiError } from '../../Shared/Dal/Http';
-import { useAsync } from '../../Shared/Helpers/UseAsync';
+import { ApiError } from '@seasonal-manager/client-utils';
+import { useAsync } from '@seasonal-manager/client-utils';
 import { ProductFormState, emptyProductForm, productFormToInput } from '../Helpers/Product.helpers';
 import { createProduct, fetchProducts, setProductCarryOver, fetchProductBuyers } from '../Service/Product.servise';
 

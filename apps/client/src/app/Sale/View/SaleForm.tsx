@@ -1,9 +1,9 @@
 import { CreatedSale, SALE_MODE_LABELS, SaleMode, Season } from '@seasonal-manager/shared-types';
-import { ComboBox } from '../../Shared/Components/ui/combobox';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { ComboBox } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 import { useSaleForm } from '../Control/Sale.controll';
 import { saleTotal, stockGroupLabel } from '../Helpers/Sale.helpers';
-import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
+import { MissingPrereq } from '@seasonal-manager/client-utils';
 import { CUSTOMERS_PATH } from '../../Customer/Route/Customer.route';
 import { PURCHASES_PATH } from '../../Purchase/Route/Purchase.route';
 

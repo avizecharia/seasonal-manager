@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CUSTOMER_TYPE_LABELS, CustomerType, Season } from '@seasonal-manager/shared-types';
-import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { ComboBox } from '@seasonal-manager/client-utils';
 import { useCustomerPurchases, useCustomerReport, useCustomers } from '../Control/Customer.controll';
 import { CUSTOMER_TYPES, filterByType } from '../Helpers/Customer.helpers';
 import { CustomerForm } from './CustomerForm';
@@ -36,3 +36,4 @@ export function CustomersPage({ season }: { season: Season }) {
     </section>
   );
 }
+

@@ -1,6 +1,6 @@
 import { SupplierSettlement } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 
 const settlementColumns: Column<SupplierSettlement>[] = [
   { key: 'supplier', header: 'ספק', primary: true, sortValue: (s) => s.supplierName, render: (s) => s.supplierName },
@@ -14,3 +14,4 @@ const settlementColumns: Column<SupplierSettlement>[] = [
 export function SettlementTable({ settlements }: { settlements: SupplierSettlement[] }) {
   return <DataTable columns={settlementColumns} rows={settlements} rowKey={(s) => s.supplierId} emptyText="עדיין אין ספקים" />;
 }
+

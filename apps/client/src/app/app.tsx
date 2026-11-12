@@ -6,7 +6,7 @@ import { AuthPage } from './Auth/View/AuthPage';
 import { saveSeason } from './Season/Helpers/Season.helpers';
 import { useSeasonSession } from './Season/Control/Season.controll';
 import { ORDERS_PATH, SALES_PATH, SALE_PATH } from './Sale/Route/Sale.route';
-import { formatMoney } from './Shared/Helpers/Money.helpers';
+import { formatMoney } from '@seasonal-manager/client-utils';
 import { CUSTOMERS_PATH } from './Customer/Route/Customer.route';
 import { CLOSING_PATH } from './Closing/Route/Closing.route';
 import { SUMMARY_PATH } from './Summary/Route/Summary.route';

@@ -1,7 +1,7 @@
 import { Season } from '@seasonal-manager/shared-types';
-import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { ComboBox } from '@seasonal-manager/client-utils';
 import { useProductForm } from '../Control/Product.controll';
-import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
+import { MissingPrereq } from '@seasonal-manager/client-utils';
 import { SUPPLIERS_PATH } from '../../Supplier/Route/Supplier.route';
 import { speciesOptions } from '../Helpers/Product.helpers';
 

@@ -1,8 +1,8 @@
-import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { ComboBox } from '@seasonal-manager/client-utils';
 import { PaymentMethod } from '@seasonal-manager/shared-types';
 import { PAYMENT_METHODS } from '../Helpers/Payment.helpers';
 import { usePaymentForm } from '../Control/Payment.controll';
-import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
+import { MissingPrereq } from '@seasonal-manager/client-utils';
 import { CUSTOMERS_PATH } from '../../Customer/Route/Customer.route';
 
 export function PaymentForm({ onCreated }: { onCreated: () => void }) {

@@ -1,5 +1,5 @@
 import { Season } from '@seasonal-manager/shared-types';
-import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { ComboBox } from '@seasonal-manager/client-utils';
 
 export function SeasonPicker({ seasons, onSelect }: { seasons: Season[]; onSelect: (s: Season) => void }) {
   return (
@@ -13,3 +13,4 @@ export function SeasonPicker({ seasons, onSelect }: { seasons: Season[]; onSelec
     />
   );
 }
+

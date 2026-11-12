@@ -1,5 +1,5 @@
 import { CreateSupplierInput, Supplier, SupplierSettlement } from '@seasonal-manager/shared-types';
-import { getJson, postJson } from '../../Shared/Dal/Http';
+import { getJson, postJson } from '@seasonal-manager/client-utils';
 
 export const getSuppliers = () => getJson<Supplier[]>('/api/suppliers');
 

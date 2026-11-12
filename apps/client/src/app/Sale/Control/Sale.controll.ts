@@ -2,8 +2,8 @@ import { FormEvent, useMemo, useState } from 'react';
 import { CreatedSale, OrderStatus, SaleMode, Season, validateSaleInput } from '@seasonal-manager/shared-types';
 import { fetchCustomers } from '../../Customer/Service/Customer.servise';
 import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
-import { ApiError } from '../../Shared/Dal/Http';
-import { useAsync } from '../../Shared/Helpers/UseAsync';
+import { ApiError } from '@seasonal-manager/client-utils';
+import { useAsync } from '@seasonal-manager/client-utils';
 import { SaleLineState, emptySaleLine, groupInventory, quantityErrors, saleFormToInput } from '../Helpers/Sale.helpers';
 import { activateOrder, cancelOrder, createSale, fetchOrders, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
 

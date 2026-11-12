@@ -1,5 +1,5 @@
 import { CreateSaleInput, CreatedSale, SaleGroupRow, SaleRow } from '@seasonal-manager/shared-types';
-import { getJson, patch, postJson, remove } from '../../Shared/Dal/Http';
+import { getJson, patch, postJson, remove } from '@seasonal-manager/client-utils';
 
 export const postSale = (input: CreateSaleInput) => postJson<CreatedSale>('/api/sales', input);
 

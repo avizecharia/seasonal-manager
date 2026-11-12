@@ -1,6 +1,6 @@
 import { ExpenseCarryOverProposal } from '@seasonal-manager/shared-types';
-import { formatDate } from '../../Shared/Helpers/Date.helpers';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { formatDate } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 import { useCarryOver } from '../Control/Expense.controll';
 
 export function CarryOverPanel({ seasonId, proposal, onApproved }: { seasonId: number; proposal: ExpenseCarryOverProposal; onApproved: () => void }) {
@@ -24,3 +24,4 @@ export function CarryOverPanel({ seasonId, proposal, onApproved }: { seasonId: n
     </div>
   );
 }
+

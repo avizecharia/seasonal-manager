@@ -1,5 +1,5 @@
 import { Season } from '@seasonal-manager/shared-types';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { formatMoney } from '@seasonal-manager/client-utils';
 import { useClosing } from '../Control/Closing.controll';
 import { ACTION_LABELS, itemText, resultText } from '../Helpers/Closing.helpers';
 

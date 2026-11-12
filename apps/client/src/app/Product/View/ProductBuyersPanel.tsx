@@ -1,6 +1,6 @@
 import { ProductBuyers } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 
 type Buyer = ProductBuyers['buyers'][number];
 
@@ -21,3 +21,4 @@ export function ProductBuyersPanel({ data, onClose }: { data: ProductBuyers; onC
     </div>
   );
 }
+

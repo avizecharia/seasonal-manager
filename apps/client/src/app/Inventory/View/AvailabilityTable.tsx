@@ -1,4 +1,4 @@
-import { DataTable, Column } from '../../Shared/Components/ui/data-table/DataTable';
+import { DataTable, Column } from '@seasonal-manager/client-utils';
 import { ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 
 const availabilityColumns: Column<ProductAvailabilityRow>[] = [

@@ -1,5 +1,5 @@
 import { AuthUser, Credentials } from '@seasonal-manager/shared-types';
-import { postJson } from '../../Shared/Dal/Http';
+import { postJson } from '@seasonal-manager/client-utils';
 import { AUTH_API } from '../Route/Auth.route';
 
 export async function getMe(): Promise<AuthUser | null> {
@@ -10,3 +10,4 @@ export async function getMe(): Promise<AuthUser | null> {
 export const postAuth = (mode: 'login' | 'signup', credentials: Credentials) => postJson<AuthUser>(`${AUTH_API}/${mode}`, credentials);
 
 export const postLogout = () => fetch(`${AUTH_API}/logout`, { method: 'POST' });
+

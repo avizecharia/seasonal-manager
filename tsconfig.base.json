@@ -20,6 +20,9 @@
     "paths": {
       "@seasonal-manager/shared-types": [
         "./libs/shared-types/src/index.ts"
+      ],
+      "@seasonal-manager/client-utils": [
+        "./libs/client-utils/src/index.ts"
       ]
     }
   },
@@ -28,3 +31,4 @@
     "tmp"
   ]
 }
+

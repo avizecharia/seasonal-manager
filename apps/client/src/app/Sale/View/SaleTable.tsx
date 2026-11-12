@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { SALE_MODE_LABELS, SaleGroupRow } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
-import { Modal } from '../../Shared/Components/ui/Modal';
-import { formatDate } from '../../Shared/Helpers/Date.helpers';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { Modal } from '@seasonal-manager/client-utils';
+import { formatDate } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 
 const saleColumns: Column<SaleGroupRow>[] = [
   { key: 'date', header: 'תאריך', sortValue: (s) => s.createdAt, render: (s) => formatDate(s.createdAt) },

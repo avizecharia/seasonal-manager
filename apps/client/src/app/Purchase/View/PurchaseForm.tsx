@@ -1,5 +1,5 @@
 import { GoodsType, PurchaseStatus, Season } from '@seasonal-manager/shared-types';
-import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { ComboBox } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../Product/Helpers/Product.helpers';
 import { usePurchaseForm } from '../Control/Purchase.controll';
 

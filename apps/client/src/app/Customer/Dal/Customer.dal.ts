@@ -1,5 +1,5 @@
 import { CreateCustomerInput, CustomerSeasonReport, CustomerWithBalance } from '@seasonal-manager/shared-types';
-import { getJson, postJson } from '../../Shared/Dal/Http';
+import { getJson, postJson } from '@seasonal-manager/client-utils';
 
 export const getCustomers = () => getJson<CustomerWithBalance[]>('/api/customers');
 
@@ -10,3 +10,4 @@ export const getSeasonPurchases = (customerId: number, seasonId: number) =>
 
 export const getLastSeasonReport = (customerId: number, seasonId: number) =>
   getJson<CustomerSeasonReport>(`/api/customers/${customerId}/last-season-report?seasonId=${seasonId}`);
+
