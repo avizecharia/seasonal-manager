@@ -240,10 +240,21 @@ d('API מול PostgreSQL', () => {
       expect((await sale([{ boxId: row.boxId }, { boxId: row.boxId }])).status).toBe(400);
       expect((await sale([{ boxId: other.boxId }])).status).toBe(404);
       expect((await sale([{ boxId: row.boxId }], { customerId: 999999 })).status).toBe(404);
-      expect((await sale([{ boxId: row.boxId }], { mode: 'on_credit' })).status).toBe(400);
+      expect((await sale([{ boxId: row.boxId }], { mode: 'credit' })).status).toBe(400);
       expect(await stillInInventory(row.boxId)).toBe(true);
       expect((await sale([{ boxId: row.boxId, quantity: 1 }])).status).toBe(201);
       expect((await sale([{ boxId: row.boxId }])).status).toBe(400);
+    });
+
+    it('מכירה בקרדיט נשמרת, מוציאה מהמלאי ולא מופיעה בהזמנות', async () => {
+      const customerId = await newCustomer('קונה בקרדיט');
+      const [row] = await inventory(1);
+      const res = await postSale({ seasonId: 1, customerId, mode: 'on_credit', lines: [{ boxId: row.boxId }] });
+      expect(res.status).toBe(201);
+      expect(await stillInInventory(row.boxId)).toBe(false);
+      const saved = (await salesList()).find((s: { customerName: string }) => s.customerName === 'קונה בקרדיט');
+      expect(saved.mode).toBe('on_credit');
+      expect(saved.pickedUp).toBe(false);
     });
   });
 
@@ -856,3 +867,4 @@ d('API מול PostgreSQL', () => {
     });
   });
 });
+
