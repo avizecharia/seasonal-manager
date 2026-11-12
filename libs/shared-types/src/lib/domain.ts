@@ -251,6 +251,7 @@ export interface PurchaseRow {
   type: GoodsType;
   boxCount: number;
   itemCount: number;
+  cost: number | null;
 }
 
 export const SALE_MODE_LABELS: Record<SaleMode, string> = {

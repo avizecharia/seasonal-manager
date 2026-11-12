@@ -271,9 +271,9 @@ d('API מול PostgreSQL', () => {
       expect(await get('/sales?seasonId=2')).toEqual([]);
     });
 
-    it('רשימת רכישות סופרת קרטונים ויחידות לכל קבלה', async () => {
+    it('רשימת רכישות סופרת קרטונים ויחידות ומחשבת עלות לכל קבלה', async () => {
       const purchases = await get('/goods-receipts?seasonId=1');
-      expect(purchases.find((p: { boxCount: number }) => p.boxCount === 3)).toMatchObject({ type: 'regular', itemCount: 75, receivedAt: '2026-09-20' });
+      expect(purchases.find((p: { boxCount: number }) => p.boxCount === 3)).toMatchObject({ type: 'regular', itemCount: 75, receivedAt: '2026-09-20', cost: 5625 });
     });
 
     it('seasonId לא תקין נדחה', async () => {
@@ -510,6 +510,10 @@ d('API מול PostgreSQL', () => {
       const after = await summary();
       expect(after.goodsCost).toBeCloseTo(mid.goodsCost, 2);
       expect(after.profit).toBeCloseTo(mid.profit, 2);
+      const purchases = await (await fetch(`${base}/goods-receipts?seasonId=1`)).json();
+      const product = (await (await fetch(`${base}/products?seasonId=1&supplierId=${supplierId}`)).json())[0];
+      expect(purchases.find((p: { type: string; itemCount: number }) => p.type === 'regular' && p.itemCount === 7).cost).toBeCloseTo(70, 2);
+      expect(purchases.find((p: { type: string }) => p.type === 'consignment').cost).toBeCloseTo((50 / 100) * 7 * Number(product.basePrice), 2);
     });
 
     it('עונה שלא קיימת מחזירה 404 ופרמטר לא תקין 400', async () => {

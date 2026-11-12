@@ -1,6 +1,7 @@
-import { PurchaseRow } from '@seasonal-manager/shared-types';
+import { GoodsType, PurchaseRow } from '@seasonal-manager/shared-types';
 import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
 import { formatDate } from '../../Shared/Helpers/Date.helpers';
+import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 import { GoodsBadge } from '../../Inventory/View/InventoryTable';
 
 const purchaseColumns: Column<PurchaseRow>[] = [
@@ -9,8 +10,21 @@ const purchaseColumns: Column<PurchaseRow>[] = [
   { key: 'type', header: 'סוג סחורה', badge: true, render: (p) => <GoodsBadge type={p.type} /> },
   { key: 'boxes', header: 'קרטונים', sortValue: (p) => p.boxCount, render: (p) => p.boxCount },
   { key: 'items', header: 'סה"כ יחידות', sortValue: (p) => p.itemCount, render: (p) => p.itemCount },
+  { key: 'cost', header: 'עלות', sortValue: (p) => p.cost ?? -1, render: (p) => (p.cost == null ? '—' : formatMoney(p.cost)) },
 ];
 
 export function PurchaseTable({ purchases }: { purchases: PurchaseRow[] }) {
-  return <DataTable columns={purchaseColumns} rows={purchases} rowKey={(p) => p.id} emptyText="עדיין אין רכישות בעונה הזו" />;
+  const regularTotal = purchases.filter((p) => p.type === GoodsType.Regular).reduce((sum, p) => sum + (p.cost ?? 0), 0);
+  const consignmentTotal = purchases.filter((p) => p.type === GoodsType.Consignment).reduce((sum, p) => sum + (p.cost ?? 0), 0);
+  return (
+    <>
+      <DataTable columns={purchaseColumns} rows={purchases} rowKey={(p) => p.id} emptyText="עדיין אין רכישות בעונה הזו" />
+      {purchases.length > 0 && (
+        <div className="status">
+          סה"כ עלות רכישות רגילות: {formatMoney(regularTotal)}
+          {consignmentTotal > 0 && <> &nbsp;|&nbsp; חוב קונסיגנציה צפוי: {formatMoney(consignmentTotal)}</>}
+        </div>
+      )}
+    </>
+  );
 }
