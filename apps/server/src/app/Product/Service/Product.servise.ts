@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateProductInput, ProductRow, UpdateProductInput } from '@seasonal-manager/shared-types';
+import { CreateProductInput, ProductBuyers, ProductRow, UpdateProductInput } from '@seasonal-manager/shared-types';
 import { SeasonDal } from '../../Season/Dal/Season.dal';
 import { ProductDal } from '../Dal/Product.dal';
-import { toProductRow } from '../Helpers/Product.helpers';
+import { toProductBuyers, toProductRow } from '../Helpers/Product.helpers';
 
 @Injectable()
 export class ProductService {
@@ -24,6 +24,14 @@ export class ProductService {
 
     const saved = await this.dal.create({ ...identity, moisture: input.moisture, basePrice: input.basePrice });
     return toProductRow(await this.dal.findWithSupplier(saved.id));
+  }
+
+  async buyers(id: number, seasonId: number): Promise<ProductBuyers> {
+    if (!(await this.dal.exists(id))) throw new NotFoundException('המוצר לא נמצא');
+    const season = await this.seasons.findById(seasonId);
+    if (!season) throw new NotFoundException('העונה לא נמצאה');
+    const product = await this.dal.findWithSupplier(id);
+    return toProductBuyers(product, season.name, await this.dal.buyers(id, seasonId));
   }
 
   async update(id: number, input: UpdateProductInput): Promise<ProductRow> {

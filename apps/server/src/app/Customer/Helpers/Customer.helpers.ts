@@ -19,6 +19,7 @@ export function toCustomerWithBalance(
     id: customer.id,
     name: customer.name,
     phone: customer.phone ?? undefined,
+    type: customer.type ?? undefined,
     balance: roundToAgorot(totalOf(salesTotals) - totalOf(paymentsTotals)),
     pendingChecks: roundToAgorot(totalOf(pendingChecksTotals)),
   };

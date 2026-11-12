@@ -40,6 +40,22 @@ export enum SaleMode {
   OnCredit = 'on_credit',
 }
 
+export enum PaymentMethod {
+  Cash = 'cash',
+  Check = 'check',
+  BankTransfer = 'bank_transfer',
+  Bit = 'bit',
+  Card = 'card',
+}
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  [PaymentMethod.Cash]: 'מזומן',
+  [PaymentMethod.Check]: "צ'ק",
+  [PaymentMethod.BankTransfer]: 'העברה בנקאית',
+  [PaymentMethod.Bit]: 'ביט',
+  [PaymentMethod.Card]: 'כרטיס אשראי',
+};
+
 export enum PaymentDirection {
   FromCustomer = 'from_customer',
   ToSupplier = 'to_supplier',
@@ -109,10 +125,48 @@ export interface GoodsReceipt {
   unitCost?: number;
 }
 
+export enum CustomerType {
+  Synagogue = 'synagogue',
+  Private = 'private',
+  Reseller = 'reseller',
+  Retailer = 'retailer',
+  Other = 'other',
+}
+
+export const CUSTOMER_TYPE_LABELS: Record<CustomerType, string> = {
+  [CustomerType.Synagogue]: 'בית כנסת',
+  [CustomerType.Private]: 'לקוח פרטי',
+  [CustomerType.Reseller]: 'משווק/חנות',
+  [CustomerType.Retailer]: 'קמעונאי',
+  [CustomerType.Other]: 'אחר',
+};
+
 export interface Customer {
   id: number;
   name: string;
   phone?: string;
+  type?: CustomerType;
+}
+
+export interface UpdateCustomerInput {
+  type: CustomerType;
+}
+
+export interface ProductBuyer {
+  customerId: number;
+  customerName: string;
+  boxes: number;
+  quantity: number;
+  amount: number;
+}
+
+export interface ProductBuyers {
+  productId: number;
+  productName: string;
+  seasonName: string;
+  totalQuantity: number;
+  totalAmount: number;
+  buyers: ProductBuyer[];
 }
 
 export interface CustomerWithBalance extends Customer {
@@ -131,6 +185,7 @@ export interface CustomerSeasonReport {
 
 export interface CreatePaymentInput {
   customerId: number;
+  method: PaymentMethod;
   amount: number;
   paidAt: string;
   dueDate?: string;
@@ -156,6 +211,7 @@ export interface PaymentRow {
   id: number;
   customerId: number;
   customerName: string;
+  method: PaymentMethod;
   amount: number;
   paidAt: string;
   dueDate?: string;
@@ -211,6 +267,7 @@ export interface CreatedSale {
 export interface CreateCustomerInput {
   name: string;
   phone?: string;
+  type?: CustomerType;
 }
 
 export interface Sale {
@@ -230,6 +287,7 @@ export interface Payment {
   direction: PaymentDirection;
   customerId?: number;
   supplierId?: number;
+  method: PaymentMethod;
   amount: number;
   paidAt: string;
   dueDate?: string;

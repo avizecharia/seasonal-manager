@@ -364,7 +364,8 @@ d('API מול PostgreSQL', () => {
 
   describe('תשלומי לקוח וצ׳קים דחויים', () => {
     const json = { 'content-type': 'application/json' };
-    const pay = (body: unknown) => fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+    const pay = (body: { dueDate?: string } & Record<string, unknown>) =>
+      fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ method: body.dueDate ? 'check' : 'cash', ...body }) });
     const customer = async (name: string) =>
       (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name }) })).json()).id as number;
     const find = async (id: number) => (await (await fetch(`${base}/customers`)).json()).find((c: { id: number }) => c.id === id);
@@ -432,6 +433,32 @@ d('API מול PostgreSQL', () => {
       expect((await pay({ ...ok, customerId: undefined })).status).toBe(400);
       expect((await pay({ ...ok, customerId: 999999 })).status).toBe(404);
     });
+
+    it('אמצעי תשלום: חובה ותקין, תאריך פירעון רק לצ׳ק, וכל אמצעי חוץ מצ׳ק דחוי מוריד את היתרה מיד', async () => {
+      const id = await customer('לקוח אמצעים');
+      const row = (await (await fetch(`${base}/inventory?seasonId=1`)).json())[0];
+      await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId: id, mode: 'on_spot', lines: [{ boxId: row.boxId }] }) });
+      const owed = row.itemCount * row.unitPrice;
+      const raw = (body: unknown) => fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      const base0 = { customerId: id, amount: 10, paidAt: today };
+      expect((await raw(base0)).status).toBe(400);
+      expect((await raw({ ...base0, method: 'paypal' })).status).toBe(400);
+      for (const method of ['cash', 'bank_transfer', 'bit', 'card']) {
+        expect((await raw({ ...base0, method, dueDate: inDays(10) })).status).toBe(400);
+        const created = await raw({ ...base0, method });
+        expect(created.status).toBe(201);
+        expect(await created.json()).toMatchObject({ method, pending: false });
+      }
+      expect((await find(id)).balance).toBe(owed - 40);
+      const check = await (await pay({ ...base0, method: 'check', dueDate: inDays(10) })).json();
+      expect(check).toMatchObject({ method: 'check', pending: true });
+      expect((await find(id)).balance).toBe(owed - 40);
+      const [cashPayment] = (await (await fetch(`${base}/payments?customerId=${id}`)).json()).filter((p: { method: string }) => p.method === 'cash');
+      expect((await fetch(`${base}/payments/${cashPayment.id}/redeem`, { method: 'PATCH' })).status).toBe(400);
+      const undated = await (await pay({ ...base0, method: 'check' })).json();
+      expect(undated).toMatchObject({ method: 'check', pending: false });
+      expect((await fetch(`${base}/payments/${undated.id}/redeem`, { method: 'PATCH' })).status).toBe(400);
+    });
   });
 
   describe('סיכום עונה', () => {
@@ -480,6 +507,43 @@ d('API מול PostgreSQL', () => {
     });
   });
 
+  describe('סוג לקוח ופירוט קונים ורכישות', () => {
+    const json = { 'content-type': 'application/json' };
+
+    it('סוג לקוח אופציונלי, נשמר, מתעדכן ונדחה אם לא ברשימה', async () => {
+      const make = (body: unknown) => fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      const typed = await make({ name: 'בית כנסת הדרום', type: 'synagogue' });
+      expect(typed.status).toBe(201);
+      expect(await typed.json()).toMatchObject({ type: 'synagogue' });
+      const untyped = await (await make({ name: 'לקוח בלי סוג' })).json();
+      expect(untyped.type).toBeUndefined();
+      expect((await make({ name: 'לקוח שגוי', type: 'alien' })).status).toBe(400);
+      const patch = (id: number, body: unknown) => fetch(`${base}/customers/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify(body) });
+      expect(await (await patch(untyped.id, { type: 'retailer' })).json()).toMatchObject({ id: untyped.id, type: 'retailer' });
+      expect((await patch(untyped.id, { type: 'x' })).status).toBe(400);
+      expect((await patch(999999, { type: 'other' })).status).toBe(404);
+    });
+
+    it('מי קנה מוצר ומה קנה לקוח בעונה', async () => {
+      const ds = app.get(DataSource);
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'קונה לפירוט' }) })).json()).id as number;
+      const [{ id: boxId, productId }] = await ds.query(`SELECT id, "productId" FROM box WHERE "seasonId" = 1 AND "userId" = 1 LIMIT 1`);
+      await ds.query(`INSERT INTO sale ("userId", "seasonId", "customerId", "boxId", mode, quantity, "overridePrice", "pickedUp", "createdAt") VALUES (1, 1, ${customerId}, ${boxId}, 'on_spot', 4, 5, true, '2026-09-25')`);
+      const buyers = await (await fetch(`${base}/products/${productId}/buyers?seasonId=1`)).json();
+      const mine = buyers.buyers.find((b: { customerId: number }) => b.customerId === customerId);
+      expect(mine).toMatchObject({ customerName: 'קונה לפירוט', boxes: 1, quantity: 4, amount: 20 });
+      expect(buyers.totalAmount).toBeGreaterThanOrEqual(20);
+      const purchases = await (await fetch(`${base}/customers/${customerId}/purchases?seasonId=1`)).json();
+      expect(purchases).toMatchObject({ customerId, totalAmount: 20 });
+      expect(purchases.sales).toHaveLength(1);
+      expect(purchases.sales[0]).toMatchObject({ quantity: 4, unitPrice: 5, lineTotal: 20 });
+      expect((await fetch(`${base}/products/999999/buyers?seasonId=1`)).status).toBe(404);
+      expect((await fetch(`${base}/products/${productId}/buyers?seasonId=999999`)).status).toBe(404);
+      expect((await fetch(`${base}/customers/${customerId}/purchases?seasonId=999999`)).status).toBe(404);
+      expect((await fetch(`${base}/customers/999999/purchases?seasonId=1`)).status).toBe(404);
+    });
+  });
+
   describe('ריבוי משתמשים ובידוד', () => {
     const json = { 'content-type': 'application/json' };
     let cookieB = '';
@@ -525,7 +589,7 @@ d('API מול PostgreSQL', () => {
       const paths = [
         '/seasons', '/customers', '/suppliers', '/categories', '/payments', '/payments/due-checks', '/payments/settlements',
         '/products?seasonId=1', '/inventory?seasonId=1', '/sales?seasonId=1', '/expenses?seasonId=1', '/expenses/carry-over?seasonId=1',
-        '/expenses/reminders?seasonId=1', '/goods-receipts?seasonId=1', '/summary?seasonId=1', '/closing?seasonId=1', '/customers/1/last-season-report?seasonId=1',
+        '/expenses/reminders?seasonId=1', '/goods-receipts?seasonId=1', '/summary?seasonId=1', '/closing?seasonId=1', '/customers/1/last-season-report?seasonId=1', '/customers/1/purchases?seasonId=1', '/products/1/buyers?seasonId=1',
       ];
       for (const path of paths) {
         const res = await asB(path);
@@ -546,7 +610,7 @@ d('API מול PostgreSQL', () => {
         ['POST', '/closing', { seasonId: 1, boxIds: [1, 2] }],
         ['POST', '/expenses', { seasonId: 1, description: 'הוצאה זרה', amount: 5, spentAt: '2026-09-01' }],
         ['POST', '/sales', { seasonId: 1, customerId: 1, mode: 'on_spot', lines: [{ boxId: 1 }] }],
-        ['POST', '/payments', { customerId: 1, amount: 5, paidAt: '2026-09-01' }],
+        ['POST', '/payments', { customerId: 1, method: 'cash', amount: 5, paidAt: '2026-09-01' }],
         ['POST', '/payments/supplier', { supplierId: 1, amount: 5, paidAt: '2026-09-01' }],
         ['POST', '/products', { seasonId: 1, supplierId: 1, name: 'מוצר זר', moisture: 'wet', basePrice: 3 }],
         ['POST', '/goods-receipts', { seasonId: 1, supplierId: 1, type: 'regular', unitCost: 1, receivedAt: '2026-09-01', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 1 }] }],

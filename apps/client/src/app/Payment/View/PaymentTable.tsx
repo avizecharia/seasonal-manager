@@ -1,10 +1,11 @@
-import { PaymentRow } from '@seasonal-manager/shared-types';
+import { PAYMENT_METHOD_LABELS, PaymentMethod, PaymentRow } from '@seasonal-manager/shared-types';
 import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
 import { formatDate } from '../../Shared/Helpers/Date.helpers';
 import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 
 const kindLabel = (p: PaymentRow) => {
-  if (!p.dueDate) return 'מזומן/העברה';
+  if (p.method !== PaymentMethod.Check) return PAYMENT_METHOD_LABELS[p.method];
+  if (!p.dueDate) return PAYMENT_METHOD_LABELS[PaymentMethod.Check];
   if (!p.pending) return `צ'ק נפרע (פירעון ${formatDate(p.dueDate)})`;
   return p.dueReached ? `צ'ק ממתין לפירעון מאז ${formatDate(p.dueDate)}` : `צ'ק דחוי - פירעון ${formatDate(p.dueDate)}`;
 };

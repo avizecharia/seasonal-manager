@@ -9,6 +9,7 @@ export const toPaymentRow = (payment: PaymentEntity, today: string): PaymentRow 
   id: payment.id,
   customerId: payment.customerId as number,
   customerName: payment.customer?.name ?? '',
+  method: payment.method,
   amount: payment.amount,
   paidAt: payment.paidAt,
   dueDate: payment.dueDate ?? undefined,

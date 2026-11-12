@@ -1,7 +1,8 @@
-import { CreatePaymentInput } from '@seasonal-manager/shared-types';
+import { CreatePaymentInput, PAYMENT_METHOD_LABELS, PaymentMethod } from '@seasonal-manager/shared-types';
 
 export interface PaymentFormState {
   customerId: string;
+  method: PaymentMethod;
   amount: string;
   paidAt: string;
   deferredCheck: boolean;
@@ -10,13 +11,16 @@ export interface PaymentFormState {
 
 export const todayIso = () => new Date().toLocaleDateString('en-CA');
 
-export const emptyPaymentForm = (): PaymentFormState => ({ customerId: '', amount: '', paidAt: todayIso(), deferredCheck: false, dueDate: '' });
+export const emptyPaymentForm = (): PaymentFormState => ({ customerId: '', method: PaymentMethod.Cash, amount: '', paidAt: todayIso(), deferredCheck: false, dueDate: '' });
 
-export function paymentFormToInput({ customerId, amount, paidAt, deferredCheck, dueDate }: PaymentFormState): CreatePaymentInput {
+export const PAYMENT_METHODS = Object.values(PaymentMethod).map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }));
+
+export function paymentFormToInput({ customerId, method, amount, paidAt, deferredCheck, dueDate }: PaymentFormState): CreatePaymentInput {
   return {
     customerId: Number(customerId),
+    method,
     amount: amount.trim() === '' ? NaN : Number(amount),
     paidAt,
-    ...(deferredCheck ? { dueDate } : {}),
+    ...(method === PaymentMethod.Check && deferredCheck ? { dueDate } : {}),
   };
 }

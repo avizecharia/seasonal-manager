@@ -3,8 +3,8 @@ import { PaymentsPage } from './PaymentsPage';
 
 const customers = [{ id: 4, name: 'לקוח בדיקה', balance: 500, pendingChecks: 0 }];
 const existing = [
-  { id: 1, customerId: 4, customerName: 'לקוח בדיקה', amount: 200, paidAt: '2026-11-01', dueDate: '2099-01-01', pending: true, dueReached: false },
-  { id: 2, customerId: 4, customerName: 'לקוח בדיקה', amount: 50, paidAt: '2026-11-02', pending: false, dueReached: false },
+  { id: 1, customerId: 4, customerName: 'לקוח בדיקה', method: 'check', amount: 200, paidAt: '2026-11-01', dueDate: '2099-01-01', pending: true, dueReached: false },
+  { id: 2, customerId: 4, customerName: 'לקוח בדיקה', method: 'cash', amount: 50, paidAt: '2026-11-02', pending: false, dueReached: false },
 ];
 
 function mockFetch(post: (body: unknown) => Response) {
@@ -19,12 +19,19 @@ async function pickCustomer() {
   fireEvent.mouseDown(await screen.findByRole('option', { name: 'לקוח בדיקה' }));
 }
 
+async function pickMethod(label: string) {
+  const input = await screen.findByLabelText('אמצעי תשלום');
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: label } });
+  fireEvent.mouseDown(await screen.findByRole('option', { name: label }));
+}
+
 describe('PaymentsPage', () => {
   it('מציג צ׳ק דחוי שטרם נפרע ותשלום רגיל', async () => {
     mockFetch(() => new Response('{}'));
     render(<PaymentsPage />);
     expect((await screen.findAllByText(/צ'ק דחוי - פירעון/)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('מזומן/העברה').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('מזומן').length).toBeGreaterThan(0);
   });
 
   it('כפתור סמן כנפרע שולח בקשת פירעון רק לצ׳ק ממתין', async () => {
@@ -59,12 +66,34 @@ describe('PaymentsPage', () => {
     fireEvent.change(screen.getByLabelText('תאריך קבלה'), { target: { value: '2026-11-11' } });
     fireEvent.click(screen.getByText('שמור תשלום'));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ customerId: 4, amount: 300, paidAt: '2026-11-11' });
+    expect(sent[0]).toEqual({ customerId: 4, method: 'cash', amount: 300, paidAt: '2026-11-11' });
     fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '120' } });
+    await pickMethod("צ'ק");
     fireEvent.click(screen.getByLabelText(/צ'ק דחוי \(עם/));
     fireEvent.change(screen.getByLabelText('תאריך פירעון'), { target: { value: '2026-12-31' } });
     fireEvent.click(screen.getByText('שמור תשלום'));
     await waitFor(() => expect(sent).toHaveLength(2));
-    expect(sent[1]).toMatchObject({ customerId: 4, amount: 120, dueDate: '2026-12-31' });
+    expect(sent[1]).toMatchObject({ customerId: 4, method: 'check', amount: 120, dueDate: '2026-12-31' });
+  });
+
+  it('תיבת הצ׳ק דחוי מוצגת רק באמצעי צ׳ק, והעברה בנקאית נשלחת בלי תאריך פירעון', async () => {
+    const sent: unknown[] = [];
+    mockFetch((b) => { sent.push(b); return new Response(JSON.stringify(existing[1]), { status: 201 }); });
+    render(<PaymentsPage />);
+    await pickCustomer();
+    expect(screen.queryByLabelText(/צ'ק דחוי \(עם/)).toBeNull();
+    await pickMethod('העברה בנקאית');
+    expect(screen.queryByLabelText(/צ'ק דחוי \(עם/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '75' } });
+    fireEvent.click(screen.getByText('שמור תשלום'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ customerId: 4, method: 'bank_transfer', amount: 75 });
+    expect(sent[0]).not.toHaveProperty('dueDate');
+  });
+
+  it('בטבלה מוצג אמצעי התשלום של כל תשלום', async () => {
+    mockFetch(() => new Response('{}'));
+    render(<PaymentsPage />);
+    expect((await screen.findAllByText('מזומן')).length).toBeGreaterThan(0);
   });
 });

@@ -4,7 +4,7 @@ import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { ProductFormState, emptyProductForm, productFormToInput } from '../Helpers/Product.helpers';
-import { createProduct, fetchProducts, setProductMoisture } from '../Service/Product.servise';
+import { createProduct, fetchProducts, setProductMoisture, fetchProductBuyers } from '../Service/Product.servise';
 
 export function useProducts(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -44,4 +44,13 @@ export function useProductForm(season: Season, onCreated: () => void) {
   }
 
   return { suppliers: suppliers.data, loadError: suppliers.error, values, errors, saving, setField, submit };
+}
+
+export function useProductBuyers(seasonId: number) {
+  const [productId, setProductId] = useState<number | null>(null);
+  const { data, error } = useAsync(
+    () => (productId ? fetchProductBuyers(productId, seasonId) : Promise.resolve(null)),
+    [productId, seasonId],
+  );
+  return { buyers: data, error, open: setProductId, close: () => setProductId(null), isOpen: productId !== null };
 }
