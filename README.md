@@ -43,3 +43,6 @@ npx nx run-many -t build,test
 - `GET /api/seasons`, `GET /api/suppliers`, `GET /api/products?seasonId=`
 - `GET /api/inventory?seasonId=`
 - `POST /api/goods-receipts` - יוצר קבלה וקרטונים בטרנזקציה. הוולידציה משותפת לשרת ולטופס (`libs/shared-types`).
+
+
+<!-- redeploy trigger: ship main after PR #43 -->
