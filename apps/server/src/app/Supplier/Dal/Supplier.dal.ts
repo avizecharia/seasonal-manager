@@ -1,3 +1,4 @@
+import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -28,15 +29,14 @@ export class SupplierDal {
   }
 
   async consignmentTotals(): Promise<ConsignmentTotals[]> {
-    const lineAmount = 'sale.quantity * COALESCE(sale.overridePrice, product.basePrice)';
     const rows = await this.sales
       .createQueryBuilder('sale')
       .innerJoin('sale.box', 'box')
       .innerJoin('box.product', 'product')
       .innerJoin('box.goodsReceipt', 'receipt')
       .select('receipt.supplierId', 'supplierId')
-      .addSelect(`SUM(${lineAmount})`, 'sold')
-      .addSelect(`SUM(${owedToSupplierSql(lineAmount)})`, 'owed')
+      .addSelect(`SUM(${LINE_AMOUNT_SQL})`, 'sold')
+      .addSelect(`SUM(${owedToSupplierSql(LINE_AMOUNT_SQL)})`, 'owed')
       .where('receipt.type = :type AND sale.userId = :uid', { type: GoodsType.Consignment, uid: currentUserId() })
       .groupBy('receipt.supplierId')
       .getRawMany();
