@@ -2,11 +2,15 @@ import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { PaymentMethod } from '@seasonal-manager/shared-types';
 import { PAYMENT_METHODS } from '../Helpers/Payment.helpers';
 import { usePaymentForm } from '../Control/Payment.controll';
+import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
+import { CUSTOMERS_PATH } from '../../Customer/Route/Customer.route';
 
 export function PaymentForm({ onCreated }: { onCreated: () => void }) {
   const { customers, loadError, values, errors, saving, setField, submit } = usePaymentForm(onCreated);
 
   if (loadError) return <div className="status error">שגיאה בטעינת הלקוחות</div>;
+  if (customers && customers.length === 0)
+    return <MissingPrereq text="עוד אין לקוחות. כדי לרשום תשלום צריך קודם לקוח." linkTo={CUSTOMERS_PATH} linkText="הוסף לקוח ראשון" />;
 
   return (
     <form className="form" onSubmit={submit} noValidate>
@@ -51,3 +55,4 @@ export function PaymentForm({ onCreated }: { onCreated: () => void }) {
     </form>
   );
 }
+

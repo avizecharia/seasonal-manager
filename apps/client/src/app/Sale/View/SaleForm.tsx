@@ -3,6 +3,9 @@ import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 import { useSaleForm } from '../Control/Sale.controll';
 import { saleTotal, stockGroupLabel } from '../Helpers/Sale.helpers';
+import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
+import { CUSTOMERS_PATH } from '../../Customer/Route/Customer.route';
+import { GOODS_RECEIPT_PATH } from '../../GoodsReceipt/Route/GoodsReceipt.route';
 
 export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: CreatedSale) => void }) {
   const form = useSaleForm(season, onSaved);
@@ -10,6 +13,10 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
 
   if (form.loadError) return <div className="status error">שגיאה בטעינת הנתונים</div>;
   if (!customers || !groups) return <div className="status">טוען...</div>;
+  if (customers.length === 0)
+    return <MissingPrereq text="עוד אין לקוחות. כדי למכור צריך קודם לקוח." linkTo={CUSTOMERS_PATH} linkText="הוסף לקוח ראשון" />;
+  if (groups.length === 0)
+    return <MissingPrereq text="אין מלאי זמין בעונה הזו. כדי למכור צריך קודם לקבל סחורה." linkTo={GOODS_RECEIPT_PATH(season.id)} linkText="עבור לקבלת סחורה" />;
 
   return (
     <form className="form" onSubmit={form.submit} noValidate>

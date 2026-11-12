@@ -1,12 +1,16 @@
 import { Season } from '@seasonal-manager/shared-types';
 import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { useProductForm } from '../Control/Product.controll';
+import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
+import { SUPPLIERS_PATH } from '../../Supplier/Route/Supplier.route';
 import { GRADE_OPTIONS, MOISTURE_OPTIONS, SPECIES_OPTIONS } from '../Helpers/Product.helpers';
 
 export function ProductForm({ season, onCreated }: { season: Season; onCreated: () => void }) {
   const { suppliers, loadError, values, errors, saving, setField, submit } = useProductForm(season, onCreated);
 
   if (loadError) return <div className="status error">שגיאה בטעינת הספקים</div>;
+  if (suppliers && suppliers.length === 0)
+    return <MissingPrereq text="עוד אין ספקים. כדי להוסיף מוצר צריך קודם ספק." linkTo={SUPPLIERS_PATH} linkText="הוסף ספק ראשון" />;
 
   return (
     <form className="form" onSubmit={submit} noValidate>
@@ -62,3 +66,4 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
     </form>
   );
 }
+
