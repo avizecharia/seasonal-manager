@@ -3,10 +3,10 @@ import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { useProductForm } from '../Control/Product.controll';
 import { MissingPrereq } from '../../Shared/Components/MissingPrereq';
 import { SUPPLIERS_PATH } from '../../Supplier/Route/Supplier.route';
-import { GRADE_OPTIONS, MOISTURE_OPTIONS, SPECIES_OPTIONS } from '../Helpers/Product.helpers';
+import { speciesOptions } from '../Helpers/Product.helpers';
 
 export function ProductForm({ season, onCreated }: { season: Season; onCreated: () => void }) {
-  const { suppliers, loadError, values, errors, saving, setField, submit } = useProductForm(season, onCreated);
+  const { suppliers, products, loadError, values, errors, saving, setField, submit } = useProductForm(season, onCreated);
 
   if (loadError) return <div className="status error">שגיאה בטעינת הספקים</div>;
   if (suppliers && suppliers.length === 0)
@@ -28,36 +28,19 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
       <label>שם המוצר
         <input value={values.name} onChange={(e) => setField('name', e.target.value)} />
       </label>
-      <ComboBox
-        label="מין (לא חובה)"
-        placeholder="הקלד או בחר מין..."
-        items={SPECIES_OPTIONS}
-        selectedKey={values.species}
-        getKey={(o) => o.value}
-        getLabel={(o) => o.label}
-        onSelect={(o) => setField('species', o.value)}
-        onClear={() => setField('species', '')}
-      />
-      <ComboBox
-        label="דרגה (לא חובה)"
-        placeholder="הקלד או בחר דרגה..."
-        items={GRADE_OPTIONS}
-        selectedKey={values.grade}
-        getKey={(o) => o.value}
-        getLabel={(o) => o.label}
-        onSelect={(o) => setField('grade', o.value)}
-        onClear={() => setField('grade', '')}
-      />
-      <ComboBox
-        label="יבש / רטוב"
-        placeholder="הקלד או בחר..."
-        items={MOISTURE_OPTIONS}
-        selectedKey={values.moisture}
-        getKey={(o) => o.value}
-        getLabel={(o) => o.label}
-        onSelect={(o) => setField('moisture', o.value)}
-        onClear={() => setField('moisture', '')}
-      />
+      <label>מין (לא חובה)
+        <input list="species-suggestions" value={values.species} placeholder="טקסט חופשי, למשל: אתרוג" onChange={(e) => setField('species', e.target.value)} />
+        <datalist id="species-suggestions">
+          {speciesOptions(products ?? []).map((o) => <option key={o.value} value={o.value} />)}
+        </datalist>
+      </label>
+      <label>דרגה (לא חובה)
+        <input value={values.grade} placeholder="טקסט חופשי, למשל: מהודר" onChange={(e) => setField('grade', e.target.value)} />
+      </label>
+      <label className="inline">עובר לעונה הבא?
+        <input type="checkbox" checked={values.carryOver} onChange={(e) => setField('carryOver', e.target.checked)} />
+        <span className="help" title="מסמן אם מלאי שנשאר מהמוצר הזה עובר לעונה הבא בסגירת עונה. מוצר שלא מסומן נגרס בסגירה.">?</span>
+      </label>
       <label>מחיר ליחידה (₪)
         <input inputMode="decimal" value={values.basePrice} onChange={(e) => setField('basePrice', e.target.value)} />
       </label>
@@ -66,4 +49,3 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
     </form>
   );
 }
-

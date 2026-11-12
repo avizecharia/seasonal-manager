@@ -1,38 +1,36 @@
-import { CreateProductInput, GRADE_LABELS, Grade, MOISTURE_LABELS, Moisture, Product, SPECIES_LABELS, Species } from '@seasonal-manager/shared-types';
+import { CreateProductInput, Product, gradeLabel, speciesLabel } from '@seasonal-manager/shared-types';
 
-export const productLabel = (p: Product) => (p.grade ? `${p.name} - ${GRADE_LABELS[p.grade]}` : p.name);
+export const productLabel = (p: Product) => (p.grade ? `${p.name} - ${gradeLabel(p.grade)}` : p.name);
 
-export interface Option<T extends string> {
-  value: T;
+export interface Option {
+  value: string;
   label: string;
 }
 
-const toOptions = <T extends string>(labels: Record<T, string>): Option<T>[] =>
-  (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
+const toOptions = (values: (string | undefined)[], label: (v: string) => string): Option[] =>
+  [...new Set(values.filter((v): v is string => Boolean(v)))].map((value) => ({ value, label: label(value) }));
 
-export const SPECIES_OPTIONS = toOptions<Species>(SPECIES_LABELS);
-export const GRADE_OPTIONS = toOptions<Grade>(GRADE_LABELS);
-export const MOISTURE_OPTIONS = toOptions<Moisture>(MOISTURE_LABELS);
+export const speciesOptions = (products: Product[]) => toOptions(products.map((p) => p.species), (v) => speciesLabel(v) ?? v);
 
 export interface ProductFormState {
   supplierId: string;
   name: string;
-  species: Species | '';
-  grade: Grade | '';
-  moisture: Moisture | '';
+  species: string;
+  grade: string;
+  carryOver: boolean;
   basePrice: string;
 }
 
-export const emptyProductForm: ProductFormState = { supplierId: '', name: '', species: '', grade: '', moisture: Moisture.Wet, basePrice: '' };
+export const emptyProductForm: ProductFormState = { supplierId: '', name: '', species: '', grade: '', carryOver: true, basePrice: '' };
 
 export function productFormToInput(seasonId: number, form: ProductFormState): CreateProductInput {
   return {
     seasonId,
     supplierId: Number(form.supplierId),
     name: form.name.trim(),
-    species: form.species || undefined,
-    grade: form.grade || undefined,
-    moisture: form.moisture as Moisture,
+    species: form.species.trim() || undefined,
+    grade: form.grade.trim() || undefined,
+    carryOver: form.carryOver,
     basePrice: form.basePrice.trim() === '' ? NaN : Number(form.basePrice),
   };
 }

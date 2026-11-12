@@ -14,7 +14,7 @@ export function ClosingPage({ season }: { season: Season }) {
       {proposal && proposal.items.length === 0 && <div className="status">אין מלאי פתוח לסגירה בעונה הזו</div>}
       {proposal && proposal.items.length > 0 && (
         <div className="form" role="region" aria-label="סגירת עונה">
-          <p>כל מה שלא נמכר נשאר כאן. יבש נשמר ל{proposal.nextSeasonName}{proposal.nextSeasonExists ? '' : ' (העונה תיווצר באישור)'}, רטוב נרשם כהפסד ויוצא מהמלאי, קונסיגנציה נזרקת. שום דבר לא קורה בלי סימון ואישור.</p>
+          <p>כל מה שלא נמכר נשאר כאן. מוצר שמסומן 'עובר לעונה הבא' נשמר ל{proposal.nextSeasonName}{proposal.nextSeasonExists ? '' : ' (העונה תיווצר באישור)'}, מוצר שלא מסומן נרשם כהפסד ויוצא מהמלאי, קונסיגנציה נזרקת. שום דבר לא קורה בלי סימון ואישור.</p>
           {proposal.items.map((item) => (
             <label className="inline" key={item.boxId}>
               <input type="checkbox" checked={selected.includes(item.boxId)} onChange={() => toggle(item.boxId)} />
@@ -31,3 +31,4 @@ export function ClosingPage({ season }: { season: Season }) {
     </section>
   );
 }
+

@@ -1,24 +1,25 @@
 import { FormEvent, useState } from 'react';
-import { Moisture, Season, validateProductInput } from '@seasonal-manager/shared-types';
+import { Season, validateProductInput } from '@seasonal-manager/shared-types';
 import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { ProductFormState, emptyProductForm, productFormToInput } from '../Helpers/Product.helpers';
-import { createProduct, fetchProducts, setProductMoisture, fetchProductBuyers } from '../Service/Product.servise';
+import { createProduct, fetchProducts, setProductCarryOver, fetchProductBuyers } from '../Service/Product.servise';
 
 export function useProducts(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
   const { data, error } = useAsync(() => fetchProducts(seasonId), [seasonId, reloadKey]);
   const reload = () => setReloadKey((k) => k + 1);
-  const changeMoisture = async (id: number, moisture: Moisture) => {
-    await setProductMoisture(id, moisture);
+  const changeCarryOver = async (id: number, carryOver: boolean) => {
+    await setProductCarryOver(id, carryOver);
     reload();
   };
-  return { products: data, error, reload, changeMoisture };
+  return { products: data, error, reload, changeCarryOver };
 }
 
 export function useProductForm(season: Season, onCreated: () => void) {
   const suppliers = useAsync(fetchSuppliers, []);
+  const products = useAsync(() => fetchProducts(season.id), [season.id]);
   const [values, setValues] = useState<ProductFormState>(emptyProductForm);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -43,7 +44,7 @@ export function useProductForm(season: Season, onCreated: () => void) {
     }
   }
 
-  return { suppliers: suppliers.data, loadError: suppliers.error, values, errors, saving, setField, submit };
+  return { suppliers: suppliers.data, products: products.data, loadError: suppliers.error, values, errors, saving, setField, submit };
 }
 
 export function useProductBuyers(seasonId: number) {
@@ -54,3 +55,4 @@ export function useProductBuyers(seasonId: number) {
   );
   return { buyers: data, error, open: setProductId, close: () => setProductId(null), isOpen: productId !== null };
 }
+

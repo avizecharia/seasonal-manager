@@ -1,18 +1,31 @@
-import { GRADE_LABELS, MOISTURE_LABELS, Moisture, ProductRow } from '@seasonal-manager/shared-types';
+import { ProductRow, gradeLabel } from '@seasonal-manager/shared-types';
 import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
 import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 
-const productColumns = (onChange: (id: number, moisture: Moisture) => void, onBuyers: (id: number) => void): Column<ProductRow>[] => [
+const carryOverHelp = 'מסמן אם מלאי שנשאר מהמוצר הזה עובר לעונה הבא בסגירת עונה. מוצר שלא מסומן נגרס בסגירה.';
+
+const productColumns = (onChange: (id: number, carryOver: boolean) => void, onBuyers: (id: number) => void): Column<ProductRow>[] => [
   { key: 'name', header: 'מוצר', primary: true, sortValue: (p) => p.name, render: (p) => p.name },
-  { key: 'grade', header: 'דרגה', sortValue: (p) => p.grade ?? '', render: (p) => (p.grade ? GRADE_LABELS[p.grade] : '-') },
-  { key: 'moisture', header: 'יבש / רטוב', sortValue: (p) => p.moisture, render: (p) => MOISTURE_LABELS[p.moisture] },
+  { key: 'grade', header: 'דרגה', sortValue: (p) => p.grade ?? '', render: (p) => (p.grade ? gradeLabel(p.grade) : '-') },
   {
-    key: 'moistureEdit',
+    key: 'carryOver',
+    header: 'עובר לעונה הבא?',
+    sortValue: (p) => Number(p.carryOver),
+    render: (p) => (
+      <>
+        <span className="badge">{p.carryOver ? 'כן' : 'לא'}</span>{' '}
+        <span className="help" title={carryOverHelp}>?</span>
+      </>
+    ),
+  },
+  {
+    key: 'carryOverEdit',
     header: 'שינוי',
-    render: (p) => {
-      const next = p.moisture === Moisture.Dry ? Moisture.Wet : Moisture.Dry;
-      return <button type="button" className="secondary" onClick={() => onChange(p.id, next)}>{`סמן כ${MOISTURE_LABELS[next]}`}</button>;
-    },
+    render: (p) => (
+      <button type="button" className="secondary" onClick={() => onChange(p.id, !p.carryOver)}>
+        {p.carryOver ? 'סמן שלא עובר' : 'סמן שעובר'}
+      </button>
+    ),
   },
   {
     key: 'buyers',
@@ -24,6 +37,6 @@ const productColumns = (onChange: (id: number, moisture: Moisture) => void, onBu
   { key: 'price', header: 'מחיר ליחידה', sortValue: (p) => p.basePrice, render: (p) => formatMoney(p.basePrice) },
 ];
 
-export function ProductTable({ products, onChangeMoisture, onBuyers }: { products: ProductRow[]; onChangeMoisture: (id: number, moisture: Moisture) => void; onBuyers: (id: number) => void }) {
-  return <DataTable columns={productColumns(onChangeMoisture, onBuyers)} rows={products} rowKey={(p) => p.id} emptyText="עדיין אין מוצרים בעונה הזו" />;
+export function ProductTable({ products, onChangeCarryOver, onBuyers }: { products: ProductRow[]; onChangeCarryOver: (id: number, carryOver: boolean) => void; onBuyers: (id: number) => void }) {
+  return <DataTable columns={productColumns(onChangeCarryOver, onBuyers)} rows={products} rowKey={(p) => p.id} emptyText="עדיין אין מוצרים בעונה הזו" />;
 }
