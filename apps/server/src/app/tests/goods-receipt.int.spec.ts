@@ -4,6 +4,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { buildDataSourceOptions } from '../database/data-source';
+import { CategoryController } from '../Category/Control/Category.controll';
+import { CategoryDal } from '../Category/Dal/Category.dal';
+import { CategoryService } from '../Category/Service/Category.servise';
+import { AuthController } from '../Auth/Control/Auth.controll';
+import { AuthDal } from '../Auth/Dal/Auth.dal';
+import { AuthMiddleware } from '../Auth/Helpers/Auth.middleware';
+import { signSession } from '../Auth/Helpers/Auth.helpers';
+import { AuthService } from '../Auth/Service/Auth.servise';
 import { SeedService } from '../database/seed.service';
 import { ALL_ENTITIES } from '../entities/entities';
 import { CustomerController } from '../Customer/Control/Customer.controll';
@@ -52,7 +60,10 @@ d('API מול PostgreSQL', () => {
     fetch(`${base}/goods-receipts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const inventory = async (seasonId: number) => (await fetch(`${base}/inventory?seasonId=${seasonId}`)).json();
 
+  const realFetch = globalThis.fetch;
+
   beforeAll(async () => {
+    process.env['AUTH_SECRET'] = 'test-secret-test-secret-test-secret-12';
     const c = new Client({ connectionString: url });
     await c.connect();
     await c.query(`CREATE SCHEMA "${schema}"`);
@@ -62,21 +73,26 @@ d('API מול PostgreSQL', () => {
         TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
-      controllers: [ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+      controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
       providers: [
-        ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
+        AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
         InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
       ],
     }).compile();
     app = mod.createNestApplication();
+    const guard = new AuthMiddleware();
+    app.use((req: never, res: never, next: never) => guard.use(req, res, next));
     await app.init();
-    await mod.get(SeedService).seed();
+    await mod.get(SeedService).seed(1);
+    globalThis.fetch = ((url: RequestInfo | URL, init?: RequestInit) =>
+      realFetch(url, { ...init, headers: { cookie: `sid=${signSession(1)}`, ...(init?.headers as Record<string, string>) } })) as typeof fetch;
     await app.listen(0);
     base = await app.getUrl();
   }, 60000);
 
   afterAll(async () => {
+    globalThis.fetch = realFetch;
     await app?.get(DataSource).destroy();
     await app?.close();
     const c = new Client({ connectionString: url });
@@ -91,7 +107,7 @@ d('API מול PostgreSQL', () => {
   });
 
   it('seed רץ פעם אחת בלבד', async () => {
-    expect(await app.get(SeedService).seed()).toBe(false);
+    expect(await app.get(SeedService).seed(1)).toBe(false);
     expect((await inventory(1)).length).toBe(6);
   });
 
@@ -184,11 +200,11 @@ d('API מול PostgreSQL', () => {
 
     it('היתרה = מכירות לפי מחיר בפועל פחות תשלומים, בכל העונות', async () => {
       const ds = app.get(DataSource);
-      const [{ id: customerId }] = await ds.query(`INSERT INTO customer (name) VALUES ('לקוח יתרה') RETURNING id`);
+      const [{ id: customerId }] = await ds.query(`INSERT INTO customer (name,"userId") VALUES ('לקוח יתרה',1) RETURNING id`);
       const [box] = await ds.query(`SELECT b.id, p."basePrice" FROM box b JOIN product p ON p.id = b."productId" WHERE b."seasonId" = 1 LIMIT 1`);
-      await ds.query(`INSERT INTO sale ("seasonId","customerId","boxId","mode",quantity) VALUES (1,$1,$2,'on_spot',2)`, [customerId, box.id]);
-      await ds.query(`INSERT INTO sale ("seasonId","customerId","boxId","mode",quantity,"overridePrice") VALUES (1,$1,$2,'on_credit',1,10)`, [customerId, box.id]);
-      await ds.query(`INSERT INTO payment (direction,"customerId",amount,"paidAt") VALUES ('from_customer',$1,50,'2026-09-30')`, [customerId]);
+      await ds.query(`INSERT INTO sale ("userId","seasonId","customerId","boxId","mode",quantity) VALUES (1,1,$1,$2,'on_spot',2)`, [customerId, box.id]);
+      await ds.query(`INSERT INTO sale ("userId","seasonId","customerId","boxId","mode",quantity,"overridePrice") VALUES (1,1,$1,$2,'on_credit',1,10)`, [customerId, box.id]);
+      await ds.query(`INSERT INTO payment ("userId",direction,"customerId",amount,"paidAt") VALUES (1,'from_customer',$1,50,'2026-09-30')`, [customerId]);
       const expected = 2 * Number(box.basePrice) + 10 - 50;
       const found = (await listCustomers()).find((c: { id: number }) => c.id === customerId);
       expect(found.balance).toBe(expected);
@@ -464,6 +480,101 @@ d('API מול PostgreSQL', () => {
     });
   });
 
+  describe('ריבוי משתמשים ובידוד', () => {
+    const json = { 'content-type': 'application/json' };
+    let cookieB = '';
+    const asB = (path: string, init: RequestInit = {}) =>
+      fetch(`${base}${path}`, { ...init, headers: { ...json, cookie: cookieB, ...(init.headers as Record<string, string>) } });
+    const anon = (path: string, init: RequestInit = {}) =>
+      fetch(`${base}${path}`, { ...init, headers: { ...json, cookie: '', ...(init.headers as Record<string, string>) } });
+    const FORBIDDEN_TEXT = ['אתרוג', 'משה כהן', 'מטעי הגליל', 'מצה', 'לקוח יתרה'];
+
+    it('בלי התחברות כל נתיב חוץ מהרשמה וכניסה מחזיר 401', async () => {
+      for (const path of ['/seasons', '/customers', '/summary?seasonId=1', '/auth/me', '/categories']) expect((await anon(path)).status).toBe(401);
+      expect((await anon('/seasons', { method: 'POST', body: '{}' })).status).toBe(401);
+    });
+
+    it('הרשמה: סיסמה קצרה ואימייל לא תקין נדחים, כפילות 409, ומתחיל ריק', async () => {
+      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '123' }) })).status).toBe(400);
+      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'nope', password: '12345678' }) })).status).toBe(400);
+      const ok = await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'B@Test.local', password: '12345678' }) });
+      expect(ok.status).toBe(201);
+      expect(ok.headers.get('set-cookie')).toMatch(/sid=.+HttpOnly.+SameSite=Lax/);
+      cookieB = (ok.headers.get('set-cookie') ?? '').split(';')[0];
+      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '87654321' }) })).status).toBe(409);
+      expect(await (await asB('/auth/me')).json()).toMatchObject({ email: 'b@test.local' });
+      for (const path of ['/seasons', '/customers', '/suppliers', '/categories', '/payments']) expect(await (await asB(path)).json()).toEqual([]);
+    });
+
+    it('כניסה: סיסמה שגויה 401, נכונה מחזירה עוגייה, ואחרי ניסיונות רבים החשבון ננעל', async () => {
+      const login = (password: string) => anon('/auth/login', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password }) });
+      expect((await login('wrong-password')).status).toBe(401);
+      expect((await login('12345678')).headers.get('set-cookie')).toContain('sid=');
+      for (let i = 0; i < 8; i += 1) await login('wrong-password');
+      expect((await login('12345678')).status).toBe(429);
+      await app.get(DataSource).query(`UPDATE app_user SET "failedAttempts" = 0, "lockedUntil" = NULL WHERE email = 'b@test.local'`);
+    });
+
+    it('עוגייה מזויפת או פגה לא מתקבלת', async () => {
+      const [payload] = cookieB.replace('sid=', '').split('.');
+      expect((await anon('/auth/me', { headers: { cookie: `sid=${payload}.forged` } })).status).toBe(401);
+      expect((await anon('/auth/me', { headers: { cookie: `sid=${signSession(1, Date.now() - 20 * 24 * 3600 * 1000)}` } })).status).toBe(401);
+    });
+
+    it('משתמש ב לא רואה שום נתון של משתמש א בשום נתיב קריאה', async () => {
+      const paths = [
+        '/seasons', '/customers', '/suppliers', '/categories', '/payments', '/payments/due-checks', '/payments/settlements',
+        '/products?seasonId=1', '/inventory?seasonId=1', '/sales?seasonId=1', '/expenses?seasonId=1', '/expenses/carry-over?seasonId=1',
+        '/expenses/reminders?seasonId=1', '/goods-receipts?seasonId=1', '/summary?seasonId=1', '/closing?seasonId=1', '/customers/1/last-season-report?seasonId=1',
+      ];
+      for (const path of paths) {
+        const res = await asB(path);
+        const text = await res.text();
+        for (const word of FORBIDDEN_TEXT) expect({ path, leaked: text.includes(word) }).toEqual({ path, leaked: false });
+        if (res.status === 200) expect({ path, body: text.replace(/[\s"\[\]{}:,0-9a-zA-Z_.-]/g, '') }).toEqual({ path, body: '' });
+      }
+    });
+
+    it('משתמש ב לא יכול לשנות או ליצור רשומות שמפנות לנתונים של משתמש א', async () => {
+      const before = await (await fetch(`${base}/summary?seasonId=1`)).json();
+      const inventoryBefore = await (await fetch(`${base}/inventory?seasonId=1`)).json();
+      const attempts: [string, string, unknown][] = [
+        ['PATCH', '/products/1', { moisture: 'dry' }],
+        ['PATCH', '/sales/1/pickup', {}],
+        ['DELETE', '/sales/1', undefined],
+        ['PATCH', '/payments/1/redeem', {}],
+        ['POST', '/closing', { seasonId: 1, boxIds: [1, 2] }],
+        ['POST', '/expenses', { seasonId: 1, description: 'הוצאה זרה', amount: 5, spentAt: '2026-09-01' }],
+        ['POST', '/sales', { seasonId: 1, customerId: 1, mode: 'on_spot', lines: [{ boxId: 1 }] }],
+        ['POST', '/payments', { customerId: 1, amount: 5, paidAt: '2026-09-01' }],
+        ['POST', '/payments/supplier', { supplierId: 1, amount: 5, paidAt: '2026-09-01' }],
+        ['POST', '/products', { seasonId: 1, supplierId: 1, name: 'מוצר זר', moisture: 'wet', basePrice: 3 }],
+        ['POST', '/goods-receipts', { seasonId: 1, supplierId: 1, type: 'regular', unitCost: 1, receivedAt: '2026-09-01', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 1 }] }],
+        ['POST', '/seasons', { categoryId: 1, year: 2031, startDate: '2031-09-01', endDate: '2031-10-01' }],
+      ];
+      for (const [method, path, body] of attempts) {
+        const res = await asB(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+        expect({ method, path, ok: res.status < 300 }).toEqual({ method, path, ok: false });
+      }
+      expect(await (await fetch(`${base}/summary?seasonId=1`)).json()).toEqual(before);
+      expect(await (await fetch(`${base}/inventory?seasonId=1`)).json()).toEqual(inventoryBefore);
+    });
+
+    it('כל משתמש יוצר קטגוריה ועונה משלו, ואותו שם ושנה אצל שניים לא מתנגשים', async () => {
+      const cat = await asB('/categories', { method: 'POST', body: JSON.stringify({ name: 'ארבעת המינים' }) });
+      expect(cat.status).toBe(201);
+      const categoryId = (await cat.json()).id;
+      expect((await asB('/categories', { method: 'POST', body: JSON.stringify({ name: 'ארבעת המינים' }) })).status).toBe(409);
+      const season = await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2026, startDate: '2026-09-01', endDate: '2026-10-10' }) });
+      expect(season.status).toBe(201);
+      expect(await season.json()).toMatchObject({ name: 'ארבעת המינים 2026', active: true });
+      expect((await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2026, startDate: '2026-09-01', endDate: '2026-10-10' }) })).status).toBe(409);
+      expect((await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2027, startDate: '2027-10-01', endDate: '2027-09-01' }) })).status).toBe(400);
+      expect((await (await asB('/seasons')).json()).length).toBe(1);
+      expect((await (await fetch(`${base}/seasons`)).json()).length).toBe(2);
+    });
+  });
+
   describe('סגירת עונה', () => {
     const json = { 'content-type': 'application/json' };
     const proposal = async () => {
@@ -538,10 +649,10 @@ d('API מול PostgreSQL', () => {
     it('מחזיר את מכירות העונה של השנה הקודמת באותה קטגוריה, ולא את העונה הנוכחית', async () => {
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח דו"ח' }) })).json()).id as number;
       const ds = app.get(DataSource);
-      await ds.query(`INSERT INTO season ("categoryId", year, name, "startDate", "endDate", active) SELECT "categoryId", year - 1, 'ארבעת המינים 2025', '2025-09-01', '2025-10-10', false FROM season WHERE id = 1`);
+      await ds.query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) SELECT 1, "categoryId", year - 1, 'ארבעת המינים 2025', '2025-09-01', '2025-10-10', false FROM season WHERE id = 1`);
       const [{ id: lastSeasonId }] = await ds.query(`SELECT id FROM season WHERE name = 'ארבעת המינים 2025'`);
-      const [{ id: boxId }] = await ds.query(`INSERT INTO box ("seasonId", "productId", "goodsReceiptId", "itemCount") SELECT ${lastSeasonId}, "productId", "goodsReceiptId", 10 FROM box WHERE "seasonId" = 1 LIMIT 1 RETURNING id`);
-      await ds.query(`INSERT INTO sale ("seasonId", "customerId", "boxId", mode, quantity, "overridePrice", "pickedUp", "createdAt") VALUES (${lastSeasonId}, ${customerId}, ${boxId}, 'on_spot', 10, 7, true, '2025-09-20')`);
+      const [{ id: boxId }] = await ds.query(`INSERT INTO box ("userId", "seasonId", "productId", "goodsReceiptId", "itemCount") SELECT 1, ${lastSeasonId}, "productId", "goodsReceiptId", 10 FROM box WHERE "seasonId" = 1 LIMIT 1 RETURNING id`);
+      await ds.query(`INSERT INTO sale ("userId", "seasonId", "customerId", "boxId", mode, quantity, "overridePrice", "pickedUp", "createdAt") VALUES (1, ${lastSeasonId}, ${customerId}, ${boxId}, 'on_spot', 10, 7, true, '2025-09-20')`);
 
       const res = await report(customerId, 1);
       expect(res.status).toBe(200);
@@ -577,7 +688,7 @@ d('API מול PostgreSQL', () => {
     });
 
     it('העברה לעונה חדשה: מציע הוצאות מהעונה הקודמת, מעביר רק מה שאושר, בתאריך שנה קדימה, ולא מציע שוב', async () => {
-      await ds().query(`INSERT INTO season ("categoryId", year, name, "startDate", "endDate", active) VALUES (2, 2025, 'מצות 2025', '2025-02-15', '2025-04-05', false)`);
+      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2025, 'מצות 2025', '2025-02-15', '2025-04-05', false)`);
       const [{ id: oldId }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2025'`);
       const car = await (await postJson('/expenses', { seasonId: oldId, description: 'השכרת רכב', amount: 1200, spentAt: '2025-03-20' })).json();
       const hall = await (await postJson('/expenses', { seasonId: oldId, description: 'פרסום', amount: 300, spentAt: '2025-03-01' })).json();
@@ -598,14 +709,14 @@ d('API מול PostgreSQL', () => {
     });
 
     it('בלי עונה קודמת אין הצעה ואין תזכורות', async () => {
-      await ds().query(`INSERT INTO season ("categoryId", year, name, "startDate", "endDate", active) VALUES (2, 2010, 'מצות 2010', '2010-02-15', '2010-04-05', false)`);
+      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2010, 'מצות 2010', '2010-02-15', '2010-04-05', false)`);
       const [{ id }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2010'`);
       expect(await (await fetch(`${base}/expenses/carry-over?seasonId=${id}`)).json()).toEqual({ items: [] });
       expect(await (await fetch(`${base}/expenses/reminders?seasonId=${id}`)).json()).toEqual([]);
     });
 
     it('תזכורת להוצאה מהעונה הקודמת שתאריכה (בעוד שנה) בתוך שבועיים', async () => {
-      await ds().query(`INSERT INTO season ("categoryId", year, name, "startDate", "endDate", active) VALUES (2, 2027, 'מצות 2027', '2027-02-15', '2027-04-05', false)`);
+      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2027, 'מצות 2027', '2027-02-15', '2027-04-05', false)`);
       const [{ id: nextId }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2027'`);
       const soon = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
       const lastYear = `${Number(soon.slice(0, 4)) - 1}${soon.slice(4)}`;

@@ -1,8 +1,14 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { buildDataSourceOptions } from './database/data-source';
-import { SeedService } from './database/seed.service';
 import { ALL_ENTITIES } from './entities/entities';
+import { AuthController } from './Auth/Control/Auth.controll';
+import { AuthDal } from './Auth/Dal/Auth.dal';
+import { AuthMiddleware } from './Auth/Helpers/Auth.middleware';
+import { AuthService } from './Auth/Service/Auth.servise';
+import { CategoryController } from './Category/Control/Category.controll';
+import { CategoryDal } from './Category/Dal/Category.dal';
+import { CategoryService } from './Category/Service/Category.servise';
 import { CustomerController } from './Customer/Control/Customer.controll';
 import { CustomerDal } from './Customer/Dal/Customer.dal';
 import { CustomerService } from './Customer/Service/Customer.servise';
@@ -39,11 +45,15 @@ import { SupplierService } from './Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+  controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
   providers: [
-    ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
+    AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
-    InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
+    InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(AuthMiddleware).forRoutes('*');
+  }
+}

@@ -381,3 +381,29 @@ export interface ClosingResult {
   spoilageLoss: number;
   nextSeasonName?: string;
 }
+
+export interface Credentials {
+  email: string;
+  password: string;
+}
+
+export interface AuthUser {
+  id: number;
+  email: string;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+}
+
+export interface CreateCategoryInput {
+  name: string;
+}
+
+export interface CreateSeasonInput {
+  categoryId: number;
+  year: number;
+  startDate: string;
+  endDate: string;
+}

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Season } from '@seasonal-manager/shared-types';
+import { AuthUser, Season } from '@seasonal-manager/shared-types';
+import { useAuth } from './Auth/Control/Auth.controll';
+import { AuthPage } from './Auth/View/AuthPage';
+import { saveSeason } from './Season/Helpers/Season.helpers';
 import { useSeasonSession } from './Season/Control/Season.controll';
 import { ORDERS_PATH, SALES_PATH, SALE_PATH } from './Sale/Route/Sale.route';
 import { formatMoney } from './Shared/Helpers/Money.helpers';
@@ -16,7 +19,7 @@ import { INVENTORY_PATH } from './Inventory/Route/Inventory.route';
 import { SEASON_PATH } from './Season/Route/Season.route';
 import { AppRoutes } from './Shared/AppRoutes';
 
-export function App() {
+export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
   const { season, choose } = useSeasonSession();
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
@@ -31,6 +34,10 @@ export function App() {
     <>
       <header className="app-header">
         <span>ניהול עסק</span>
+        <span className="current-season">
+          {user.email}
+          <button className="link" onClick={onSignOut}>התנתק</button>
+        </span>
         {season && (
           <span className="current-season">
             {season.name}
@@ -66,6 +73,15 @@ export function App() {
       </main>
     </>
   );
+}
+
+export function App() {
+  const { user, setUser, signOut } = useAuth();
+  if (user === undefined) return <div className="status">טוען...</div>;
+  if (user === null) {
+    return <AuthPage onAuthenticated={(u) => { saveSeason(null); setUser(u); }} />;
+  }
+  return <Workspace key={user.id} user={user} onSignOut={() => { saveSeason(null); signOut(); }} />;
 }
 
 export default App;

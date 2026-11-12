@@ -3,28 +3,29 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { BoxEntity, GoodsReceiptEntity, ProductEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
 import { chunk } from '../Helpers/GoodsReceipt.helpers';
+import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 export class ReceiptTx {
   constructor(private readonly m: EntityManager) {}
 
   findSeason(id: number) {
-    return this.m.findOne(SeasonEntity, { where: { id } });
+    return this.m.findOne(SeasonEntity, { where: { id, userId: currentUserId() } });
   }
 
   supplierExists(id: number) {
-    return this.m.exists(SupplierEntity, { where: { id } });
+    return this.m.exists(SupplierEntity, { where: { id, userId: currentUserId() } });
   }
 
   findProducts(ids: number[]) {
-    return this.m.find(ProductEntity, { where: ids.map((id) => ({ id })) });
+    return this.m.find(ProductEntity, { where: ids.map((id) => ({ id, userId: currentUserId() })) });
   }
 
   saveReceipt(record: Partial<GoodsReceiptEntity>) {
-    return this.m.save(GoodsReceiptEntity, record);
+    return this.m.save(GoodsReceiptEntity, { ...record, userId: currentUserId() });
   }
 
   async insertBoxes(boxes: Partial<BoxEntity>[]) {
-    for (const part of chunk(boxes)) await this.m.insert(BoxEntity, part);
+    for (const part of chunk(boxes)) await this.m.insert(BoxEntity, part.map((box) => ({ ...box, userId: currentUserId() })));
   }
 }
 
@@ -37,11 +38,11 @@ export class GoodsReceiptDal {
   ) {}
 
   findBySeason(seasonId: number) {
-    return this.receipts.find({ where: { seasonId }, relations: { supplier: true }, order: { receivedAt: 'DESC', id: 'DESC' } });
+    return this.receipts.find({ where: { seasonId, userId: currentUserId() }, relations: { supplier: true }, order: { receivedAt: 'DESC', id: 'DESC' } });
   }
 
   boxesBySeason(seasonId: number) {
-    return this.boxes.find({ where: { seasonId }, select: { id: true, goodsReceiptId: true, itemCount: true } });
+    return this.boxes.find({ where: { seasonId, userId: currentUserId() }, select: { id: true, goodsReceiptId: true, itemCount: true } });
   }
 
   transaction<T>(work: (tx: ReceiptTx) => Promise<T>): Promise<T> {

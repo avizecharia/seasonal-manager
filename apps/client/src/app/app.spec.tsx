@@ -1,13 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import App from './app';
+import { Workspace } from './app';
 
 const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
 
 function mount(path: string) {
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL) =>
     new Response(JSON.stringify(String(url).includes('seasons') ? [season] : []))) as unknown as typeof fetch;
-  render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[path]}><Workspace user={{ id: 1, email: 'a@test.local' }} onSignOut={() => undefined} /></MemoryRouter>);
 }
 
 describe('App routing', () => {

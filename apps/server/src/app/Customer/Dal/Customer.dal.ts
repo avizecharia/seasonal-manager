@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { CreateCustomerInput } from '@seasonal-manager/shared-types';
 import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { CustomerTotals } from '../Helpers/Customer.helpers';
+import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 @Injectable()
 export class CustomerDal {
@@ -15,28 +16,28 @@ export class CustomerDal {
   ) {}
 
   findAll() {
-    return this.customers.find({ order: { name: 'ASC' } });
+    return this.customers.find({ where: { userId: currentUserId() }, order: { name: 'ASC' } });
   }
 
   findById(id: number) {
-    return this.customers.findOneBy({ id });
+    return this.customers.findOneBy({ id, userId: currentUserId() });
   }
 
   async findPreviousSeason(seasonId: number) {
-    const current = await this.seasons.findOneBy({ id: seasonId });
-    return current ? this.seasons.findOneBy({ categoryId: current.categoryId, year: current.year - 1 }) : null;
+    const current = await this.seasons.findOneBy({ id: seasonId, userId: currentUserId() });
+    return current ? this.seasons.findOneBy({ categoryId: current.categoryId, year: current.year - 1, userId: currentUserId() }) : null;
   }
 
   findSales(customerId: number, seasonId: number) {
     return this.sales.find({
-      where: { customerId, seasonId },
+      where: { customerId, seasonId, userId: currentUserId() },
       relations: { customer: true, box: { product: true } },
       order: { createdAt: 'ASC', id: 'ASC' },
     });
   }
 
   create(input: CreateCustomerInput) {
-    return this.customers.save(this.customers.create({ name: input.name, phone: input.phone ?? null }));
+    return this.customers.save(this.customers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null }));
   }
 
   async salesTotals(): Promise<CustomerTotals[]> {
@@ -44,6 +45,7 @@ export class CustomerDal {
       .createQueryBuilder('sale')
       .innerJoin('sale.box', 'box')
       .innerJoin('box.product', 'product')
+      .where('sale.userId = :uid', { uid: currentUserId() })
       .select('sale.customerId', 'customerId')
       .addSelect('SUM(sale.quantity * COALESCE(sale.overridePrice, product.basePrice))', 'total')
       .groupBy('sale.customerId')
@@ -56,7 +58,7 @@ export class CustomerDal {
       .createQueryBuilder('payment')
       .select('payment.customerId', 'customerId')
       .addSelect('SUM(payment.amount)', 'total')
-      .where("payment.direction = 'from_customer'");
+      .where("payment.direction = 'from_customer' AND payment.userId = :uid", { uid: currentUserId() });
     if (scope === 'pending') query.andWhere('payment.dueDate IS NOT NULL AND payment.redeemedAt IS NULL');
     else query.andWhere('(payment.dueDate IS NULL OR payment.redeemedAt IS NOT NULL)');
     const rows = await query.groupBy('payment.customerId').getRawMany();
