@@ -1,7 +1,7 @@
 import { Season } from '@seasonal-manager/shared-types';
 import { ComboBox } from '../../Shared/Components/ui/combobox';
 import { useProductForm } from '../Control/Product.controll';
-import { GRADE_OPTIONS, SPECIES_OPTIONS } from '../Helpers/Product.helpers';
+import { GRADE_OPTIONS, MOISTURE_OPTIONS, SPECIES_OPTIONS } from '../Helpers/Product.helpers';
 
 export function ProductForm({ season, onCreated }: { season: Season; onCreated: () => void }) {
   const { suppliers, loadError, values, errors, saving, setField, submit } = useProductForm(season, onCreated);
@@ -43,6 +43,16 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
         getLabel={(o) => o.label}
         onSelect={(o) => setField('grade', o.value)}
         onClear={() => setField('grade', '')}
+      />
+      <ComboBox
+        label="יבש / רטוב"
+        placeholder="הקלד או בחר..."
+        items={MOISTURE_OPTIONS}
+        selectedKey={values.moisture}
+        getKey={(o) => o.value}
+        getLabel={(o) => o.label}
+        onSelect={(o) => setField('moisture', o.value)}
+        onClear={() => setField('moisture', '')}
       />
       <label>מחיר ליחידה (₪)
         <input inputMode="decimal" value={values.basePrice} onChange={(e) => setField('basePrice', e.target.value)} />

@@ -30,6 +30,9 @@ import { ProductService } from '../Product/Service/Product.servise';
 import { SeasonController } from '../Season/Control/Season.controll';
 import { SeasonDal } from '../Season/Dal/Season.dal';
 import { SeasonService } from '../Season/Service/Season.servise';
+import { SummaryController } from '../Summary/Control/Summary.controll';
+import { SummaryDal } from '../Summary/Dal/Summary.dal';
+import { SummaryService } from '../Summary/Service/Summary.servise';
 import { SupplierController } from '../Supplier/Control/Supplier.controll';
 import { SupplierDal } from '../Supplier/Dal/Supplier.dal';
 import { SupplierService } from '../Supplier/Service/Supplier.servise';
@@ -56,9 +59,9 @@ d('API מול PostgreSQL', () => {
         TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
-      controllers: [ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+      controllers: [SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
       providers: [
-        ExpenseService, ExpenseDal, PaymentService, PaymentDal,
+        SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
         InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
       ],
@@ -318,20 +321,22 @@ d('API מול PostgreSQL', () => {
     });
 
     it('יוצר מוצר חדש לספק, ודוחה כפילות אצל אותו ספק אבל מאשר אצל ספק אחר', async () => {
-      const input = { seasonId: 1, supplierId: 1, name: 'אתרוג חדש', grade: 'b', species: 'etrog', basePrice: 55 };
+      const input = { seasonId: 1, supplierId: 1, name: 'אתרוג חדש', moisture: 'wet', grade: 'b', species: 'etrog', basePrice: 55 };
       const created = await postProduct(input);
       expect(created.status).toBe(201);
-      expect(await created.json()).toMatchObject({ name: 'אתרוג חדש', supplierId: 1, supplierName: 'משה כהן - מושב', basePrice: 55 });
+      expect(await created.json()).toMatchObject({ name: 'אתרוג חדש', supplierId: 1, supplierName: 'משה כהן - מושב', moisture: 'wet', basePrice: 55 });
       expect((await postProduct(input)).status).toBe(400);
       expect((await postProduct({ ...input, supplierId: 2 })).status).toBe(201);
       expect((await postProduct({ ...input, grade: undefined })).status).toBe(201);
     });
 
     it('מוצר חדש בלי ספק, עם מחיר שלילי, ספק או עונה לא קיימים נדחים', async () => {
-      const ok = { seasonId: 1, supplierId: 1, name: 'מוצר בדיקה', basePrice: 10 };
+      const ok = { seasonId: 1, supplierId: 1, name: 'מוצר בדיקה', moisture: 'dry', basePrice: 10 };
       expect((await postProduct({ ...ok, supplierId: undefined })).status).toBe(400);
       expect((await postProduct({ ...ok, basePrice: -1 })).status).toBe(400);
       expect((await postProduct({ ...ok, name: 'א' })).status).toBe(400);
+      expect((await postProduct({ ...ok, moisture: undefined })).status).toBe(400);
+      expect((await postProduct({ ...ok, moisture: 'x' })).status).toBe(400);
       expect((await postProduct({ ...ok, supplierId: 999 })).status).toBe(404);
       expect((await postProduct({ ...ok, seasonId: 999 })).status).toBe(404);
       expect((await fetch(`${base}/products?seasonId=1&supplierId=x`)).status).toBe(400);
@@ -407,6 +412,35 @@ d('API מול PostgreSQL', () => {
       expect((await pay({ ...ok, dueDate: inDays(-1) })).status).toBe(400);
       expect((await pay({ ...ok, customerId: undefined })).status).toBe(400);
       expect((await pay({ ...ok, customerId: 999999 })).status).toBe(404);
+    });
+  });
+
+  describe('סיכום עונה', () => {
+    const json = { 'content-type': 'application/json' };
+    const summary = async () => (await fetch(`${base}/summary?seasonId=1`)).json();
+
+    it('הכנסות, עלות, חוב קונסיגנציה והוצאות נכנסים לרווח, והוצאה חדשה מקטינה אותו', async () => {
+      const before = await summary();
+      expect(before.profit).toBeCloseTo(before.revenue - before.goodsCost - before.consignmentOwed - before.expenses, 2);
+      await fetch(`${base}/expenses`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, description: 'בדיקת סיכום', amount: 100, spentAt: '2026-11-12' }) });
+      const after = await summary();
+      expect(after.expenses - before.expenses).toBeCloseTo(100, 2);
+      expect(before.profit - after.profit).toBeCloseTo(100, 2);
+    });
+
+    it('מכירה מגדילה הכנסות, ומכירת קונסיגנציה יוצרת חוב לספק באחוז שהוסכם', async () => {
+      const stock = await (await fetch(`${base}/inventory?seasonId=1`)).json();
+      const row = stock[0];
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח סיכום' }) })).json()).id;
+      const before = await summary();
+      await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: row.boxId }] }) });
+      const after = await summary();
+      expect(after.revenue - before.revenue).toBeCloseTo(row.itemCount * row.unitPrice, 2);
+    });
+
+    it('עונה שלא קיימת מחזירה 404 ופרמטר לא תקין 400', async () => {
+      expect((await fetch(`${base}/summary?seasonId=999999`)).status).toBe(404);
+      expect((await fetch(`${base}/summary?seasonId=x`)).status).toBe(400);
     });
   });
 

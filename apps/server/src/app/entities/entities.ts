@@ -1,5 +1,5 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
-import { Grade, GoodsType, PaymentDirection, SaleMode, Species } from '@seasonal-manager/shared-types';
+import { Grade, GoodsType, Moisture, PaymentDirection, SaleMode, Species } from '@seasonal-manager/shared-types';
 
 const num: ValueTransformer = {
   to: (v?: number | null) => v,
@@ -41,6 +41,7 @@ export class ProductEntity {
   @Column() name!: string;
   @Column({ type: 'varchar', nullable: true }) species?: Species | null;
   @Column({ type: 'varchar', nullable: true }) grade?: Grade | null;
+  @Column({ type: 'varchar', default: Moisture.Wet }) moisture!: Moisture;
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) basePrice!: number;
 }
 

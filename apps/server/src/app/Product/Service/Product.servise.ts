@@ -22,7 +22,7 @@ export class ProductService {
     const identity = { categoryId: season.categoryId, supplierId: input.supplierId, name: input.name, species: input.species, grade: input.grade };
     if (await this.dal.existsSame(identity)) throw new BadRequestException('המוצר כבר קיים אצל הספק הזה');
 
-    const saved = await this.dal.create({ ...identity, basePrice: input.basePrice });
+    const saved = await this.dal.create({ ...identity, moisture: input.moisture, basePrice: input.basePrice });
     return toProductRow(await this.dal.findWithSupplier(saved.id));
   }
 }

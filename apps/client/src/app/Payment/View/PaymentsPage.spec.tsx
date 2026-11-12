@@ -31,7 +31,7 @@ describe('PaymentsPage', () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { method?: string }) => {
       calls.push(`${init?.method ?? 'GET'} ${url}`);
-      return new Response(url.includes('/payments') && !init?.method ? JSON.stringify(existing) : '[]', { status: init?.method === 'PATCH' ? 204 : 200 });
+      return new Response(url.includes('/payments') && !init?.method ? JSON.stringify(existing) : '[]', { status: 200 });
     }));
     render(<PaymentsPage />);
     const buttons = await screen.findAllByText('סמן כנפרע');

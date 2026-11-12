@@ -13,6 +13,11 @@ export enum Grade {
   Regular = 'regular',
 }
 
+export enum Moisture {
+  Dry = 'dry',
+  Wet = 'wet',
+}
+
 export enum GoodsType {
   Regular = 'regular',
   Consignment = 'consignment',
@@ -57,6 +62,7 @@ export interface Product {
   name: string;
   species?: Species;
   grade?: Grade;
+  moisture: Moisture;
   basePrice: number;
 }
 
@@ -70,6 +76,7 @@ export interface CreateProductInput {
   name: string;
   species?: Species;
   grade?: Grade;
+  moisture: Moisture;
   basePrice: number;
 }
 
@@ -227,6 +234,11 @@ export interface InventoryRow {
   supplierName: string;
 }
 
+export const MOISTURE_LABELS: Record<Moisture, string> = {
+  [Moisture.Dry]: 'יבש',
+  [Moisture.Wet]: 'רטוב',
+};
+
 export const SPECIES_LABELS: Record<Species, string> = {
   [Species.Etrog]: 'אתרוג',
   [Species.Lulav]: 'לולב',
@@ -310,4 +322,13 @@ export interface DueCheck {
   amount: number;
   dueDate: string;
   daysLeft: number;
+}
+
+export interface SeasonSummary {
+  seasonId: number;
+  revenue: number;
+  goodsCost: number;
+  consignmentOwed: number;
+  expenses: number;
+  profit: number;
 }

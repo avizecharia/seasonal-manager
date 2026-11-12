@@ -78,3 +78,10 @@ section > .form { margin-top: 16px; }
 
 .alerts { display: grid; gap: 8px; margin-bottom: 12px; }
 .alert { background: #fff4d6; border: 1px solid #e6c55c; color: #6b4e00; border-radius: 8px; padding: 10px 14px; }
+
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.summary-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.summary-card.total { border-color: var(--green); border-width: 2px; }
+.summary-card.total.negative .summary-amount { color: #b00020; }
+.summary-label { color: #555; margin-bottom: 6px; }
+.summary-amount { font-size: 1.6rem; font-weight: 700; }

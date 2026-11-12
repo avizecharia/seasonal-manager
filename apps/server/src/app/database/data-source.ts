@@ -3,10 +3,11 @@ import { ALL_ENTITIES } from '../entities/entities';
 import { InitialSchema1731340800000 } from './1731340800000-InitialSchema';
 
 import { ProductBelongsToSupplier1731427200000 } from './1731427200000-ProductBelongsToSupplier';
+import { AddProductMoisture1731607200000 } from './1731607200000-AddProductMoisture';
 import { AddPaymentRedeemedAt1731600000000 } from './1731600000000-AddPaymentRedeemedAt';
 import { CreateExpense1731513600000 } from './1731513600000-CreateExpense';
 
-export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000];
+export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000];
 
 export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
   const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, migrationsRun: true, synchronize: false };

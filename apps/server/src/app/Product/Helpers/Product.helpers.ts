@@ -9,5 +9,6 @@ export const toProductRow = (product: ProductEntity): ProductRow => ({
   name: product.name,
   species: product.species ?? undefined,
   grade: product.grade ?? undefined,
+  moisture: product.moisture,
   basePrice: product.basePrice,
 });
