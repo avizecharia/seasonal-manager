@@ -1,18 +1,27 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreatePaymentInput, PaymentDirection } from '@seasonal-manager/shared-types';
-import { CustomerEntity, PaymentEntity } from '../../entities/entities';
+import { CreatePaymentInput, CreateSupplierPaymentInput, PaymentDirection } from '@seasonal-manager/shared-types';
+import { CustomerEntity, PaymentEntity, SupplierEntity } from '../../entities/entities';
 
 @Injectable()
 export class PaymentDal {
   constructor(
     @InjectRepository(PaymentEntity) private readonly payments: Repository<PaymentEntity>,
     @InjectRepository(CustomerEntity) private readonly customers: Repository<CustomerEntity>,
+    @InjectRepository(SupplierEntity) private readonly suppliers: Repository<SupplierEntity>,
   ) {}
 
   customerExists(id: number) {
     return this.customers.existsBy({ id });
+  }
+
+  supplierExists(id: number) {
+    return this.suppliers.existsBy({ id });
+  }
+
+  createToSupplier(input: CreateSupplierPaymentInput) {
+    return this.payments.save(this.payments.create({ ...input, direction: PaymentDirection.ToSupplier }));
   }
 
   findCustomerPayments(customerId?: number) {

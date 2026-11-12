@@ -118,6 +118,22 @@ export interface CreatePaymentInput {
   dueDate?: string;
 }
 
+export interface CreateSupplierPaymentInput {
+  supplierId: number;
+  amount: number;
+  paidAt: string;
+}
+
+export interface SupplierSettlement {
+  supplierId: number;
+  supplierName: string;
+  soldAmount: number;
+  owedAmount: number;
+  paidAmount: number;
+  balance: number;
+  profit: number;
+}
+
 export interface PaymentRow {
   id: number;
   customerId: number;
@@ -252,3 +268,45 @@ export interface CreateGoodsReceiptInput {
 }
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; errors: string[] };
+
+export interface ExpenseRow {
+  id: number;
+  seasonId: number;
+  description: string;
+  amount: number;
+  spentAt: string;
+  carriedFromId?: number;
+}
+
+export interface CreateExpenseInput {
+  seasonId: number;
+  description: string;
+  amount: number;
+  spentAt: string;
+}
+
+export interface ExpenseCarryOverProposal {
+  fromSeasonName?: string;
+  items: { sourceId: number; description: string; amount: number; spentAt: string; proposedDate: string }[];
+}
+
+export interface ApproveCarryOverInput {
+  seasonId: number;
+  sourceIds: number[];
+}
+
+export interface ExpenseReminder {
+  sourceId: number;
+  description: string;
+  amount: number;
+  expectedDate: string;
+  daysLeft: number;
+}
+
+export interface DueCheck {
+  id: number;
+  customerName: string;
+  amount: number;
+  dueDate: string;
+  daysLeft: number;
+}

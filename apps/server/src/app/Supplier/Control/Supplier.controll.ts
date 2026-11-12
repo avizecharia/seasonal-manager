@@ -10,4 +10,9 @@ export class SupplierController {
   list() {
     return this.service.list();
   }
+
+  @Get('settlements')
+  settlements() {
+    return this.service.settlements();
+  }
 }

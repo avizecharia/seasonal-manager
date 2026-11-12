@@ -1,0 +1,69 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ExpensesPage } from './ExpensesPage';
+import { AlertsBanner } from '../../Shared/Components/AlertsBanner';
+
+const season = { id: 2, categoryId: 2, year: 2026, name: 'מצות 2026', startDate: '2026-02-15', endDate: '2026-04-05', active: true };
+const proposal = {
+  fromSeasonName: 'מצות 2025',
+  items: [
+    { sourceId: 7, description: 'השכרת רכב', amount: 1200, spentAt: '2025-03-20', proposedDate: '2026-03-20' },
+    { sourceId: 8, description: 'פרסום', amount: 300, spentAt: '2025-03-01', proposedDate: '2026-03-01' },
+  ],
+};
+
+function mockFetch(post: (url: string, body: unknown) => Response) {
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (init?.method === 'POST') return post(u, JSON.parse(String(init.body)));
+    if (u.includes('carry-over')) return new Response(JSON.stringify(proposal));
+    if (u.includes('reminders')) return new Response(JSON.stringify([{ sourceId: 7, description: 'השכרת רכב', amount: 1200, expectedDate: '2026-03-20', daysLeft: 3 }]));
+    if (u.includes('due-checks')) return new Response(JSON.stringify([{ id: 1, customerName: 'דוד', amount: 500, dueDate: '2026-03-18', daysLeft: 0 }]));
+    return new Response('[]');
+  }) as unknown as typeof fetch;
+}
+
+describe('ExpensesPage', () => {
+  it('מציע העברה, ושום דבר לא נשלח עד אישור; נשלחות רק ההוצאות שסומנו', async () => {
+    const sent: { url: string; body: unknown }[] = [];
+    mockFetch((url, body) => { sent.push({ url, body }); return new Response('[]', { status: 201 }); });
+    render(<ExpensesPage season={season} />);
+    const approve = await screen.findByText(/אשר והעבר \(0\)/);
+    expect((approve as HTMLButtonElement).disabled).toBe(true);
+    expect(sent).toEqual([]);
+    fireEvent.click(screen.getByLabelText(/השכרת רכב/));
+    fireEvent.click(await screen.findByText(/אשר והעבר \(1\)/));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ url: '/api/expenses/carry-over', body: { seasonId: 2, sourceIds: [7] } });
+  });
+
+  it('הוצאה בלי תיאור נדחית בלקוח, ותקינה נשלחת', async () => {
+    const sent: unknown[] = [];
+    mockFetch((_u, body) => { sent.push(body); return new Response('{}', { status: 201 }); });
+    render(<ExpensesPage season={season} />);
+    fireEvent.click(await screen.findByText('הוסף הוצאה'));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(sent).toEqual([]);
+    fireEvent.change(screen.getByLabelText('תיאור'), { target: { value: 'חשמל' } });
+    fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText('תאריך'), { target: { value: '2026-03-02' } });
+    fireEvent.click(screen.getByText('הוסף הוצאה'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ seasonId: 2, description: 'חשמל', amount: 80, spentAt: '2026-03-02' });
+  });
+});
+
+describe('AlertsBanner', () => {
+  it('מציג התראה על צ׳ק שמגיע זמן פירעונו ועל הוצאה חוזרת קרובה', async () => {
+    mockFetch(() => new Response('{}'));
+    render(<AlertsBanner seasonId={2} />);
+    expect(await screen.findByText(/צ'ק של דוד.*ממתין לפירעון היום/)).toBeTruthy();
+    expect(screen.getByText(/הוצאה חוזרת צפויה בעוד 3 ימים: השכרת רכב/)).toBeTruthy();
+  });
+
+  it('בלי התראות לא מציג כלום', async () => {
+    globalThis.fetch = vi.fn(async () => new Response('[]')) as unknown as typeof fetch;
+    const { container } = render(<AlertsBanner seasonId={2} />);
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(2));
+    expect(container.querySelector('.alerts')).toBeNull();
+  });
+});

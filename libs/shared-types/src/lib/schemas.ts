@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { CreateCustomerInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, SaleMode, Species, ValidationResult } from './domain';
+import { ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -56,6 +56,24 @@ export const createPaymentSchema = Joi.object<CreatePaymentInput>({
   amount: Joi.number().greater(0).max(10_000_000).required(),
   paidAt: isoDate().required(),
   dueDate: isoDate().custom(notBeforePaidAt),
+});
+
+export const createExpenseSchema = Joi.object<CreateExpenseInput>({
+  seasonId: id(),
+  description: Joi.string().trim().min(2).max(200).required(),
+  amount: Joi.number().greater(0).max(10_000_000).required(),
+  spentAt: isoDate().required(),
+});
+
+export const approveCarryOverSchema = Joi.object<ApproveCarryOverInput>({
+  seasonId: id(),
+  sourceIds: Joi.array().items(id()).min(1).max(200).unique().required(),
+});
+
+export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({
+  supplierId: id(),
+  amount: Joi.number().greater(0).max(10_000_000).required(),
+  paidAt: isoDate().required(),
 });
 
 export const createSaleSchema = Joi.object<CreateSaleInput>({
@@ -116,6 +134,9 @@ const FIELD_MESSAGES: Record<string, string> = {
   amount: 'סכום חייב להיות מספר חיובי',
   paidAt: 'תאריך תשלום לא תקין (YYYY-MM-DD)',
   dueDate: 'תאריך פירעון חייב להיות תאריך תקין, לא לפני תאריך התשלום',
+  description: 'תיאור ההוצאה חייב להיות 2-200 תווים',
+  spentAt: 'תאריך הוצאה לא תקין (YYYY-MM-DD)',
+  sourceIds: 'חובה לבחור לפחות הוצאה אחת מהרשימה',
   receivedAt: 'תאריך קבלה לא תקין (YYYY-MM-DD)',
   productId: 'חובה לבחור מוצר',
   customerId: 'חובה לבחור לקוח',
@@ -157,6 +178,12 @@ export const validateCustomerInput = (raw: unknown): ValidationResult<CreateCust
 
 export const validatePaymentInput = (raw: unknown): ValidationResult<CreatePaymentInput> =>
   validateWithSchema(createPaymentSchema, raw);
+
+export const validateExpenseInput = (raw: unknown): ValidationResult<CreateExpenseInput> =>
+  validateWithSchema(createExpenseSchema, raw);
+
+export const validateSupplierPaymentInput = (raw: unknown): ValidationResult<CreateSupplierPaymentInput> =>
+  validateWithSchema(createSupplierPaymentSchema, raw);
 
 export const validateSaleInput = (raw: unknown): ValidationResult<CreateSaleInput> =>
   validateWithSchema(createSaleSchema, raw);

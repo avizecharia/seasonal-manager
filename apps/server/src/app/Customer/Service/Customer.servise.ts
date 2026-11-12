@@ -10,11 +10,12 @@ export class CustomerService {
   constructor(private readonly dal: CustomerDal) {}
 
   async listWithBalances(): Promise<CustomerWithBalance[]> {
+    const today = todayInIsrael();
     const [customers, salesTotals, paymentsTotals, pendingChecks] = await Promise.all([
       this.dal.findAll(),
       this.dal.salesTotals(),
-      this.dal.paymentsTotals(),
-      this.dal.paymentsTotals(todayInIsrael()),
+      this.dal.paymentsTotals(today, 'cleared'),
+      this.dal.paymentsTotals(today, 'pending'),
     ]);
     return customers.map((customer) => toCustomerWithBalance(customer, salesTotals, paymentsTotals, pendingChecks));
   }

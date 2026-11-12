@@ -7,6 +7,11 @@ import { OrdersPage } from '../Sale/View/OrdersPage';
 import { SalesPage } from '../Sale/View/SalesPage';
 import { PurchasesPage } from '../GoodsReceipt/View/PurchasesPage';
 import { ORDERS_PATH, SALES_PATH, SALE_PATH } from '../Sale/Route/Sale.route';
+import { ExpensesPage } from '../Expense/View/ExpensesPage';
+import { EXPENSES_PATH } from '../Expense/Route/Expense.route';
+import { AlertsBanner } from './Components/AlertsBanner';
+import { SuppliersPage } from '../Supplier/View/SuppliersPage';
+import { SUPPLIERS_PATH } from '../Supplier/Route/Supplier.route';
 import { PaymentsPage } from '../Payment/View/PaymentsPage';
 import { PAYMENTS_PATH } from '../Payment/Route/Payment.route';
 import { CustomersPage } from '../Customer/View/CustomersPage';
@@ -35,6 +40,7 @@ export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
   }
   return (
     <>
+      <AlertsBanner seasonId={season.id} />
       {notice && <div className="notice" role="status">{notice}</div>}
       <Routes>
         <Route path={SEASON_PATH} element={<Navigate to={INVENTORY_PATH(season.id)} replace />} />
@@ -48,6 +54,8 @@ export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
         <Route path={SALES_PATH()} element={<SalesPage season={season} />} />
         <Route path={PURCHASES_PATH()} element={<PurchasesPage season={season} />} />
         <Route path={PRODUCTS_PATH()} element={<ProductsPage season={season} />} />
+        <Route path={EXPENSES_PATH()} element={<ExpensesPage season={season} />} />
+        <Route path={SUPPLIERS_PATH} element={<SuppliersPage />} />
         <Route path={PAYMENTS_PATH} element={<PaymentsPage />} />
         <Route path={CUSTOMERS_PATH} element={<CustomersPage season={season} />} />
         <Route path="*" element={<Navigate to={INVENTORY_PATH(season.id)} replace />} />
