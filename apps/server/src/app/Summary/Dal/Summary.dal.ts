@@ -30,7 +30,7 @@ export class SummaryDal {
       .innerJoin('box.goodsReceipt', 'receipt')
       .select(`COALESCE(SUM(${lineAmount}), 0)`, 'revenue')
       .addSelect(`COALESCE(SUM(${owedToSupplierSql(lineAmount)}) FILTER (WHERE receipt.type = :consignment), 0)`, 'consignmentOwed')
-      .where('sale.seasonId = :seasonId AND sale.userId = :uid', { seasonId, uid: currentUserId() })
+      .where("sale.seasonId = :seasonId AND sale.userId = :uid AND sale.status != 'draft'", { seasonId, uid: currentUserId() })
       .setParameter('consignment', GoodsType.Consignment)
       .getRawOne();
     const bought = await this.boxes
@@ -49,3 +49,4 @@ export class SummaryDal {
     return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
   }
 }
+

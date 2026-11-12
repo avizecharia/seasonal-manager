@@ -40,6 +40,11 @@ export enum SaleMode {
   OnCredit = 'on_credit',
 }
 
+export enum OrderStatus {
+  Draft = 'draft',
+  Active = 'active',
+}
+
 export enum PaymentMethod {
   Cash = 'cash',
   Check = 'check',
@@ -230,6 +235,7 @@ export interface CreateSaleInput {
   seasonId: number;
   customerId: number;
   mode: SaleMode;
+  status?: OrderStatus;
   lines: SaleLineInput[];
 }
 
@@ -241,6 +247,7 @@ export interface SaleRow {
   productName: string;
   gradeLabel?: string;
   mode: SaleMode;
+  status: OrderStatus;
   pickedUp: boolean;
   quantity: number;
   unitPrice: number;
@@ -260,6 +267,7 @@ export interface SaleGroupRow {
   createdAt: string;
   customerName: string;
   mode: SaleMode;
+  status: OrderStatus;
   pickedUp: boolean;
   items: SaleGroupItem[];
   quantity: number;
@@ -543,6 +551,7 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
       createdAt: row.createdAt,
       customerName: row.customerName,
       mode: row.mode,
+      status: row.status,
       pickedUp: true,
       items: [],
       quantity: 0,

@@ -9,5 +9,7 @@ export const getSaleGroups = (seasonId: number) => getJson<SaleGroupRow[]>(`/api
 
 export const patchPickup = (saleId: number) => patch(`/api/sales/${saleId}/pickup`);
 
+export const patchActivate = (saleId: number) => patch(`/api/sales/${saleId}/activate`);
+
 export const deleteSale = (saleId: number) => remove(`/api/sales/${saleId}`);
 

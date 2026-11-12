@@ -109,6 +109,7 @@ export class SaleEntity {
   @Column() boxId!: number;
   @ManyToOne(() => BoxEntity) @JoinColumn({ name: 'boxId' }) box!: BoxEntity;
   @Column({ type: 'varchar' }) mode!: SaleMode;
+  @Column({ type: 'varchar', default: 'active' }) status!: string;
   @Column() quantity!: number;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) overridePrice?: number | null;
   @Column({ default: false }) pickedUp!: boolean;

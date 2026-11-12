@@ -25,6 +25,12 @@ export class SaleController {
     return this.service.create(body);
   }
 
+  @Patch(':id/activate')
+  @HttpCode(204)
+  activateOrder(@Param(idParam) p: { id: number }) {
+    return this.service.activateOrder(p.id);
+  }
+
   @Patch(':id/pickup')
   @HttpCode(204)
   markPickedUp(@Param(idParam) p: { id: number }) {

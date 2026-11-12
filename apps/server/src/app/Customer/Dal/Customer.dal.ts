@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { CreateCustomerInput, CustomerType } from '@seasonal-manager/shared-types';
 import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { CustomerTotals } from '../Helpers/Customer.helpers';
@@ -42,7 +42,7 @@ export class CustomerDal {
 
   findSales(customerId: number, seasonId: number) {
     return this.sales.find({
-      where: { customerId, seasonId, userId: currentUserId() },
+      where: { customerId, seasonId, userId: currentUserId(), status: Not('draft') },
       relations: { customer: true, box: { product: true } },
       order: { createdAt: 'ASC', id: 'ASC' },
     });
@@ -57,7 +57,7 @@ export class CustomerDal {
       .createQueryBuilder('sale')
       .innerJoin('sale.box', 'box')
       .innerJoin('box.product', 'product')
-      .where('sale.userId = :uid', { uid: currentUserId() })
+      .where("sale.userId = :uid AND sale.status != 'draft'", { uid: currentUserId() })
       .select('sale.customerId', 'customerId')
       .addSelect('SUM(sale.quantity * COALESCE(sale.overridePrice, product.basePrice))', 'total')
       .groupBy('sale.customerId')

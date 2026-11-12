@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
+import { OrderStatus } from '@seasonal-manager/shared-types';
 import { BoxEntity, CustomerEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
@@ -20,8 +21,17 @@ export class SaleTx {
   }
 
   async soldBoxIds(ids: number[]): Promise<Set<number>> {
-    const sold = await this.m.find(SaleEntity, { where: { boxId: In(ids), userId: currentUserId() }, select: { boxId: true } });
+    const sold = await this.m.find(SaleEntity, { where: { boxId: In(ids), userId: currentUserId(), status: Not(OrderStatus.Draft) }, select: { boxId: true } });
     return new Set(sold.map((sale) => sale.boxId));
+  }
+
+  async claimedBoxIds(ids: number[], excludeSaleId: number): Promise<Set<number>> {
+    const claimed = await this.m.find(SaleEntity, { where: { boxId: In(ids), userId: currentUserId(), status: Not(OrderStatus.Draft), id: Not(excludeSaleId) }, select: { boxId: true } });
+    return new Set(claimed.map((sale) => sale.boxId));
+  }
+
+  async activate(id: number) {
+    await this.m.update(SaleEntity, { id, userId: currentUserId() }, { status: OrderStatus.Active });
   }
 
   saveSales(records: Partial<SaleEntity>[]) {
@@ -60,3 +70,4 @@ export class SaleDal {
     return this.ds.transaction((m) => work(new SaleTx(m)));
   }
 }
+
