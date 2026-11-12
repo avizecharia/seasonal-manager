@@ -3,7 +3,7 @@ import { ProductsPage } from './ProductsPage';
 
 const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
 const suppliers = [{ id: 7, name: 'ספק בדיקה' }];
-const products = [{ id: 3, categoryId: 1, supplierId: 7, supplierName: 'ספק בדיקה', name: 'לולב', basePrice: 45 }];
+const products = [{ id: 3, categoryId: 1, supplierId: 7, supplierName: 'ספק בדיקה', name: 'לולב', moisture: 'wet', basePrice: 45 }];
 
 function mockFetch(post: (body: unknown) => Response) {
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -40,6 +40,6 @@ describe('ProductsPage', () => {
     fireEvent.change(screen.getByLabelText('שם המוצר'), { target: { value: 'מוצר חדש' } });
     fireEvent.change(screen.getByLabelText(/מחיר ליחידה/), { target: { value: '10' } });
     fireEvent.click(screen.getByText('הוסף מוצר'));
-    await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', basePrice: 10 }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', moisture: 'wet', basePrice: 10 }));
   });
 });

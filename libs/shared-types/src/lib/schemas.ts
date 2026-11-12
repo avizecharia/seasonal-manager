@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, SaleMode, Species, ValidationResult } from './domain';
+import { ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -117,6 +117,7 @@ export const createProductSchema = Joi.object<CreateProductInput>({
   name: Joi.string().trim().min(2).max(100).required(),
   species: Joi.string().valid(...Object.values(Species)),
   grade: Joi.string().valid(...Object.values(Grade)),
+  moisture: Joi.string().valid(...Object.values(Moisture)).required(),
   basePrice: Joi.number().min(0).max(1_000_000).required(),
 });
 
@@ -127,6 +128,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   name: 'שם חייב להיות 2-100 תווים',
   species: 'סוג מין לא תקין',
   grade: 'דרגה לא תקינה',
+  moisture: 'חובה לבחור יבש או רטוב',
   basePrice: 'מחיר בסיס חייב להיות מספר חיובי',
   phone: 'מספר טלפון לא תקין',
   supplierId: 'חובה לבחור ספק',

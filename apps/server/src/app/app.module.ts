@@ -27,15 +27,18 @@ import { PaymentService } from './Payment/Service/Payment.servise';
 import { SeasonController } from './Season/Control/Season.controll';
 import { SeasonDal } from './Season/Dal/Season.dal';
 import { SeasonService } from './Season/Service/Season.servise';
+import { SummaryController } from './Summary/Control/Summary.controll';
+import { SummaryDal } from './Summary/Dal/Summary.dal';
+import { SummaryService } from './Summary/Service/Summary.servise';
 import { SupplierController } from './Supplier/Control/Supplier.controll';
 import { SupplierDal } from './Supplier/Dal/Supplier.dal';
 import { SupplierService } from './Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+  controllers: [SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
   providers: [
-    ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
+    SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
     InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
   ],
