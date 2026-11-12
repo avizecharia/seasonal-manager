@@ -5,7 +5,7 @@ import { PRODUCTS_PATH } from '../Product/Route/Product.route';
 import { SaleForm } from '../Sale/View/SaleForm';
 import { OrdersPage } from '../Sale/View/OrdersPage';
 import { SalesPage } from '../Sale/View/SalesPage';
-import { PurchasesPage } from '../GoodsReceipt/View/PurchasesPage';
+import { PurchasesPage } from '../Purchase/View/PurchasesPage';
 import { ORDER_DOC_PATH, ORDERS_PATH, SALES_PATH, SALE_PATH } from '../Sale/Route/Sale.route';
 import { ExpensesPage } from '../Expense/View/ExpensesPage';
 import { EXPENSES_PATH } from '../Expense/Route/Expense.route';
@@ -20,20 +20,18 @@ import { PaymentsPage } from '../Payment/View/PaymentsPage';
 import { PAYMENTS_PATH } from '../Payment/Route/Payment.route';
 import { CustomersPage } from '../Customer/View/CustomersPage';
 import { CUSTOMERS_PATH } from '../Customer/Route/Customer.route';
-import { GoodsReceiptForm } from '../GoodsReceipt/View/GoodsReceiptForm';
 import { InventoryPage } from '../Inventory/View/InventoryPage';
 import { SeasonSelectView } from '../Season/View/SeasonSelect.view';
 import { PurchaseDocPage } from '../Doc/View/PurchaseDocPage';
 import { OrderDocPage } from '../Doc/View/OrderDocPage';
-import { GOODS_RECEIPT_PATH, PURCHASE_DOC_PATH, PURCHASES_PATH } from '../GoodsReceipt/Route/GoodsReceipt.route';
+import { PURCHASE_DOC_PATH, PURCHASES_PATH } from '../Purchase/Route/Purchase.route';
 import { INVENTORY_PATH } from '../Inventory/Route/Inventory.route';
 import { SEASON_PATH } from '../Season/Route/Season.route';
 
-export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
+export function AppRoutes({ season, onChoose, notice, onSaleSaved }: {
   season: Season | null;
   onChoose: (s: Season) => void;
   notice: string;
-  onSaved: (boxes: number) => void;
   onSaleSaved: (total: number) => void;
 }) {
   const navigate = useNavigate();
@@ -51,10 +49,6 @@ export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
       <Routes>
         <Route path={SEASON_PATH} element={<Navigate to={INVENTORY_PATH(season.id)} replace />} />
         <Route path={INVENTORY_PATH()} element={<InventoryPage season={season} />} />
-        <Route
-          path={GOODS_RECEIPT_PATH()}
-          element={<GoodsReceiptForm season={season} onSaved={(n) => { onSaved(n); navigate(INVENTORY_PATH(season.id)); }} />}
-        />
         <Route path={SALE_PATH()} element={<SaleForm season={season} onSaved={(sale) => onSaleSaved(sale.total)} />} />
         <Route path={ORDERS_PATH()} element={<OrdersPage season={season} />} />
         <Route path={SALES_PATH()} element={<SalesPage season={season} />} />

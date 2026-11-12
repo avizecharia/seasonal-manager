@@ -280,24 +280,6 @@ export interface SaleGroupRow {
   total: number;
 }
 
-export interface PurchaseItemRow {
-  productName: string;
-  gradeLabel?: string;
-  boxCount: number;
-  itemCount: number;
-}
-
-export interface PurchaseRow {
-  id: number;
-  purchaseId: number | null;
-  receivedAt: string;
-  supplierName: string;
-  type: GoodsType;
-  boxCount: number;
-  itemCount: number;
-  cost: number | null;
-  items: PurchaseItemRow[];
-}
 
 export const SALE_MODE_LABELS: Record<SaleMode, string> = {
   [SaleMode.OnSpot]: 'במקום',
@@ -392,6 +374,30 @@ export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
   [PurchaseStatus.Fulfilled]: 'הושלמה',
 };
 
+export enum PurchaseLineStatus {
+  Pending = 'pending',
+  Arrived = 'arrived',
+  NotArriving = 'not_arriving',
+}
+
+export const PURCHASE_LINE_STATUS_LABELS: Record<PurchaseLineStatus, string> = {
+  [PurchaseLineStatus.Pending]: 'ממתינה',
+  [PurchaseLineStatus.Arrived]: 'הגיע',
+  [PurchaseLineStatus.NotArriving]: 'לא יגיע',
+};
+
+export interface PurchaseLineRecord {
+  id: number;
+  productId: number;
+  productName: string;
+  gradeLabel?: string;
+  boxCount: number;
+  itemsPerBox: number;
+  arrivedBoxCount: number;
+  status: PurchaseLineStatus;
+  arrivedAt: string | null;
+}
+
 export const GOODS_TYPE_LABELS: Record<GoodsType, string> = {
   [GoodsType.Regular]: 'רגיל',
   [GoodsType.Consignment]: 'קונסיגנציה',
@@ -403,17 +409,14 @@ export function effectivePrice(basePrice: number, overridePrice?: number): numbe
 
 export const MAX_SUPPLIER_CREDIT_DAYS = 90;
 
-export interface GoodsReceiptLineInput {
+export interface PurchaseLineInput {
   productId: number;
   boxCount: number;
   itemsPerBox: number;
 }
 
-export interface CreateGoodsReceiptInput {
-  seasonId: number;
-  purchaseId: number;
-  receivedAt: string;
-  lines: GoodsReceiptLineInput[];
+export interface ArriveLineInput {
+  boxCount: number;
 }
 
 export interface CreatePurchaseInput {
@@ -423,6 +426,7 @@ export interface CreatePurchaseInput {
   unitCost?: number;
   consignmentPercent?: number;
   status?: PurchaseStatus;
+  lines: PurchaseLineInput[];
 }
 
 export interface PurchaseRecord {
@@ -437,7 +441,7 @@ export interface PurchaseRecord {
   createdAt: string;
   activatedAt: string | null;
   fulfilledAt: string | null;
-  receiptCount: number;
+  lines: PurchaseLineRecord[];
 }
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; errors: string[] };

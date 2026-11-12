@@ -1,8 +1,12 @@
-import { CreatePurchaseInput } from '@seasonal-manager/shared-types';
-import { getPurchaseRecords, patchPurchase, postPurchase } from '../Dal/Purchase.dal';
+import { ArriveLineInput, CreatePurchaseInput, PurchaseLineInput } from '@seasonal-manager/shared-types';
+import {
+  deletePurchaseLine, getPurchaseRecords, patchPurchase, postArriveLine, postLineNotArriving, postPurchase, postPurchaseLine,
+} from '../Dal/Purchase.dal';
 
-export const fetchPurchaseRecords = (seasonId: number) => getPurchaseRecords(seasonId);
-
+export const fetchPurchaseRecords = getPurchaseRecords;
 export const createPurchase = (input: CreatePurchaseInput) => postPurchase(input);
-
-export const activatePurchase = (id: number) => patchPurchase(id, 'activate');
+export const activatePurchase = patchPurchase;
+export const addPurchaseLine = (purchaseId: number, line: PurchaseLineInput) => postPurchaseLine(purchaseId, line);
+export const removePurchaseLine = deletePurchaseLine;
+export const arrivePurchaseLine = (purchaseId: number, lineId: number, input: ArriveLineInput) => postArriveLine(purchaseId, lineId, input);
+export const markPurchaseLineNotArriving = postLineNotArriving;

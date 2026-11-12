@@ -15,12 +15,9 @@ import { CustomerService } from './Customer/Service/Customer.servise';
 import { SaleController } from './Sale/Control/Sale.controll';
 import { SaleDal } from './Sale/Dal/Sale.dal';
 import { SaleService } from './Sale/Service/Sale.servise';
-import { GoodsReceiptController } from './GoodsReceipt/Control/GoodsReceipt.controll';
 import { PurchaseController } from './Purchase/Control/Purchase.controll';
 import { PurchaseService } from './Purchase/Service/Purchase.servise';
 import { PurchaseDal } from './Purchase/Dal/Purchase.dal';
-import { GoodsReceiptDal } from './GoodsReceipt/Dal/GoodsReceipt.dal';
-import { GoodsReceiptService } from './GoodsReceipt/Service/GoodsReceipt.servise';
 import { InventoryController } from './Inventory/Control/Inventory.controll';
 import { InventoryDal } from './Inventory/Dal/Inventory.dal';
 import { InventoryService } from './Inventory/Service/Inventory.servise';
@@ -51,11 +48,11 @@ import { SupplierService } from './Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController, PurchaseController, ExportController],
+  controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
   providers: [
     AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
-    InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, PurchaseService, PurchaseDal, ExportService, ExportDal,
+    InventoryService, InventoryDal, PurchaseService, PurchaseDal, ExportService, ExportDal,
   ],
 })
 export class AppModule implements NestModule {

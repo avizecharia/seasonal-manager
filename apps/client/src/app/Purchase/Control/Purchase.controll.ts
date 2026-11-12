@@ -3,26 +3,64 @@ import { CreatePurchaseInput, PurchaseStatus, Season, validatePurchaseInput } fr
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
-import { activatePurchase, createPurchase, fetchPurchaseRecords } from '../Service/Purchase.servise';
-import { emptyPurchaseForm, purchaseFormToInput, PurchaseFormState } from '../Helpers/Purchase.helpers';
+import { fetchProducts } from '../../Product/Service/Product.servise';
+import {
+  activatePurchase, addPurchaseLine, arrivePurchaseLine, createPurchase, fetchPurchaseRecords,
+  markPurchaseLineNotArriving, removePurchaseLine,
+} from '../Service/Purchase.servise';
+import { emptyLine, emptyPurchaseForm, purchaseFormToInput, PurchaseFormState } from '../Helpers/Purchase.helpers';
+
+export const DUPLICATE_LINE_MESSAGE = 'המוצר כבר נמצא בשורה אחרת - הגדל את הכמות בשורה הקיימת';
 
 export function usePurchases(seasonId: number) {
   const { data, error, reload } = useAsync(() => fetchPurchaseRecords(seasonId), [seasonId]);
-  const act = async (id: number, action: 'activate') => {
-    await activatePurchase(id);
+  const withReload = async <T>(action: Promise<T>): Promise<T> => {
+    const result = await action;
     reload();
+    return result;
   };
-  return { purchases: data, error, reload, act };
+  return {
+    purchases: data,
+    error,
+    reload,
+    activate: (id: number) => withReload(activatePurchase(id, 'activate')),
+    arriveLine: (purchaseId: number, lineId: number, boxCount: number) =>
+      withReload(arrivePurchaseLine(purchaseId, lineId, { boxCount })),
+    markNotArriving: (purchaseId: number, lineId: number) => withReload(markPurchaseLineNotArriving(purchaseId, lineId)),
+    addLine: (purchaseId: number, line: { productId: number; boxCount: number; itemsPerBox: number }) =>
+      withReload(addPurchaseLine(purchaseId, line)),
+    removeLine: (purchaseId: number, lineId: number) => withReload(removePurchaseLine(purchaseId, lineId)),
+  };
 }
 
 export function usePurchaseForm(season: Season, onCreated: () => void) {
   const suppliers = useAsync(fetchSuppliers, []);
   const [values, setValues] = useState<PurchaseFormState>(emptyPurchaseForm);
   const [errors, setErrors] = useState<string[]>([]);
+  const [lineError, setLineError] = useState('');
   const [saving, setSaving] = useState(false);
+  const products = useAsync(
+    () => (values.supplierId ? fetchProducts(season.id, Number(values.supplierId)) : Promise.resolve([])),
+    [season.id, values.supplierId],
+  );
 
   const setField = <K extends keyof PurchaseFormState>(key: K, value: PurchaseFormState[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
+
+  const setLine = (index: number, patch: Partial<typeof emptyLine>) =>
+    setValues((v) => {
+      const lines = v.lines.map((l, i) => (i === index ? { ...l, ...patch } : l));
+      const next = lines[index];
+      if (patch.productId && lines.some((l, i) => i !== index && l.productId === next.productId)) {
+        setLineError(DUPLICATE_LINE_MESSAGE);
+        lines[index] = { ...next, productId: '', resetTick: (next.resetTick ?? 0) + 1 };
+        return { ...v, lines };
+      }
+      setLineError('');
+      return { ...v, lines };
+    });
+  const addLine = () => setValues((v) => ({ ...v, lines: [...v.lines, { ...emptyLine }] }));
+  const removeLine = (index: number) => setValues((v) => ({ ...v, lines: v.lines.filter((_, i) => i !== index) }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -41,7 +79,7 @@ export function usePurchaseForm(season: Season, onCreated: () => void) {
     }
   }
 
-  return { suppliers: suppliers.data, loadError: suppliers.error, values, errors, saving, setField, submit };
+  return { suppliers: suppliers.data, loadError: suppliers.error, values, errors, lineError, saving, products: products.data ?? [], setField, setLine, addLine, removeLine, submit };
 }
 
 export { PurchaseStatus };

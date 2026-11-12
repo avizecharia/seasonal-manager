@@ -1,11 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreatePurchaseInput, GoodsType, PurchaseRecord, PurchaseStatus } from '@seasonal-manager/shared-types';
-import { PurchaseDal } from '../Dal/Purchase.dal';
-import { toPurchaseRecord } from '../Helpers/Purchase.helpers';
+import { ArriveLineInput, CreatePurchaseInput, GoodsType, PurchaseLineInput, PurchaseLineStatus, PurchaseRecord, PurchaseStatus } from '@seasonal-manager/shared-types';
+import { PurchaseDal, PurchaseTx } from '../Dal/Purchase.dal';
+import { allLinesResolved, buildArrivalBoxes, toPurchaseRecord } from '../Helpers/Purchase.helpers';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { SeasonEntity, SupplierEntity } from '../../entities/entities';
+import { ProductEntity, PurchaseEntity, PurchaseLineEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
+
+const today = () => new Date().toISOString().slice(0, 10);
 
 @Injectable()
 export class PurchaseService {
@@ -16,32 +18,122 @@ export class PurchaseService {
   ) {}
 
   async list(seasonId: number): Promise<PurchaseRecord[]> {
-    const [purchases, counts] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.receiptCounts(seasonId)]);
-    return purchases.map((p) => toPurchaseRecord(p, counts.get(p.id) ?? 0));
+    return (await this.dal.findBySeason(seasonId)).map(toPurchaseRecord);
   }
 
   async create(input: CreatePurchaseInput): Promise<PurchaseRecord> {
-    if (!(await this.seasons.exists({ where: { id: input.seasonId, userId: currentUserId() } }))) throw new NotFoundException('העונה לא נמצאה');
+    const season = await this.seasons.findOneBy({ id: input.seasonId, userId: currentUserId() });
+    if (!season) throw new NotFoundException('העונה לא נמצאה');
     if (!(await this.suppliers.exists({ where: { id: input.supplierId, userId: currentUserId() } }))) throw new NotFoundException('הספק לא נמצא');
-    const saved = await this.dal.create({
-      seasonId: input.seasonId,
-      supplierId: input.supplierId,
-      type: input.type,
-      consignmentPercent: input.type === GoodsType.Consignment ? input.consignmentPercent : null,
-      unitCost: input.type === GoodsType.Regular ? input.unitCost ?? null : null,
-      status: input.status === PurchaseStatus.Active ? PurchaseStatus.Active : PurchaseStatus.Draft,
-      activatedAt: input.status === PurchaseStatus.Active ? new Date() : null,
+    await this.ensureProducts(season.categoryId, input.supplierId, input.lines.map((l) => l.productId));
+    const active = input.status === PurchaseStatus.Active;
+    const saved = await this.dal.transaction(async (tx) => {
+      const purchase = await tx.savePurchase({
+        seasonId: input.seasonId,
+        supplierId: input.supplierId,
+        type: input.type,
+        consignmentPercent: input.type === GoodsType.Consignment ? input.consignmentPercent : null,
+        unitCost: input.type === GoodsType.Regular ? input.unitCost ?? null : null,
+        status: active ? PurchaseStatus.Active : PurchaseStatus.Draft,
+        activatedAt: active ? new Date() : null,
+      } as PurchaseEntity);
+      for (const line of input.lines) await tx.saveLine({ purchaseId: purchase.id, productId: line.productId, boxCount: line.boxCount, itemsPerBox: line.itemsPerBox });
+      return purchase;
     });
-    const full = await this.dal.findById(saved.id);
-    return toPurchaseRecord(full!, 0);
+    return toPurchaseRecord((await this.dal.findById(saved.id))!);
   }
 
   async activate(id: number): Promise<void> {
-    const purchase = await this.dal.findById(id);
-    if (!purchase) throw new NotFoundException('הרכישה לא נמצאה');
+    const purchase = await this.requirePurchase(id);
     if (purchase.status !== PurchaseStatus.Draft) throw new BadRequestException('אפשר להפעיל רק רכישה בסטטוס טיוטה');
+    if (!purchase.lines?.length) throw new BadRequestException('אי אפשר להפעיל רכישה בלי שורות');
     purchase.status = PurchaseStatus.Active;
     purchase.activatedAt = new Date();
     await this.dal.save(purchase);
+  }
+
+  async addLine(id: number, input: PurchaseLineInput): Promise<void> {
+    const purchase = await this.requirePurchase(id);
+    if (purchase.status === PurchaseStatus.Fulfilled) throw new BadRequestException('אי אפשר להוסיף שורה לרכישה שהושלמה');
+    if (purchase.lines?.some((l) => l.productId === input.productId)) throw new BadRequestException('המוצר כבר נמצא בשורה אחרת ברכישה');
+    const season = await this.seasons.findOneBy({ id: purchase.seasonId, userId: currentUserId() });
+    await this.ensureProducts(season!.categoryId, purchase.supplierId, [input.productId]);
+    await this.dal.createLine({ purchaseId: purchase.id, productId: input.productId, boxCount: input.boxCount, itemsPerBox: input.itemsPerBox });
+  }
+
+  async removeLine(id: number, lineId: number): Promise<void> {
+    const purchase = await this.requirePurchase(id);
+    if (purchase.status !== PurchaseStatus.Draft) throw new BadRequestException('אפשר להסיר שורה רק מרכישה בטיוטה');
+    const line = this.requireLine(purchase, lineId);
+    await this.dal.removeLine(line);
+  }
+
+  arriveLine(id: number, lineId: number, input: ArriveLineInput): Promise<{ boxesCreated: number }> {
+    return this.dal.transaction(async (tx) => {
+      const purchase = await this.requirePurchase(id);
+      if (purchase.status !== PurchaseStatus.Active) throw new BadRequestException('אפשר לסמן הגעה רק ברכישה פעילה');
+      const line = this.requireLine(purchase, lineId);
+      if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
+      if (input.boxCount > line.boxCount) throw new BadRequestException(`הוזמנו ${line.boxCount} קרטונים - אי אפשר לסמן שהגיעו יותר`);
+
+      const receipt = await tx.saveReceipt({
+        seasonId: purchase.seasonId,
+        supplierId: purchase.supplierId,
+        type: purchase.type,
+        consignmentPercent: purchase.type === GoodsType.Consignment ? purchase.consignmentPercent ?? null : null,
+        unitCost: purchase.type === GoodsType.Regular ? purchase.unitCost ?? null : null,
+        receivedAt: today(),
+        purchaseId: purchase.id,
+      });
+      await tx.insertBoxes(buildArrivalBoxes(purchase.seasonId, line, receipt.id, input.boxCount));
+      line.status = PurchaseLineStatus.Arrived;
+      line.arrivedBoxCount = input.boxCount;
+      line.arrivedAt = today();
+      await tx.saveLine(line);
+      await this.fulfillIfResolved(purchase, tx);
+      return { boxesCreated: input.boxCount };
+    });
+  }
+
+  async markLineNotArriving(id: number, lineId: number): Promise<void> {
+    await this.dal.transaction(async (tx) => {
+      const purchase = await this.requirePurchase(id);
+      if (purchase.status !== PurchaseStatus.Active) throw new BadRequestException('אפשר לסמן שורה רק ברכישה פעילה');
+      const line = this.requireLine(purchase, lineId);
+      if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
+      line.status = PurchaseLineStatus.NotArriving;
+      await tx.saveLine(line);
+      await this.fulfillIfResolved(purchase, tx);
+    });
+  }
+
+  private async requirePurchase(id: number): Promise<PurchaseEntity> {
+    const purchase = await this.dal.findById(id);
+    if (!purchase) throw new NotFoundException('הרכישה לא נמצאה');
+    return purchase;
+  }
+
+  private requireLine(purchase: PurchaseEntity, lineId: number): PurchaseLineEntity {
+    const line = purchase.lines?.find((l) => l.id === lineId);
+    if (!line) throw new NotFoundException('השורה לא נמצאה');
+    return line;
+  }
+
+  private async fulfillIfResolved(purchase: PurchaseEntity, tx: PurchaseTx): Promise<void> {
+    if (allLinesResolved(purchase.lines ?? [])) {
+      purchase.status = PurchaseStatus.Fulfilled;
+      purchase.fulfilledAt = new Date();
+      await tx.savePurchase(purchase);
+    }
+  }
+
+  private async ensureProducts(categoryId: number, supplierId: number, productIds: number[]): Promise<void> {
+    const byId = new Map((await this.dal.findProducts(productIds)).map((p) => [p.id, p]));
+    for (const pid of productIds) {
+      const product = byId.get(pid);
+      if (!product) throw new NotFoundException('המוצר לא נמצא');
+      if (product.categoryId !== categoryId) throw new BadRequestException(`המוצר "${product.name}" לא שייך לקטגוריית העונה`);
+      if (product.supplierId !== supplierId) throw new BadRequestException(`המוצר "${product.name}" שייך לספק אחר`);
+    }
   }
 }
