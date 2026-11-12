@@ -105,7 +105,18 @@ export class PaymentEntity {
   @Column({ type: 'date', nullable: true }) dueDate?: string | null;
 }
 
+@Entity('expense')
+export class ExpenseEntity {
+  @PrimaryGeneratedColumn() id!: number;
+  @Column() seasonId!: number;
+  @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
+  @Column() description!: string;
+  @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) amount!: number;
+  @Column({ type: 'date' }) spentAt!: string;
+  @Column({ type: 'int', nullable: true }) carriedFromId?: number | null;
+}
+
 export const ALL_ENTITIES = [
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, GoodsReceiptEntity,
-  BoxEntity, CustomerEntity, SaleEntity, PaymentEntity,
+  BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];

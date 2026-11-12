@@ -1,0 +1,38 @@
+import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { ApproveCarryOverInput, CreateExpenseInput, approveCarryOverSchema, createExpenseSchema } from '@seasonal-manager/shared-types';
+import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
+import { seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
+import { EXPENSE_ROUTE } from '../Route/Expense.route';
+import { ExpenseService } from '../Service/Expense.servise';
+
+@Controller(EXPENSE_ROUTE)
+export class ExpenseController {
+  constructor(private readonly service: ExpenseService) {}
+
+  @Get()
+  list(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.list(q.seasonId);
+  }
+
+  @Get('carry-over')
+  proposal(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.proposal(q.seasonId);
+  }
+
+  @Get('reminders')
+  reminders(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.reminders(q.seasonId);
+  }
+
+  @Post()
+  @HttpCode(201)
+  create(@Body(new JoiValidationPipe(createExpenseSchema)) body: CreateExpenseInput) {
+    return this.service.create(body);
+  }
+
+  @Post('carry-over')
+  @HttpCode(201)
+  approve(@Body(new JoiValidationPipe(approveCarryOverSchema)) body: ApproveCarryOverInput) {
+    return this.service.approveCarryOver(body);
+  }
+}

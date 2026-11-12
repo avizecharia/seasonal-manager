@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
-import { CreatePaymentInput, createPaymentSchema, customerIdQuerySchema } from '@seasonal-manager/shared-types';
+import { CreatePaymentInput, CreateSupplierPaymentInput, createPaymentSchema, createSupplierPaymentSchema, customerIdQuerySchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
 import { PAYMENT_ROUTE } from '../Route/Payment.route';
 import { PaymentService } from '../Service/Payment.servise';
@@ -13,6 +13,17 @@ export class PaymentController {
   @Get()
   list(@Query(customerQuery) q: { customerId?: number }) {
     return this.service.list(q.customerId);
+  }
+
+  @Get('due-checks')
+  dueChecks() {
+    return this.service.dueChecks();
+  }
+
+  @Post('supplier')
+  @HttpCode(201)
+  createSupplierPayment(@Body(new JoiValidationPipe(createSupplierPaymentSchema)) body: CreateSupplierPaymentInput) {
+    return this.service.createSupplierPayment(body);
   }
 
   @Post()

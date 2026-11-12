@@ -1,0 +1,48 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow } from '@seasonal-manager/shared-types';
+import { ExpenseDal } from '../Dal/Expense.dal';
+import { addOneYear, toExpenseRow, toReminders, todayInIsrael } from '../Helpers/Expense.helpers';
+
+@Injectable()
+export class ExpenseService {
+  constructor(private readonly dal: ExpenseDal) {}
+
+  async list(seasonId: number): Promise<ExpenseRow[]> {
+    return (await this.dal.findBySeason(seasonId)).map(toExpenseRow);
+  }
+
+  async create(input: CreateExpenseInput): Promise<ExpenseRow> {
+    if (!(await this.dal.findSeason(input.seasonId))) throw new NotFoundException('העונה לא נמצאה');
+    return toExpenseRow(await this.dal.create(input));
+  }
+
+  async proposal(seasonId: number): Promise<ExpenseCarryOverProposal> {
+    if (!(await this.dal.findSeason(seasonId))) throw new NotFoundException('העונה לא נמצאה');
+    const previous = await this.dal.findPreviousSeason(seasonId);
+    if (!previous) return { items: [] };
+    const carried = new Set((await this.dal.findAlreadyCarried(seasonId)).map((e) => e.carriedFromId));
+    const items = (await this.dal.findBySeason(previous.id))
+      .filter((expense) => !carried.has(expense.id))
+      .map((e) => ({ sourceId: e.id, description: e.description, amount: e.amount, spentAt: e.spentAt, proposedDate: addOneYear(e.spentAt) }));
+    return { fromSeasonName: previous.name, items };
+  }
+
+  async approveCarryOver({ seasonId, sourceIds }: ApproveCarryOverInput): Promise<ExpenseRow[]> {
+    const { items } = await this.proposal(seasonId);
+    const allowed = new Map(items.map((item) => [item.sourceId, item]));
+    const unknown = sourceIds.filter((id) => !allowed.has(id));
+    if (unknown.length) throw new BadRequestException('חלק מההוצאות אינן מוצעות להעברה (לא מהעונה הקודמת או שכבר הועברו)');
+    const created = await this.dal.createMany(
+      sourceIds.map((id) => {
+        const item = allowed.get(id)!;
+        return { seasonId, description: item.description, amount: item.amount, spentAt: item.proposedDate, carriedFromId: id };
+      }),
+    );
+    return created.map(toExpenseRow);
+  }
+
+  async reminders(seasonId: number): Promise<ExpenseReminder[]> {
+    const previous = await this.dal.findPreviousSeason(seasonId);
+    return previous ? toReminders(await this.dal.findBySeason(previous.id), todayInIsrael()) : [];
+  }
+}

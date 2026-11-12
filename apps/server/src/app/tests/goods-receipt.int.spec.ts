@@ -9,6 +9,9 @@ import { ALL_ENTITIES } from '../entities/entities';
 import { CustomerController } from '../Customer/Control/Customer.controll';
 import { CustomerDal } from '../Customer/Dal/Customer.dal';
 import { CustomerService } from '../Customer/Service/Customer.servise';
+import { ExpenseController } from '../Expense/Control/Expense.controll';
+import { ExpenseDal } from '../Expense/Dal/Expense.dal';
+import { ExpenseService } from '../Expense/Service/Expense.servise';
 import { PaymentController } from '../Payment/Control/Payment.controll';
 import { PaymentDal } from '../Payment/Dal/Payment.dal';
 import { PaymentService } from '../Payment/Service/Payment.servise';
@@ -53,9 +56,9 @@ d('API מול PostgreSQL', () => {
         TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
-      controllers: [PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+      controllers: [ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
       providers: [
-        PaymentService, PaymentDal,
+        ExpenseService, ExpenseDal, PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
         InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
       ],
@@ -355,11 +358,22 @@ d('API מול PostgreSQL', () => {
       expect((await pay({ customerId: id, amount: 100, paidAt: today })).status).toBe(201);
       const check = await pay({ customerId: id, amount: 200, paidAt: today, dueDate: inDays(30) });
       expect(await check.json()).toMatchObject({ amount: 200, pending: true, customerName: 'לקוח תשלומים' });
-      expect(await find(id)).toMatchObject({ balance: owed - 300, pendingChecks: 200 });
+      expect(await find(id)).toMatchObject({ balance: owed - 100, pendingChecks: 200 });
 
       const paidCheck = await pay({ customerId: id, amount: 50, paidAt: inDays(-10), dueDate: inDays(-2) });
       expect((await paidCheck.json()).pending).toBe(false);
-      expect((await find(id)).pendingChecks).toBe(200);
+      expect(await find(id)).toMatchObject({ balance: owed - 150, pendingChecks: 200 });
+    });
+
+    it('התראה על צ׳קים שמועד הפירעון שלהם בשבוע הקרוב, ממוינת לפי קרבה, בלי צ׳קים רחוקים או כבר נפרעים', async () => {
+      const id = await customer('לקוח התראות');
+      await pay({ customerId: id, amount: 11, paidAt: today, dueDate: inDays(0) });
+      await pay({ customerId: id, amount: 22, paidAt: today, dueDate: inDays(5) });
+      await pay({ customerId: id, amount: 33, paidAt: today, dueDate: inDays(30) });
+      await pay({ customerId: id, amount: 44, paidAt: inDays(-9), dueDate: inDays(-1) });
+      await pay({ customerId: id, amount: 55, paidAt: today });
+      const due = (await (await fetch(`${base}/payments/due-checks`)).json()).filter((d: { customerName: string }) => d.customerName === 'לקוח התראות');
+      expect(due.map((d: { amount: number; daysLeft: number }) => [d.amount, d.daysLeft])).toEqual([[11, 0], [22, 5]]);
     });
 
     it('רשימת תשלומים מסוננת לפי לקוח', async () => {
@@ -408,6 +422,128 @@ d('API מול PostgreSQL', () => {
       expect(await (await report(customerId, 2)).json()).toMatchObject({ sales: [], totalAmount: 0 });
       expect((await report(999999, 1)).status).toBe(404);
       expect((await fetch(`${base}/customers/x/last-season-report?seasonId=1`)).status).toBe(400);
+    });
+  });
+
+  describe('הוצאות לעונה והעברה לעונה חדשה', () => {
+    const json = { 'content-type': 'application/json' };
+    const postJson = (path: string, body: unknown) => fetch(`${base}${path}`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+    const ds = () => app.get(DataSource);
+
+    it('רושם הוצאה בעונה, ודוחה תיאור קצר, סכום לא חיובי, תאריך שגוי ועונה לא קיימת', async () => {
+      const ok = { seasonId: 1, description: 'שכירות אולם', amount: 500, spentAt: '2026-09-05' };
+      const created = await postJson('/expenses', ok);
+      expect(created.status).toBe(201);
+      expect(await created.json()).toMatchObject({ seasonId: 1, description: 'שכירות אולם', amount: 500 });
+      expect((await postJson('/expenses', { ...ok, description: 'א' })).status).toBe(400);
+      expect((await postJson('/expenses', { ...ok, amount: 0 })).status).toBe(400);
+      expect((await postJson('/expenses', { ...ok, spentAt: '2026-13-01' })).status).toBe(400);
+      expect((await postJson('/expenses', { ...ok, seasonId: 999 })).status).toBe(404);
+      expect((await (await fetch(`${base}/expenses?seasonId=1`)).json()).length).toBeGreaterThan(0);
+    });
+
+    it('העברה לעונה חדשה: מציע הוצאות מהעונה הקודמת, מעביר רק מה שאושר, בתאריך שנה קדימה, ולא מציע שוב', async () => {
+      await ds().query(`INSERT INTO season ("categoryId", year, name, "startDate", "endDate", active) VALUES (2, 2025, 'מצות 2025', '2025-02-15', '2025-04-05', false)`);
+      const [{ id: oldId }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2025'`);
+      const car = await (await postJson('/expenses', { seasonId: oldId, description: 'השכרת רכב', amount: 1200, spentAt: '2025-03-20' })).json();
+      const hall = await (await postJson('/expenses', { seasonId: oldId, description: 'פרסום', amount: 300, spentAt: '2025-03-01' })).json();
+
+      const proposal = await (await fetch(`${base}/expenses/carry-over?seasonId=2`)).json();
+      expect(proposal.fromSeasonName).toBe('מצות 2025');
+      expect(proposal.items.map((i: { sourceId: number }) => i.sourceId).sort()).toEqual([car.id, hall.id].sort());
+      expect(proposal.items.find((i: { sourceId: number }) => i.sourceId === car.id).proposedDate).toBe('2026-03-20');
+      expect((await (await fetch(`${base}/expenses?seasonId=2`)).json())).toEqual([]);
+
+      const approved = await postJson('/expenses/carry-over', { seasonId: 2, sourceIds: [car.id] });
+      expect(approved.status).toBe(201);
+      expect(await approved.json()).toMatchObject([{ seasonId: 2, description: 'השכרת רכב', amount: 1200, spentAt: '2026-03-20', carriedFromId: car.id }]);
+      const left = await (await fetch(`${base}/expenses/carry-over?seasonId=2`)).json();
+      expect(left.items.map((i: { sourceId: number }) => i.sourceId)).toEqual([hall.id]);
+      expect((await postJson('/expenses/carry-over', { seasonId: 2, sourceIds: [car.id] })).status).toBe(400);
+      expect((await postJson('/expenses/carry-over', { seasonId: 2, sourceIds: [] })).status).toBe(400);
+    });
+
+    it('בלי עונה קודמת אין הצעה ואין תזכורות', async () => {
+      await ds().query(`INSERT INTO season ("categoryId", year, name, "startDate", "endDate", active) VALUES (2, 2010, 'מצות 2010', '2010-02-15', '2010-04-05', false)`);
+      const [{ id }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2010'`);
+      expect(await (await fetch(`${base}/expenses/carry-over?seasonId=${id}`)).json()).toEqual({ items: [] });
+      expect(await (await fetch(`${base}/expenses/reminders?seasonId=${id}`)).json()).toEqual([]);
+    });
+
+    it('תזכורת להוצאה מהעונה הקודמת שתאריכה (בעוד שנה) בתוך שבועיים', async () => {
+      await ds().query(`INSERT INTO season ("categoryId", year, name, "startDate", "endDate", active) VALUES (2, 2027, 'מצות 2027', '2027-02-15', '2027-04-05', false)`);
+      const [{ id: nextId }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2027'`);
+      const soon = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+      const lastYear = `${Number(soon.slice(0, 4)) - 1}${soon.slice(4)}`;
+      const far = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+      const farLastYear = `${Number(far.slice(0, 4)) - 1}${far.slice(4)}`;
+      const [{ id: prevId }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2026'`);
+      await postJson('/expenses', { seasonId: prevId, description: 'רכב שנתי', amount: 900, spentAt: lastYear });
+      await postJson('/expenses', { seasonId: prevId, description: 'רחוק', amount: 50, spentAt: farLastYear });
+      const reminders = await (await fetch(`${base}/expenses/reminders?seasonId=${nextId}`)).json();
+      expect(reminders.map((r: { description: string }) => r.description)).toContain('רכב שנתי');
+      expect(reminders.map((r: { description: string }) => r.description)).not.toContain('רחוק');
+    });
+  });
+
+  describe('התחשבנות קונסיגנציה עם הספק', () => {
+    const json = { 'content-type': 'application/json' };
+    const settlement = async (name: string) => { const r = await fetch(`${base}/suppliers/settlements`); if (!r.ok) throw new Error(await r.text()); return (await r.json()).find((s: { supplierName: string }) => s.supplierName === name); };
+    const newCustomer = async () =>
+      (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: `לקוח קונסיגנציה ${Math.random()}` }) })).json()).id as number;
+    const sell = (customerId: number, boxId: number, mode: string, overridePrice?: number) =>
+      fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode, lines: [{ boxId, overridePrice }] }) });
+    const receive = async (supplierId: number, productId: number, consignmentPercent?: number) => {
+      const body = consignmentPercent
+        ? { seasonId: 1, supplierId, type: 'consignment', consignmentPercent, receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 50 }] }
+        : { seasonId: 1, supplierId, type: 'regular', unitCost: 10, receivedAt: '2026-09-23', lines: [{ productId, boxCount: 1, itemsPerBox: 50 }] };
+      expect((await post(body)).status).toBe(201);
+      const rows = await inventory(1);
+      return rows.reduce((latest: { boxId: number }, r: { boxId: number }) => (r.boxId > latest.boxId ? r : latest));
+    };
+
+    it('מכירה של סחורת קונסיגנציה יוצרת חוב לספק לפי האחוז, וההפרש הוא הרווח', async () => {
+      const before = await settlement('מטעי הגליל');
+      const box = await receive(2, 3, 20);
+      const sold = box.itemCount * 40;
+      expect((await sell(await newCustomer(), box.boxId, 'on_spot', 40)).status).toBe(201);
+      const after = await settlement('מטעי הגליל');
+      expect(after.soldAmount - before.soldAmount).toBeCloseTo(sold);
+      expect(after.owedAmount - before.owedAmount).toBeCloseTo(sold * 0.2);
+      expect(after.profit - before.profit).toBeCloseTo(sold * 0.8);
+      expect(after.balance - before.balance).toBeCloseTo(sold * 0.2);
+    });
+
+    it('קנייה רגילה לא יוצרת חוב קונסיגנציה', async () => {
+      const before = await settlement('משה כהן - מושב');
+      const box = await receive(1, 1);
+      expect((await sell(await newCustomer(), box.boxId, 'on_spot')).status).toBe(201);
+      expect(await settlement('משה כהן - מושב')).toEqual(before);
+      expect(before).toMatchObject({ owedAmount: 0, balance: 0, profit: 0 });
+    });
+
+    it('ביטול הזמנה מבטל גם את החוב לספק, ותשלום לספק מקטין את היתרה', async () => {
+      const box = await receive(2, 4, 20);
+      const before = await settlement('מטעי הגליל');
+      expect((await sell(await newCustomer(), box.boxId, 'pre_order')).status).toBe(201);
+      expect((await settlement('מטעי הגליל')).balance).toBeGreaterThan(before.balance);
+      const order = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+      expect((await fetch(`${base}/sales/${order.id}`, { method: 'DELETE' })).status).toBe(204);
+      expect(await settlement('מטעי הגליל')).toEqual(before);
+
+      const supplierId = before.supplierId;
+      const paid = await fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify({ supplierId, amount: 100, paidAt: '2026-11-12' }) });
+      expect(paid.status).toBe(201);
+      const afterPayment = await settlement('מטעי הגליל');
+      expect(afterPayment.paidAmount - before.paidAmount).toBe(100);
+      expect(afterPayment.balance - before.balance).toBeCloseTo(-100);
+    });
+
+    it('תשלום לספק לא קיים או בסכום לא תקין נדחה', async () => {
+      const post = (body: unknown) => fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      expect((await post({ supplierId: 999999, amount: 10, paidAt: '2026-11-12' })).status).toBe(404);
+      expect((await post({ supplierId: 1, amount: 0, paidAt: '2026-11-12' })).status).toBe(400);
+      expect((await post({ amount: 10, paidAt: '2026-11-12' })).status).toBe(400);
     });
   });
 });
