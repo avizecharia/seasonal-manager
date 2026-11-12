@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, SaleMode, Species, ValidationResult } from './domain';
+import { ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -68,6 +68,15 @@ export const createExpenseSchema = Joi.object<CreateExpenseInput>({
 export const approveCarryOverSchema = Joi.object<ApproveCarryOverInput>({
   seasonId: id(),
   sourceIds: Joi.array().items(id()).min(1).max(200).unique().required(),
+});
+
+export const approveClosingSchema = Joi.object<ApproveClosingInput>({
+  seasonId: id(),
+  boxIds: Joi.array().items(id()).min(1).max(1000).unique().required(),
+});
+
+export const updateProductSchema = Joi.object<UpdateProductInput>({
+  moisture: Joi.string().valid(...Object.values(Moisture)).required(),
 });
 
 export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({

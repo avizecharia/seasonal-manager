@@ -18,6 +18,17 @@ export enum Moisture {
   Wet = 'wet',
 }
 
+export enum BoxClosure {
+  Spoiled = 'spoiled',
+  Discarded = 'discarded',
+}
+
+export enum ClosingAction {
+  Keep = 'keep',
+  Spoil = 'spoil',
+  Discard = 'discard',
+}
+
 export enum GoodsType {
   Regular = 'regular',
   Consignment = 'consignment',
@@ -331,4 +342,42 @@ export interface SeasonSummary {
   consignmentOwed: number;
   expenses: number;
   profit: number;
+  spoilageLoss: number;
+}
+
+export interface UpdateProductInput {
+  moisture: Moisture;
+}
+
+export interface ClosingItem {
+  boxId: number;
+  productName: string;
+  gradeLabel?: string;
+  supplierName: string;
+  itemCount: number;
+  goodsType: GoodsType;
+  moisture: Moisture;
+  action: ClosingAction;
+  lossAmount: number;
+}
+
+export interface ClosingProposal {
+  seasonId: number;
+  seasonName: string;
+  nextSeasonName: string;
+  nextSeasonExists: boolean;
+  items: ClosingItem[];
+}
+
+export interface ApproveClosingInput {
+  seasonId: number;
+  boxIds: number[];
+}
+
+export interface ClosingResult {
+  kept: number;
+  spoiled: number;
+  discarded: number;
+  spoilageLoss: number;
+  nextSeasonName?: string;
 }

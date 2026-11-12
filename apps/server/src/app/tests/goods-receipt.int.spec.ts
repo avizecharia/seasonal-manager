@@ -30,6 +30,9 @@ import { ProductService } from '../Product/Service/Product.servise';
 import { SeasonController } from '../Season/Control/Season.controll';
 import { SeasonDal } from '../Season/Dal/Season.dal';
 import { SeasonService } from '../Season/Service/Season.servise';
+import { ClosingController } from '../Closing/Control/Closing.controll';
+import { ClosingDal } from '../Closing/Dal/Closing.dal';
+import { ClosingService } from '../Closing/Service/Closing.servise';
 import { SummaryController } from '../Summary/Control/Summary.controll';
 import { SummaryDal } from '../Summary/Dal/Summary.dal';
 import { SummaryService } from '../Summary/Service/Summary.servise';
@@ -59,9 +62,9 @@ d('API מול PostgreSQL', () => {
         TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
         TypeOrmModule.forFeature(ALL_ENTITIES),
       ],
-      controllers: [SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
+      controllers: [ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController],
       providers: [
-        SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
+        ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
         InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, SeedService,
       ],
@@ -458,6 +461,73 @@ d('API מול PostgreSQL', () => {
     it('עונה שלא קיימת מחזירה 404 ופרמטר לא תקין 400', async () => {
       expect((await fetch(`${base}/summary?seasonId=999999`)).status).toBe(404);
       expect((await fetch(`${base}/summary?seasonId=x`)).status).toBe(400);
+    });
+  });
+
+  describe('סגירת עונה', () => {
+    const json = { 'content-type': 'application/json' };
+    const proposal = async () => {
+      const raw = await (await fetch(`${base}/closing?seasonId=2`)).json();
+      return { ...raw, items: raw.items.filter((i: { goodsType: string }) => i.goodsType === 'regular') };
+    };
+    const approve = (boxIds: number[]) => fetch(`${base}/closing`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 2, boxIds }) });
+    const setMoisture = (id: number, moisture: string) => fetch(`${base}/products/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ moisture }) });
+
+    it('עריכת מוצר מחליפה יבש/רטוב ודוחה ערך לא תקין ומוצר לא קיים', async () => {
+      const productId = (await (await fetch(`${base}/products?seasonId=2`)).json())[0].id;
+      const updated = await setMoisture(productId, 'dry');
+      expect(updated.status).toBe(200);
+      expect((await updated.json()).moisture).toBe('dry');
+      expect((await setMoisture(productId, 'x')).status).toBe(400);
+      expect((await setMoisture(999999, 'dry')).status).toBe(404);
+      await setMoisture(productId, 'wet');
+    });
+
+    it('ההצעה מסווגת לפי יבש/רטוב, וסגירה מבצעת רק קרטונים שאושרו: יבש עובר לעונה הבאה, רטוב נרשם כהפסד ויוצא מהמלאי', async () => {
+      const products = await (await fetch(`${base}/products?seasonId=2`)).json();
+      const dryProduct = products.find((p: { name: string }) => p.name === 'מצה שמורה');
+      await setMoisture(dryProduct.id, 'dry');
+      const before = await proposal();
+      expect(before.nextSeasonExists).toBe(false);
+      const dryBox = before.items.find((i: { productName: string }) => i.productName === 'מצה שמורה');
+      const wetBox = before.items.find((i: { productName: string }) => i.productName === 'מצה מכונה');
+      expect(dryBox.action).toBe('keep');
+      expect(wetBox).toMatchObject({ action: 'spoil', lossAmount: wetBox.itemCount * 12 });
+
+      expect((await approve([999999])).status).toBe(400);
+      expect((await approve([])).status).toBe(400);
+
+      const kept = await approve([dryBox.boxId]);
+      expect(kept.status).toBe(201);
+      expect(await kept.json()).toMatchObject({ kept: 1, spoiled: 0, discarded: 0, nextSeasonName: 'מצות 2027' });
+      const after = await proposal();
+      expect(after.items.map((i: { boxId: number }) => i.boxId)).toEqual([wetBox.boxId]);
+      const seasons = await (await fetch(`${base}/seasons`)).json();
+      const next = seasons.find((x: { name: string }) => x.name === 'מצות 2027');
+      expect(next).toBeTruthy();
+      const nextInventory = await (await fetch(`${base}/inventory?seasonId=${next.id}`)).json();
+      expect(nextInventory.map((r: { boxId: number }) => r.boxId)).toEqual([dryBox.boxId]);
+
+      const spoiled = await approve([wetBox.boxId]);
+      expect(await spoiled.json()).toMatchObject({ kept: 0, spoiled: 1, spoilageLoss: wetBox.itemCount * 12 });
+      expect((await proposal()).items).toEqual([]);
+      const summary = await (await fetch(`${base}/summary?seasonId=2`)).json();
+      expect(summary.spoilageLoss).toBe(wetBox.itemCount * 12);
+      expect((await (await fetch(`${base}/inventory?seasonId=2`)).json()).map((r: { boxId: number }) => r.boxId)).not.toContain(wetBox.boxId);
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח סגירה' }) })).json()).id;
+      const sale = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 2, customerId, mode: 'on_spot', lines: [{ boxId: wetBox.boxId }] }) });
+      expect(sale.status).toBe(400);
+      expect((await approve([wetBox.boxId])).status).toBe(400);
+      await app.get(DataSource).query('UPDATE box SET "seasonId" = 2 WHERE "seasonId" = $1', [next.id]);
+      await app.get(DataSource).query('DELETE FROM season WHERE id = $1', [next.id]);
+    });
+
+    it('קונסיגנציה שלא נמכרה נזרקת בלי הפסד, ועונה לא קיימת מחזירה 404', async () => {
+      const before = await (await fetch(`${base}/closing?seasonId=1`)).json();
+      const consignment = before.items.filter((i: { goodsType: string }) => i.goodsType === 'consignment');
+      expect(consignment.length).toBeGreaterThan(0);
+      expect(consignment.every((i: { action: string; lossAmount: number }) => i.action === 'discard' && i.lossAmount === 0)).toBe(true);
+      expect((await fetch(`${base}/closing?seasonId=999999`)).status).toBe(404);
     });
   });
 

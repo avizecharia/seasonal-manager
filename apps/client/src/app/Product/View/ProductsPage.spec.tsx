@@ -20,6 +20,17 @@ describe('ProductsPage', () => {
     expect(screen.getAllByText('ספק בדיקה').length).toBeGreaterThan(0);
   });
 
+  it('כפתור שינוי שולח PATCH עם הערך ההפוך', async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PATCH') { calls.push({ url: String(url), body: JSON.parse(String(init.body)) }); return new Response(JSON.stringify(products[0])); }
+      return new Response(JSON.stringify(String(url).includes('suppliers') ? suppliers : products));
+    }) as unknown as typeof fetch;
+    render(<ProductsPage season={season} />);
+    fireEvent.click((await screen.findAllByText('סמן כיבש'))[0]);
+    await waitFor(() => expect(calls).toEqual([{ url: '/api/products/3', body: { moisture: 'dry' } }]));
+  });
+
   it('מוצר בלי ספק נדחה בלקוח ולא נשלח', async () => {
     const post = vi.fn(() => new Response('{}'));
     mockFetch(post);
