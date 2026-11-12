@@ -1,11 +1,10 @@
-import { FormEvent, useState } from 'react';
+import { useEntityForm, messageOf } from '@seasonal-manager/client-utils';
+import { useState } from 'react';
 import { validateExpenseInput } from '@seasonal-manager/shared-types';
-import { ApiError } from '@seasonal-manager/client-utils';
-import { useAsync } from '@seasonal-manager/client-utils';
-import { ExpenseFormState, emptyExpenseForm, expenseFormToInput, toggleSelection } from '../Helpers/Expense.helpers';
-import { approveCarryOver, createExpense, fetchCarryOverProposal, fetchExpenseReminders, fetchExpenses } from '../Service/Expense.servise';
 
-const messageOf = (err: unknown) => (err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה בשמירה']);
+import { useAsync } from '@seasonal-manager/client-utils';
+import { emptyExpenseForm, expenseFormToInput, toggleSelection } from '../Helpers/Expense.helpers';
+import { approveCarryOver, createExpense, fetchCarryOverProposal, fetchExpenseReminders, fetchExpenses } from '../Service/Expense.servise';
 
 export function useExpenses(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -15,28 +14,12 @@ export function useExpenses(seasonId: number) {
 }
 
 export function useExpenseForm(seasonId: number, onCreated: () => void) {
-  const [values, setValues] = useState<ExpenseFormState>(emptyExpenseForm);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-
-  const setField = (field: keyof ExpenseFormState, value: string) => setValues((current) => ({ ...current, [field]: value }));
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const checked = validateExpenseInput(expenseFormToInput(seasonId, values));
-    if ('errors' in checked) return setErrors(checked.errors);
-    setErrors([]);
-    setSaving(true);
-    try {
-      await createExpense(checked.value);
-      setValues(emptyExpenseForm());
-      onCreated();
-    } catch (err) {
-      setErrors(messageOf(err));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { values, errors, saving, setField, submit } = useEntityForm({
+    initial: emptyExpenseForm,
+    validate: (values) => validateExpenseInput(expenseFormToInput(seasonId, values)),
+    save: createExpense,
+    onSaved: onCreated,
+  });
 
   return { values, errors, saving, setField, submit };
 }
@@ -64,4 +47,3 @@ export function useCarryOver(seasonId: number, allIds: number[], onApproved: () 
 }
 
 export const useExpenseReminders = (seasonId: number) => useAsync(() => fetchExpenseReminders(seasonId), [seasonId]);
-
