@@ -19,7 +19,7 @@ export interface PurchaseFormState {
 }
 
 export const emptyPurchaseForm: PurchaseFormState = {
-  supplierId: '', type: '', consignmentPercent: '', unitCost: '', status: '', lines: [emptyLine],
+  supplierId: '', type: GoodsType.Regular, consignmentPercent: '', unitCost: '', status: PurchaseStatus.Active, lines: [emptyLine],
 };
 
 export const purchaseLabel = (p: PurchaseRecord) => `רכישה #${p.id} - ${p.supplierName}`;
