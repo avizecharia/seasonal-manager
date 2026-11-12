@@ -1,28 +1,45 @@
-import { CreatePurchaseInput, GoodsType, PurchaseRecord, PurchaseStatus } from '@seasonal-manager/shared-types';
+import { CreatePurchaseInput, GoodsType, PurchaseRecord } from '@seasonal-manager/shared-types';
 
-export const purchaseLabel = (p: PurchaseRecord) =>
-  `${p.supplierName} - ${p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}`;
+export interface PurchaseLineFormState {
+  productId: string;
+  boxCount: string;
+  itemsPerBox: string;
+  resetTick?: number;
+}
 
-export const activePurchases = (purchases: PurchaseRecord[]) => purchases.filter((p) => p.status === PurchaseStatus.Active);
+export const emptyLine: PurchaseLineFormState = { productId: '', boxCount: '', itemsPerBox: '' };
 
 export interface PurchaseFormState {
   supplierId: string;
-  type: GoodsType;
-  percent: string;
+  type: '' | GoodsType;
+  consignmentPercent: string;
   unitCost: string;
-  status: PurchaseStatus;
+  status: '' | 'draft' | 'active';
+  lines: PurchaseLineFormState[];
 }
 
-export const emptyPurchaseForm: PurchaseFormState = { supplierId: '', type: GoodsType.Regular, percent: '', unitCost: '', status: PurchaseStatus.Active };
+export const emptyPurchaseForm: PurchaseFormState = {
+  supplierId: '', type: '', consignmentPercent: '', unitCost: '', status: '', lines: [emptyLine],
+};
+
+export const purchaseLabel = (p: PurchaseRecord) => `רכישה #${p.id} - ${p.supplierName}`;
 
 export function purchaseFormToInput(seasonId: number, form: PurchaseFormState): CreatePurchaseInput {
-  const n = (s: string) => (s.trim() === '' ? undefined : Number(s));
+  const consignment = form.type === GoodsType.Consignment;
   return {
     seasonId,
     supplierId: Number(form.supplierId),
-    type: form.type,
-    consignmentPercent: form.type === GoodsType.Consignment ? n(form.percent) : undefined,
-    unitCost: form.type === GoodsType.Regular ? n(form.unitCost) : undefined,
-    status: form.status,
+    type: consignment ? GoodsType.Consignment : GoodsType.Regular,
+    ...(consignment
+      ? { consignmentPercent: Number(form.consignmentPercent) }
+      : { unitCost: form.unitCost === '' ? 0 : Number(form.unitCost) }),
+    status: form.status || undefined,
+    lines: form.lines
+      .filter((l) => l.productId || l.boxCount || l.itemsPerBox)
+      .map((l) => ({
+        productId: Number(l.productId),
+        boxCount: Number(l.boxCount),
+        itemsPerBox: Number(l.itemsPerBox),
+      })),
   };
 }

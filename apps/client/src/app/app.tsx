@@ -14,7 +14,7 @@ import { EXPENSES_PATH } from './Expense/Route/Expense.route';
 import { SUPPLIERS_PATH } from './Supplier/Route/Supplier.route';
 import { PAYMENTS_PATH } from './Payment/Route/Payment.route';
 import { PRODUCTS_PATH } from './Product/Route/Product.route';
-import { GOODS_RECEIPT_PATH, PURCHASES_PATH } from './GoodsReceipt/Route/GoodsReceipt.route';
+import { PURCHASES_PATH } from './Purchase/Route/Purchase.route';
 import { INVENTORY_PATH } from './Inventory/Route/Inventory.route';
 import { SEASON_PATH } from './Season/Route/Season.route';
 import { AppRoutes } from './Shared/AppRoutes';
@@ -50,7 +50,6 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
       {season && (
         <nav className="tabs">
           <NavLink to={INVENTORY_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מלאי</NavLink>
-          <NavLink to={GOODS_RECEIPT_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>קבלת סחורה</NavLink>
           <NavLink to={SALE_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מכירה</NavLink>
           <NavLink to={ORDERS_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>הזמנות</NavLink>
           <NavLink to={SALES_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מכירות</NavLink>
@@ -69,7 +68,6 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
           season={season}
           onChoose={pick}
           notice={notice}
-          onSaved={(boxes) => setNotice(`הקבלה נשמרה: נוספו ${boxes} קרטונים למלאי`)}
           onSaleSaved={(total) => setNotice(`נשמר, סה"כ ${formatMoney(total)}`)}
         />
       </main>

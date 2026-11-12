@@ -29,7 +29,7 @@ describe('OrderTable', () => {
     expect(screen.getAllByText('נאסף').length).toBeGreaterThan(0);
     expect(screen.queryByText('סמן כנאסף')).toBeNull();
     expect(screen.queryByText('בטל הזמנה')).toBeNull();
-    expect(screen.getByText('הפק קבלה').closest('a')).toHaveAttribute('href', '/season/1/orders/g/doc');
+    expect(screen.getAllByText('הפק קבלה')[0].closest('a')?.getAttribute('href')).toBe('/season/1/orders/g/doc');
   });
 
   it('שורת הזמנה מציגה פרטים כלליים, ובלחיצה נפתח פירוט המוצר', () => {

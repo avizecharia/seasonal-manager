@@ -1,60 +1,83 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { GoodsType, PURCHASE_STATUS_LABELS, PurchaseStatus, Season } from '@seasonal-manager/shared-types';
-import { PURCHASE_DOC_PATH } from '../../GoodsReceipt/Route/GoodsReceipt.route';
+import { Fragment, useState } from 'react';
+import {
+  GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
+  PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
+} from '@seasonal-manager/shared-types';
+import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { productLabel } from '../../Product/Helpers/Product.helpers';
+import { ApiError } from '../../Shared/Dal/Http';
 import { usePurchases } from '../Control/Purchase.controll';
-import { PurchaseForm } from './PurchaseForm';
+import { PURCHASE_DOC_PATH } from '../Route/Purchase.route';
+import { Link } from 'react-router-dom';
+import { Product } from '@seasonal-manager/shared-types';
+import { fetchProducts } from '../../Product/Service/Product.servise';
 
-export function PurchaseList({ season }: { season: Season }) {
-  const { purchases, error, reload, act } = usePurchases(season.id);
-  const [actionError, setActionError] = useState('');
+function LinesPanel({ purchase, actions, products, onError, onDone }: {
+  purchase: PurchaseRecord;
+  products: Product[];
+  actions: ReturnType<typeof usePurchases>;
+  onError: (message: string) => void;
+  onDone: (message: string) => void;
+}) {
+  const [qty, setQty] = useState<Record<number, string>>({});
+  const [line, setLine] = useState({ productId: '', boxCount: '', itemsPerBox: '' });
 
-  const run = (id: number, action: 'activate') =>
-    act(id, action).catch((e) => setActionError((e as Error).message || 'שגיאה בפעולה'));
+  const run = async (action: Promise<unknown>, message?: (result: unknown) => string) => {
+    try {
+      const result = await action;
+      if (message) onDone(message(result));
+    } catch (err) {
+      onError(err instanceof ApiError && err.errors.length ? err.errors.join(', ') : (err as Error).message);
+    }
+  };
 
-  if (error) return <div className="status error">שגיאה בטעינת הרכישות</div>;
-  if (purchases === null) return <div className="status">טוען...</div>;
+  const arrive = (l: PurchaseLineRecord) =>
+    run(actions.arriveLine(purchase.id, l.id, Number(qty[l.id] ?? l.boxCount)),
+      (r) => `נוספו ${(r as { boxesCreated: number }).boxesCreated} קרטונים למלאי`);
+
+  const addLine = () => {
+    if (!line.productId || !line.boxCount || !line.itemsPerBox) return;
+    run(actions.addLine(purchase.id, {
+      productId: Number(line.productId),
+      boxCount: Number(line.boxCount),
+      itemsPerBox: Number(line.itemsPerBox),
+    })).then(() => setLine({ productId: '', boxCount: '', itemsPerBox: '' }));
+  };
 
   return (
-    <section>
-      <h3>רכישות</h3>
-      <PurchaseForm season={season} onCreated={() => { setActionError(''); reload(); }} />
-      {actionError && <div className="status error">{actionError}</div>}
-      {purchases.length === 0 ? (
-        <p className="status">עוד אין רכישות בעונה הזו</p>
-      ) : (
+    <div className="line-items">
+      {purchase.lines.length > 0 && (
         <table className="table">
           <thead>
-            <tr>
-              <th>ספק</th>
-              <th>סוג</th>
-              <th>עלות / אחוז</th>
-              <th>קבלות</th>
-              <th>סטטוס</th>
-              <th>פעולות</th>
-            </tr>
+            <tr><th>מוצר</th><th>קרטונים</th><th>יחידות בקרטון</th><th>מצב</th><th>פעולות</th></tr>
           </thead>
           <tbody>
-            {purchases.map((p) => (
-              <tr key={p.id}>
-                <td>{p.supplierName}</td>
-                <td>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</td>
+            {purchase.lines.map((l) => (
+              <tr key={l.id}>
+                <td>{l.productName}{l.gradeLabel ? ` ${l.gradeLabel}` : ''}</td>
+                <td>{l.boxCount}</td>
+                <td>{l.itemsPerBox}</td>
                 <td>
-                  {p.type === GoodsType.Consignment
-                    ? `${p.consignmentPercent}%`
-                    : p.unitCost !== null && p.unitCost !== undefined
-                      ? `₪${p.unitCost}`
-                      : '-'}
+                  {l.status === PurchaseLineStatus.Arrived
+                    ? `${PURCHASE_LINE_STATUS_LABELS[l.status]} (${l.arrivedBoxCount}/${l.boxCount})`
+                    : PURCHASE_LINE_STATUS_LABELS[l.status]}
                 </td>
-                <td>{p.receiptCount}</td>
-                <td><span className="badge">{PURCHASE_STATUS_LABELS[p.status]}</span></td>
                 <td>
-                  {p.status === PurchaseStatus.Draft && (
-                    <button type="button" className="secondary" onClick={() => run(p.id, 'activate')}>הפעל</button>
+                  {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Active && (
+                    <span className="line-actions">
+                      <input
+                        aria-label={`כמות שהגיעה עבור ${l.productName}`}
+                        inputMode="numeric"
+                        value={qty[l.id] ?? String(l.boxCount)}
+                        onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))}
+                        style={{ width: '4rem' }}
+                      />
+                      <button type="button" className="primary" onClick={() => arrive(l)}>הגיע</button>
+                      <button type="button" className="link" onClick={() => run(actions.markNotArriving(purchase.id, l.id))}>לא יגיע</button>
+                    </span>
                   )}
-                  {p.status === PurchaseStatus.Active && <span className="muted">ממתינה לקבלה</span>}
-                  {p.status === PurchaseStatus.Fulfilled && (
-                    <Link className="secondary" to={PURCHASE_DOC_PATH(season.id, p.id)}>הפק קבלה</Link>
+                  {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Draft && (
+                    <button type="button" className="link" onClick={() => run(actions.removeLine(purchase.id, l.id))}>הסר</button>
                   )}
                 </td>
               </tr>
@@ -62,6 +85,91 @@ export function PurchaseList({ season }: { season: Season }) {
           </tbody>
         </table>
       )}
-    </section>
+      {purchase.status !== PurchaseStatus.Fulfilled && (
+        <div className="line">
+          <ComboBox
+            ariaLabel={`מוצר בשורה חדשה ברכישה ${purchase.id}`}
+            placeholder="הוסף מוצר..."
+            items={products.filter((p) => !purchase.lines.some((l) => l.productId === p.id))}
+            selectedKey={line.productId}
+            getKey={(p) => p.id}
+            getLabel={productLabel}
+            onSelect={(p) => setLine((v) => ({ ...v, productId: String(p.id) }))}
+            onClear={() => setLine((v) => ({ ...v, productId: '' }))}
+          />
+          <input aria-label="קרטונים בשורה חדשה" inputMode="numeric" placeholder="קרטונים" value={line.boxCount} onChange={(e) => setLine((v) => ({ ...v, boxCount: e.target.value }))} />
+          <input aria-label="יחידות בקרטון בשורה חדשה" inputMode="numeric" placeholder="יחידות בקרטון" value={line.itemsPerBox} onChange={(e) => setLine((v) => ({ ...v, itemsPerBox: e.target.value }))} />
+          <button type="button" className="secondary" onClick={addLine}>הוסף</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function PurchaseList({ seasonId, actions }: { seasonId: number; actions: ReturnType<typeof usePurchases> }) {
+  const { purchases, error, reload } = actions;
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [message, setMessage] = useState('');
+  const [products, setProducts] = useState<Product[]>([]);
+
+  if (error) return <div className="status error">{error}</div>;
+  if (!purchases) return <div className="status">טוען...</div>;
+
+  const toggle = async (purchase: PurchaseRecord) => {
+    if (expandedId === purchase.id) return setExpandedId(null);
+    setMessage('');
+    try {
+      setProducts(await fetchProducts(seasonId, purchase.supplierId));
+    } catch {
+      return setMessage('שגיאה בטעינת המוצרים');
+    }
+    setExpandedId(purchase.id);
+  };
+
+  return (
+    <>
+      {message && <div className="notice" role="status">{message}</div>}
+      <table className="table">
+        <thead>
+          <tr><th>ספק</th><th>סוג</th><th>עלות</th><th>שורות</th><th>סטטוס</th><th>פעולות</th></tr>
+        </thead>
+        <tbody>
+          {purchases.map((p) => {
+            const resolved = p.lines.filter((l) => l.status !== PurchaseLineStatus.Pending).length;
+            return (
+              <Fragment key={p.id}>
+                <tr onClick={() => toggle(p)}>
+                  <td>{p.supplierName}</td>
+                  <td>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</td>
+                  <td>{p.type === GoodsType.Regular ? `₪${p.unitCost} ליחידה` : `${p.consignmentPercent}%`}</td>
+                  <td>{p.lines.length ? `${resolved}/${p.lines.length}` : '-'}</td>
+                  <td>{PURCHASE_STATUS_LABELS[p.status]}</td>
+                  <td>
+                    {p.status === PurchaseStatus.Draft && (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={(e) => { e.stopPropagation(); actions.activate(p.id).catch((err) => setMessage((err as Error).message)); }}
+                      >הפעל</button>
+                    )}
+                    {p.status === PurchaseStatus.Fulfilled && (
+                      <Link to={PURCHASE_DOC_PATH(seasonId, p.id)} className="link" onClick={(e) => e.stopPropagation()}>הפק קבלה</Link>
+                    )}
+                  </td>
+                </tr>
+                {expandedId === p.id && (
+                  <tr className="lines-row">
+                    <td colSpan={6}>
+                      <LinesPanel purchase={p} actions={actions} products={products} onError={setMessage} onDone={setMessage} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+          {purchases.length === 0 && <tr><td colSpan={6}>אין רכישות בעונה הזו</td></tr>}
+        </tbody>
+      </table>
+    </>
   );
 }

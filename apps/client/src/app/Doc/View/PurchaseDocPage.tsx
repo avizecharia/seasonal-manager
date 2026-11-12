@@ -1,26 +1,25 @@
 import { useParams } from 'react-router-dom';
-import { GoodsType, Season } from '@seasonal-manager/shared-types';
+import { GoodsType, PurchaseLineStatus, Season } from '@seasonal-manager/shared-types';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { fetchPurchaseRecords } from '../../Purchase/Service/Purchase.servise';
-import { fetchPurchases } from '../../GoodsReceipt/Service/GoodsReceipt.servise';
 import { formatDate } from '../../Shared/Helpers/Date.helpers';
 import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 import { ReceiptDocument } from './ReceiptDocument';
 
 export function PurchaseDocPage({ season }: { season: Season }) {
   const { purchaseId } = useParams();
-  const { data, error } = useAsync(
-    () => Promise.all([fetchPurchaseRecords(season.id), fetchPurchases(season.id)]),
-    [season.id],
-  );
+  const { data, error } = useAsync(() => fetchPurchaseRecords(season.id), [season.id]);
 
   if (error) return <div className="status error">שגיאה בטעינת הרכישה</div>;
   if (!data) return <div className="status">טוען...</div>;
 
-  const [purchases, receipts] = data;
-  const purchase = purchases.find((p) => String(p.id) === purchaseId);
+  const purchase = data.find((p) => String(p.id) === purchaseId);
   if (!purchase) return <div className="status error">הרכישה לא נמצאה</div>;
-  const own = receipts.filter((r) => r.purchaseId === purchase.id);
+
+  const arrived = purchase.lines.filter((l) => l.status === PurchaseLineStatus.Arrived);
+  const receivedAt = arrived.map((l) => l.arrivedAt).filter(Boolean).sort().pop() ?? null;
+  const regular = purchase.type === GoodsType.Regular;
+  const totalUnits = arrived.reduce((sum, l) => sum + l.arrivedBoxCount * l.itemsPerBox, 0);
 
   return (
     <ReceiptDocument
@@ -28,26 +27,26 @@ export function PurchaseDocPage({ season }: { season: Season }) {
       subtitle={season.name}
       meta={[
         ['ספק', purchase.supplierName],
-        ['סוג', purchase.type === GoodsType.Regular ? 'קנייה רגילה' : `קונסיגנציה (${purchase.consignmentPercent}%)`],
-        ['תאריך קבלה', own.length ? formatDate(own[0].receivedAt) : '-'],
+        ['סוג', regular ? 'קנייה רגילה' : `קונסיגנציה (${purchase.consignmentPercent}%)`],
+        ['תאריך קבלה', receivedAt ? formatDate(receivedAt) : '-'],
       ]}
-      total={own.length && own[0].cost !== null ? ['עלות כוללת', formatMoney(own[0].cost)] : undefined}
+      total={regular && arrived.length ? ['עלות כוללת', formatMoney(totalUnits * purchase.unitCost)] : undefined}
     >
-      {own.length === 0 ? (
-        <p className="status">לרכישה הזו אין קבלת סחורה</p>
+      {arrived.length === 0 ? (
+        <p className="status">לרכישה הזו לא הגיעה סחורה</p>
       ) : (
         <table className="table">
           <thead>
             <tr><th>מוצר</th><th>קרטונים</th><th>יחידות</th></tr>
           </thead>
           <tbody>
-            {own.flatMap((r) => r.items.map((item, i) => (
-              <tr key={`${r.id}-${i}`}>
-                <td>{[item.productName, item.gradeLabel].filter(Boolean).join(' ')}</td>
-                <td>{item.boxCount}</td>
-                <td>{item.itemCount}</td>
+            {arrived.map((l) => (
+              <tr key={l.id}>
+                <td>{[l.productName, l.gradeLabel].filter(Boolean).join(' ')}</td>
+                <td>{l.arrivedBoxCount}</td>
+                <td>{l.arrivedBoxCount * l.itemsPerBox}</td>
               </tr>
-            )))}
+            ))}
           </tbody>
         </table>
       )}
