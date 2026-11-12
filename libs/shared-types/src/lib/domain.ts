@@ -465,3 +465,24 @@ export interface CreateSeasonInput {
   startDate: string;
   endDate: string;
 }
+
+
+export interface BusinessBackupData {
+  categories: ProductCategory[];
+  seasons: Season[];
+  suppliers: Supplier[];
+  products: Product[];
+  goodsReceipts: GoodsReceipt[];
+  boxes: Box[];
+  customers: Customer[];
+  sales: Sale[];
+  payments: Payment[];
+  expenses: ExpenseRow[];
+}
+
+export interface BusinessBackup {
+  app: string;
+  version: number;
+  exportedAt: string;
+  data: BusinessBackupData;
+}

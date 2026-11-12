@@ -18,6 +18,7 @@ import { GOODS_RECEIPT_PATH, PURCHASES_PATH } from './GoodsReceipt/Route/GoodsRe
 import { INVENTORY_PATH } from './Inventory/Route/Inventory.route';
 import { SEASON_PATH } from './Season/Route/Season.route';
 import { AppRoutes } from './Shared/AppRoutes';
+import { downloadBackup } from './Export/Helpers/Export.helpers';
 
 export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
   const { season, choose } = useSeasonSession();
@@ -36,6 +37,7 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
         <span>ניהול עסק</span>
         <span className="current-season">
           {user.email}
+          <button className="link" onClick={() => downloadBackup().catch(() => setNotice('שגיאה בהורדת הגיבוי'))}>גיבוי</button>
           <button className="link" onClick={onSignOut}>התנתק</button>
         </span>
         {season && (
@@ -85,3 +87,4 @@ export function App() {
 }
 
 export default App;
+
