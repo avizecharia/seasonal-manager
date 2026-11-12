@@ -1,0 +1,63 @@
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { buildDataSourceOptions } from './database/data-source';
+import { ALL_ENTITIES } from './entities/entities';
+import { AuthController } from './Auth/Control/Auth.controll';
+import { AuthDal } from './Auth/Dal/Auth.dal';
+import { AuthMiddleware } from './Auth/Helpers/Auth.middleware';
+import { AuthService } from './Auth/Service/Auth.servise';
+import { CategoryController } from './Category/Control/Category.controll';
+import { CategoryDal } from './Category/Dal/Category.dal';
+import { CategoryService } from './Category/Service/Category.servise';
+import { CustomerController } from './Customer/Control/Customer.controll';
+import { CustomerDal } from './Customer/Dal/Customer.dal';
+import { CustomerService } from './Customer/Service/Customer.servise';
+import { SaleController } from './Sale/Control/Sale.controll';
+import { SaleDal } from './Sale/Dal/Sale.dal';
+import { SaleService } from './Sale/Service/Sale.servise';
+import { GoodsReceiptController } from './GoodsReceipt/Control/GoodsReceipt.controll';
+import { GoodsReceiptDal } from './GoodsReceipt/Dal/GoodsReceipt.dal';
+import { GoodsReceiptService } from './GoodsReceipt/Service/GoodsReceipt.servise';
+import { InventoryController } from './Inventory/Control/Inventory.controll';
+import { InventoryDal } from './Inventory/Dal/Inventory.dal';
+import { InventoryService } from './Inventory/Service/Inventory.servise';
+import { ProductController } from './Product/Control/Product.controll';
+import { ProductDal } from './Product/Dal/Product.dal';
+import { ProductService } from './Product/Service/Product.servise';
+import { ExpenseController } from './Expense/Control/Expense.controll';
+import { ExpenseDal } from './Expense/Dal/Expense.dal';
+import { ExpenseService } from './Expense/Service/Expense.servise';
+import { PaymentController } from './Payment/Control/Payment.controll';
+import { PaymentDal } from './Payment/Dal/Payment.dal';
+import { PaymentService } from './Payment/Service/Payment.servise';
+import { SeasonController } from './Season/Control/Season.controll';
+import { SeasonDal } from './Season/Dal/Season.dal';
+import { SeasonService } from './Season/Service/Season.servise';
+import { ClosingController } from './Closing/Control/Closing.controll';
+import { ClosingDal } from './Closing/Dal/Closing.dal';
+import { ClosingService } from './Closing/Service/Closing.servise';
+import { SummaryController } from './Summary/Control/Summary.controll';
+import { SummaryDal } from './Summary/Dal/Summary.dal';
+import { SummaryService } from './Summary/Service/Summary.servise';
+import { SupplierController } from './Supplier/Control/Supplier.controll';
+import { ExportController } from './Export/Control/Export.controll';
+import { ExportDal } from './Export/Dal/Export.dal';
+import { ExportService } from './Export/Service/Export.servise';
+import { SupplierDal } from './Supplier/Dal/Supplier.dal';
+import { SupplierService } from './Supplier/Service/Supplier.servise';
+
+@Module({
+  imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
+  controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, GoodsReceiptController, ExportController],
+  providers: [
+    AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
+    SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
+    InventoryService, InventoryDal, GoodsReceiptService, GoodsReceiptDal, ExportService, ExportDal,
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(AuthMiddleware).forRoutes('*');
+  }
+}
+

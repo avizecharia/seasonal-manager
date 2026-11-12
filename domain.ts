@@ -1,0 +1,488 @@
+
+export enum Species {
+  Etrog = 'etrog',
+  Lulav = 'lulav',
+  Hadas = 'hadas',
+  Aravah = 'aravah',
+}
+
+export enum Grade {
+  Mehudar = 'mehudar',
+  A = 'a',
+  B = 'b',
+  Regular = 'regular',
+}
+
+export enum Moisture {
+  Dry = 'dry',
+  Wet = 'wet',
+}
+
+export enum BoxClosure {
+  Spoiled = 'spoiled',
+  Discarded = 'discarded',
+}
+
+export enum ClosingAction {
+  Keep = 'keep',
+  Spoil = 'spoil',
+  Discard = 'discard',
+}
+
+export enum GoodsType {
+  Regular = 'regular',
+  Consignment = 'consignment',
+}
+
+export enum SaleMode {
+  OnSpot = 'on_spot',
+  PreOrder = 'pre_order',
+  OnCredit = 'on_credit',
+}
+
+export enum PaymentMethod {
+  Cash = 'cash',
+  Check = 'check',
+  BankTransfer = 'bank_transfer',
+  Bit = 'bit',
+  Card = 'card',
+}
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  [PaymentMethod.Cash]: 'מזומן',
+  [PaymentMethod.Check]: "צ'ק",
+  [PaymentMethod.BankTransfer]: 'העברה בנקאית',
+  [PaymentMethod.Bit]: 'ביט',
+  [PaymentMethod.Card]: 'כרטיס אשראי',
+};
+
+export enum PaymentDirection {
+  FromCustomer = 'from_customer',
+  ToSupplier = 'to_supplier',
+}
+
+export interface ProductCategory {
+  id: number;
+  name: string; // "ארבעת המינים", "מצות"
+}
+
+export interface Season {
+  id: number;
+  categoryId: number;
+  year: number;
+  name: string; // "ארבעת המינים 2026"
+  startDate: string;
+  endDate: string;
+  active: boolean;
+}
+
+export interface Supplier {
+  id: number;
+  name: string;
+  phone?: string;
+}
+
+export interface Product {
+  id: number;
+  categoryId: number;
+  supplierId: number;
+  name: string;
+  species?: Species;
+  grade?: Grade;
+  moisture: Moisture;
+  basePrice: number;
+}
+
+export interface ProductRow extends Product {
+  supplierName: string;
+}
+
+export interface CreateProductInput {
+  seasonId: number;
+  supplierId: number;
+  name: string;
+  species?: Species;
+  grade?: Grade;
+  moisture: Moisture;
+  basePrice: number;
+}
+
+export interface Box {
+  id: number;
+  seasonId: number;
+  productId: number;
+  goodsReceiptId: number;
+  itemCount: number;
+}
+
+export interface GoodsReceipt {
+  id: number;
+  seasonId: number;
+  supplierId: number;
+  type: GoodsType;
+  consignmentPercent?: number;
+  receivedAt: string;
+  unitCost?: number;
+}
+
+export enum CustomerType {
+  Synagogue = 'synagogue',
+  Private = 'private',
+  Reseller = 'reseller',
+  Retailer = 'retailer',
+  Other = 'other',
+}
+
+export const CUSTOMER_TYPE_LABELS: Record<CustomerType, string> = {
+  [CustomerType.Synagogue]: 'בית כנסת',
+  [CustomerType.Private]: 'לקוח פרטי',
+  [CustomerType.Reseller]: 'משווק/חנות',
+  [CustomerType.Retailer]: 'קמעונאי',
+  [CustomerType.Other]: 'אחר',
+};
+
+export interface Customer {
+  id: number;
+  name: string;
+  phone?: string;
+  type?: CustomerType;
+}
+
+export interface UpdateCustomerInput {
+  type: CustomerType;
+}
+
+export interface ProductBuyer {
+  customerId: number;
+  customerName: string;
+  boxes: number;
+  quantity: number;
+  amount: number;
+}
+
+export interface ProductBuyers {
+  productId: number;
+  productName: string;
+  seasonName: string;
+  totalQuantity: number;
+  totalAmount: number;
+  buyers: ProductBuyer[];
+}
+
+export interface CustomerWithBalance extends Customer {
+  balance: number;
+  pendingChecks: number;
+}
+
+export interface CustomerSeasonReport {
+  customerId: number;
+  customerName: string;
+  seasonName?: string;
+  sales: SaleRow[];
+  totalAmount: number;
+  currentBalance: number;
+}
+
+export interface CreatePaymentInput {
+  customerId: number;
+  method: PaymentMethod;
+  amount: number;
+  paidAt: string;
+  dueDate?: string;
+}
+
+export interface CreateSupplierPaymentInput {
+  supplierId: number;
+  amount: number;
+  paidAt: string;
+}
+
+export interface SupplierSettlement {
+  supplierId: number;
+  supplierName: string;
+  soldAmount: number;
+  owedAmount: number;
+  paidAmount: number;
+  balance: number;
+  profit: number;
+}
+
+export interface PaymentRow {
+  id: number;
+  customerId: number;
+  customerName: string;
+  method: PaymentMethod;
+  amount: number;
+  paidAt: string;
+  dueDate?: string;
+  pending: boolean;
+  dueReached: boolean;
+}
+
+export interface SaleLineInput {
+  boxId: number;
+  overridePrice?: number;
+}
+
+export interface CreateSaleInput {
+  seasonId: number;
+  customerId: number;
+  mode: SaleMode;
+  lines: SaleLineInput[];
+}
+
+export interface SaleRow {
+  id: number;
+  createdAt: string;
+  customerName: string;
+  productName: string;
+  gradeLabel?: string;
+  mode: SaleMode;
+  pickedUp: boolean;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface PurchaseRow {
+  id: number;
+  receivedAt: string;
+  supplierName: string;
+  type: GoodsType;
+  boxCount: number;
+  itemCount: number;
+}
+
+export const SALE_MODE_LABELS: Record<SaleMode, string> = {
+  [SaleMode.OnSpot]: 'במקום',
+  [SaleMode.PreOrder]: 'הזמנה',
+  [SaleMode.OnCredit]: 'בקרדיט',
+};
+
+export interface CreatedSale {
+  linesSaved: number;
+  total: number;
+}
+
+export interface CreateCustomerInput {
+  name: string;
+  phone?: string;
+  type?: CustomerType;
+}
+
+export interface Sale {
+  id: number;
+  seasonId: number;
+  customerId: number;
+  mode: SaleMode;
+  boxId: number;
+  quantity: number;
+  overridePrice?: number;
+  pickedUp?: boolean;
+  createdAt: string;
+}
+
+export interface Payment {
+  id: number;
+  direction: PaymentDirection;
+  customerId?: number;
+  supplierId?: number;
+  method: PaymentMethod;
+  amount: number;
+  paidAt: string;
+  dueDate?: string;
+}
+
+export interface InventoryRow {
+  boxId: number;
+  productName: string;
+  gradeLabel?: string;
+  itemCount: number;
+  unitPrice: number;
+  goodsType: GoodsType;
+  supplierName: string;
+}
+
+export const MOISTURE_LABELS: Record<Moisture, string> = {
+  [Moisture.Dry]: 'יבש',
+  [Moisture.Wet]: 'רטוב',
+};
+
+export const SPECIES_LABELS: Record<Species, string> = {
+  [Species.Etrog]: 'אתרוג',
+  [Species.Lulav]: 'לולב',
+  [Species.Hadas]: 'הדס',
+  [Species.Aravah]: 'ערבה',
+};
+
+export const GRADE_LABELS: Record<Grade, string> = {
+  [Grade.Mehudar]: 'מהודר',
+  [Grade.A]: 'א',
+  [Grade.B]: 'ב',
+  [Grade.Regular]: 'רגיל',
+};
+
+export const GOODS_TYPE_LABELS: Record<GoodsType, string> = {
+  [GoodsType.Regular]: 'רגיל',
+  [GoodsType.Consignment]: 'קונסיגנציה',
+};
+
+export function effectivePrice(basePrice: number, overridePrice?: number): number {
+  return overridePrice ?? basePrice;
+}
+
+export const MAX_SUPPLIER_CREDIT_DAYS = 90;
+
+export interface GoodsReceiptLineInput {
+  productId: number;
+  boxCount: number;
+  itemsPerBox: number;
+}
+
+export interface CreateGoodsReceiptInput {
+  seasonId: number;
+  supplierId: number;
+  type: GoodsType;
+  consignmentPercent?: number;
+  unitCost?: number;
+  receivedAt: string;
+  lines: GoodsReceiptLineInput[];
+}
+
+export type ValidationResult<T> = { ok: true; value: T } | { ok: false; errors: string[] };
+
+export interface ExpenseRow {
+  id: number;
+  seasonId: number;
+  description: string;
+  amount: number;
+  spentAt: string;
+  carriedFromId?: number;
+}
+
+export interface CreateExpenseInput {
+  seasonId: number;
+  description: string;
+  amount: number;
+  spentAt: string;
+}
+
+export interface ExpenseCarryOverProposal {
+  fromSeasonName?: string;
+  items: { sourceId: number; description: string; amount: number; spentAt: string; proposedDate: string }[];
+}
+
+export interface ApproveCarryOverInput {
+  seasonId: number;
+  sourceIds: number[];
+}
+
+export interface ExpenseReminder {
+  sourceId: number;
+  description: string;
+  amount: number;
+  expectedDate: string;
+  daysLeft: number;
+}
+
+export interface DueCheck {
+  id: number;
+  customerName: string;
+  amount: number;
+  dueDate: string;
+  daysLeft: number;
+}
+
+export interface SeasonSummary {
+  seasonId: number;
+  revenue: number;
+  goodsCost: number;
+  consignmentOwed: number;
+  expenses: number;
+  profit: number;
+  spoilageLoss: number;
+}
+
+export interface UpdateProductInput {
+  moisture: Moisture;
+}
+
+export interface ClosingItem {
+  boxId: number;
+  productName: string;
+  gradeLabel?: string;
+  supplierName: string;
+  itemCount: number;
+  goodsType: GoodsType;
+  moisture: Moisture;
+  action: ClosingAction;
+  lossAmount: number;
+}
+
+export interface ClosingProposal {
+  seasonId: number;
+  seasonName: string;
+  nextSeasonName: string;
+  nextSeasonExists: boolean;
+  items: ClosingItem[];
+}
+
+export interface ApproveClosingInput {
+  seasonId: number;
+  boxIds: number[];
+}
+
+export interface ClosingResult {
+  kept: number;
+  spoiled: number;
+  discarded: number;
+  spoilageLoss: number;
+  nextSeasonName?: string;
+}
+
+export interface Credentials {
+  email: string;
+  password: string;
+}
+
+export interface AuthUser {
+  id: number;
+  email: string;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+}
+
+export interface CreateCategoryInput {
+  name: string;
+}
+
+export interface CreateSeasonInput {
+  categoryId: number;
+  year: number;
+  startDate: string;
+  endDate: string;
+}
+
+
+export interface BusinessBackupData {
+  categories: ProductCategory[];
+  seasons: Season[];
+  suppliers: Supplier[];
+  products: Product[];
+  goodsReceipts: GoodsReceipt[];
+  boxes: Box[];
+  customers: Customer[];
+  sales: Sale[];
+  payments: Payment[];
+  expenses: ExpenseRow[];
+}
+
+export interface BusinessBackup {
+  app: string;
+  version: number;
+  exportedAt: string;
+  data: BusinessBackupData;
+}
