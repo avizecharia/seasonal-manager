@@ -30,6 +30,13 @@ describe('OrderTable', () => {
     expect(screen.queryByText('בטל הזמנה')).toBeNull();
   });
 
+  it('שורת הזמנה מציגה פרטים כלליים, ובלחיצה נפתח פירוט המוצר', () => {
+    render(<OrderTable orders={[order]} onPickedUp={vi.fn()} onActivate={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.queryByText(/לולב מהודר/)).toBeNull();
+    fireEvent.click(screen.getAllByText('מזמין')[0]);
+    expect(screen.getAllByText(/לולב מהודר — 3 יח' ×/).length).toBeGreaterThan(0);
+  });
+
   it('טיוטה מציגה תג טיוטה וכפתור הפעלה שמדווח על המזהה', () => {
     const onActivate = vi.fn();
     render(<OrderTable orders={[{ ...order, status: OrderStatus.Draft }]} onPickedUp={vi.fn()} onActivate={onActivate} onCancel={vi.fn()} />);
