@@ -1,3 +1,4 @@
+import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
@@ -59,7 +60,7 @@ export class CustomerDal {
       .innerJoin('box.product', 'product')
       .where("sale.userId = :uid AND sale.status != 'draft'", { uid: currentUserId() })
       .select('sale.customerId', 'customerId')
-      .addSelect('SUM(sale.quantity * COALESCE(sale.overridePrice, product.basePrice))', 'total')
+      .addSelect(`SUM(${LINE_AMOUNT_SQL})`, 'total')
       .groupBy('sale.customerId')
       .getRawMany();
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
@@ -77,4 +78,3 @@ export class CustomerDal {
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
   }
 }
-
