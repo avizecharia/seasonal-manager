@@ -44,6 +44,7 @@ export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
     )
     .min(1)
     .max(MAX_LINES)
+    .unique('productId')
     .required(),
 });
 
@@ -159,7 +160,7 @@ export const JOI_OPTIONS: Joi.ValidationOptions = { abortEarly: false, convert: 
 const FIELD_MESSAGES: Record<string, string> = {
   seasonId: 'חובה לבחור עונה',
   name: 'שם חייב להיות 2-100 תווים',
-  species: 'מין חייב להיות עד 100 תווים',
+  species: 'קטגוריה חייבת להיות עד 100 תווים',
   grade: 'דרגה חייבת להיות עד 100 תווים',
   carryOver: 'חובה לסמן אם המוצר עובר לעונה הבא',
   basePrice: 'מחיר בסיס חייב להיות מספר חיובי',
@@ -191,6 +192,7 @@ function hebrewMessage(d: Joi.ValidationErrorItem): string {
   if (first === 'consignmentPercent') return forbidden ? 'בקנייה רגילה אין אחוז קונסיגנציה' : 'בקונסיגנציה חובה אחוז בין 0 ל-100';
   if (first === 'unitCost') return forbidden ? 'בקונסיגנציה אין מחיר קנייה' : 'מחיר קנייה לא תקין';
   if (first === 'lines') {
+    if (d.type === 'array.unique') return 'אותו מוצר לא יכול להופיע בשתי שורות באותה עסקה';
     if (typeof second === 'number') return `שורה ${second + 1}: ${FIELD_MESSAGES[String(d.path[2])] ?? 'שורה לא תקינה'}`;
     if (d.type === 'array.max') return `מקסימום ${MAX_LINES} שורות`;
     return 'חובה לפחות שורה אחת';

@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import { goodsReceiptSchema, GoodsType, seasonIdQuerySchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../Shared/Helpers/JoiValidation.pipe';
 import { buildBoxes, chunk, toReceiptRecord } from '../GoodsReceipt/Helpers/GoodsReceipt.helpers';
+import { hasConflictingProductPrices, hasDuplicateBoxes } from '../Sale/Helpers/Sale.helpers';
+import { BoxEntity } from '../entities/entities';
 
 const purchase = {
   id: 7, seasonId: 1, supplierId: 2, type: GoodsType.Consignment, consignmentPercent: 25, status: 'active',
@@ -41,3 +43,18 @@ describe('JoiValidationPipe', () => {
   });
 });
 
+describe('אכיפת מוצר יחיד בעסקה', () => {
+  const box = (id: number, productId: number, basePrice = 45) => ({ id, productId, product: { basePrice } }) as BoxEntity;
+  const byId = (...boxes: BoxEntity[]) => new Map(boxes.map((b) => [b.id, b]));
+
+  it('אותו קרטון פעמיים נתפס כבר ב-hasDuplicateBoxes', () => {
+    expect(hasDuplicateBoxes({ lines: [{ boxId: 1 }, { boxId: 1 }] } as never)).toBe(true);
+  });
+
+  it('אותו מוצר באותו מחיר מותר (הרחבת כמות), במחיר שונה נדחה', () => {
+    const boxes = byId(box(1, 7), box(2, 7), box(3, 8));
+    expect(hasConflictingProductPrices({ lines: [{ boxId: 1 }, { boxId: 2 }] } as never, boxes)).toBe(false);
+    expect(hasConflictingProductPrices({ lines: [{ boxId: 1 }, { boxId: 2, overridePrice: 30 }] } as never, boxes)).toBe(true);
+    expect(hasConflictingProductPrices({ lines: [{ boxId: 1 }, { boxId: 3 }] } as never, boxes)).toBe(false);
+  });
+});

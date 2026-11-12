@@ -8,6 +8,19 @@ export const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 export const hasDuplicateBoxes = (input: CreateSaleInput) =>
   new Set(input.lines.map((line) => line.boxId)).size !== input.lines.length;
 
+export function hasConflictingProductPrices(input: CreateSaleInput, boxesById: Map<number, BoxEntity>): boolean {
+  const priceByProduct = new Map<number, number>();
+  for (const line of input.lines) {
+    const box = boxesById.get(line.boxId);
+    if (!box) continue;
+    const price = unitPriceOf(box, line.overridePrice);
+    const existing = priceByProduct.get(box.productId);
+    if (existing !== undefined && existing !== price) return true;
+    priceByProduct.set(box.productId, price);
+  }
+  return false;
+}
+
 export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, BoxEntity>, now: Date): Partial<SaleEntity>[] {
   return input.lines.map((line) => ({
     seasonId: input.seasonId,

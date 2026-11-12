@@ -707,6 +707,18 @@ d('API מול PostgreSQL', () => {
       expect(row.fulfilledAt).toBeTruthy();
     });
 
+    it('אותו מוצר בשתי שורות באותה קבלה נדחה ב-400', async () => {
+      const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', unitCost: 10 });
+      const purchase = await res.json();
+      await patch(purchase.id, 'activate');
+      const dup = await receive(purchase.id, { lines: [
+        { productId: 1, boxCount: 1, itemsPerBox: 5 },
+        { productId: 1, boxCount: 2, itemsPerBox: 5 },
+      ] });
+      expect(dup.status).toBe(400);
+      expect((await dup.json()).errors).toContain('אותו מוצר לא יכול להופיע בשתי שורות באותה עסקה');
+    });
+
     it('רכישה חייבת להתאים לעונה של הקבלה, וקבלה נגד רכישה של עונה אחרת נדחית', async () => {
       const res = await createPurchase({ seasonId: 2, supplierId: 4, type: 'consignment', consignmentPercent: 30 });
       const purchase = await res.json();
@@ -1006,6 +1018,18 @@ d('API מול PostgreSQL', () => {
   describe('איחוד שורות עסקה ומוצרים בקבלה', () => {
     const json = { 'content-type': 'application/json' };
 
+    it('אותו מוצר במחירים שונים באותה עסקה נדחה ב-400', async () => {
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId: 1, name: 'הדס כפילות', carryOver: false, grade: 'b', basePrice: 25 }) })).json()).id;
+      await fetch(`${base}/goods-receipts`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, purchaseId: await mkPurchase(1, 1, 'regular'), unitCost: 10, receivedAt: '2026-11-12', lines: [{ productId, boxCount: 2, itemsPerBox: 10 }] }) });
+      const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'הדס כפילות');
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח כפילות מחיר' }) })).json()).id;
+      const conflict = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }, { boxId: boxes[1].boxId, overridePrice: 30 }] }) });
+      expect(conflict.status).toBe(400);
+      expect((await conflict.json()).message).toContain('אותו מוצר לא יכול להופיע במחירים שונים');
+      const dupBox = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }, { boxId: boxes[0].boxId }] }) });
+      expect(dupBox.status).toBe(400);
+    });
+
     it('מכירה של כמה קרטונים מאוחדת לשורה אחת עם מוצרים ממוזגים, וקבלה מציגה את המוצרים שלה', async () => {
       const supplierId = 1;
       const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'הדס איחוד', carryOver: false, grade: 'b', basePrice: 25 }) })).json()).id;
@@ -1019,17 +1043,18 @@ d('API מול PostgreSQL', () => {
 
       const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'הדס איחוד');
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח איחוד' }) })).json()).id;
-      const sale = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }, { boxId: boxes[1].boxId, overridePrice: 30 }] }) });
+      const sale = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }, { boxId: boxes[1].boxId }] }) });
       expect(sale.status).toBe(201);
 
       const groups = await (await fetch(`${base}/sales/groups?seasonId=1`)).json();
       const group = groups.find((g: { customerName: string }) => g.customerName === 'לקוח איחוד');
       expect(group.mode).toBe('on_spot');
       expect(group.quantity).toBe(20);
-      expect(group.total).toBeCloseTo(10 * 25 + 10 * 30, 2);
+      expect(group.total).toBeCloseTo(10 * 25 * 2, 2);
       expect(group.items).toHaveLength(1);
-      expect(group.items[0]).toMatchObject({ productName: 'הדס איחוד', gradeLabel: 'ב', quantity: 20, unitPrice: 27.5, lineTotal: 550 });
+      expect(group.items[0]).toMatchObject({ productName: 'הדס איחוד', gradeLabel: 'ב', quantity: 20, unitPrice: 25, lineTotal: 500 });
     });
+
   });
 
   describe('מחזור חיים של הזמנה - טיוטה, פעילה, בוצעה', () => {
