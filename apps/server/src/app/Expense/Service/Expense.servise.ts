@@ -8,7 +8,16 @@ export class ExpenseService {
   constructor(private readonly dal: ExpenseDal) {}
 
   async list(seasonId: number): Promise<ExpenseRow[]> {
-    return (await this.dal.findBySeason(seasonId)).map(toExpenseRow);
+    const [expenses, goods] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.regularReceiptsWithBoxes(seasonId)]);
+    const goodsRows: ExpenseRow[] = goods.map(({ receipt, itemCount }) => ({
+      id: -receipt.id,
+      seasonId,
+      description: `סחורה מספק ${receipt.supplier.name}`,
+      amount: Math.round((receipt.unitCost ?? 0) * itemCount * 100) / 100,
+      spentAt: receipt.receivedAt,
+      kind: 'goods',
+    }));
+    return [...goodsRows, ...expenses.map(toExpenseRow)];
   }
 
   async create(input: CreateExpenseInput): Promise<ExpenseRow> {
@@ -46,3 +55,4 @@ export class ExpenseService {
     return previous ? toReminders(await this.dal.findBySeason(previous.id), todayInIsrael()) : [];
   }
 }
+

@@ -42,6 +42,7 @@ export class SupplierEntity {
   @Index() @Column() userId!: number;
   @Column() name!: string;
   @Column({ type: 'varchar', nullable: true }) phone?: string | null;
+  @Column({ type: 'varchar', nullable: true }) email?: string | null;
 }
 
 @Entity('product')
@@ -94,6 +95,7 @@ export class CustomerEntity {
   @Column() name!: string;
   @Column({ type: 'varchar', nullable: true }) type?: CustomerType | null;
   @Column({ type: 'varchar', nullable: true }) phone?: string | null;
+  @Column({ type: 'varchar', nullable: true }) email?: string | null;
 }
 
 @Entity('sale')
@@ -146,3 +148,4 @@ export const ALL_ENTITIES = [
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];
+

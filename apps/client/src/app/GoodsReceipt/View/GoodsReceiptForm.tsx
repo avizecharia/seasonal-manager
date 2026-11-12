@@ -52,7 +52,7 @@ export function GoodsReceiptForm({ onSaved, season }: { onSaved: (boxes: number)
           <input inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} placeholder="למשל 25" />
         </label>
       ) : (
-        <label>מחיר קנייה ליחידה (₪, לא חובה)
+        <label>מחיר קנייה ליחידה (₪)
           <input inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
         </label>
       )}

@@ -26,7 +26,7 @@ export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
   unitCost: Joi.when('type', {
     is: GoodsType.Consignment,
     then: Joi.forbidden(),
-    otherwise: Joi.number().min(0).max(1_000_000),
+    otherwise: Joi.number().min(0).max(1_000_000).required(),
   }),
   lines: Joi.array()
     .items(
@@ -44,6 +44,7 @@ export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
 export const createCustomerSchema = Joi.object<CreateCustomerInput>({
   name: Joi.string().trim().min(2).max(100).required(),
   phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/),
+  email: Joi.string().trim().email({ tlds: { allow: false } }).max(200),
   type: Joi.string().valid(...Object.values(CustomerType)),
 });
 
@@ -88,6 +89,7 @@ export const updateProductSchema = Joi.object<UpdateProductInput>({
 export const createSupplierSchema = Joi.object<CreateSupplierInput>({
   name: Joi.string().trim().min(2).max(100).required(),
   phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/),
+  email: Joi.string().trim().email({ tlds: { allow: false } }).max(200),
 });
 
 export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({
@@ -151,6 +153,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   moisture: 'חובה לבחור יבש או רטוב',
   basePrice: 'מחיר בסיס חייב להיות מספר חיובי',
   phone: 'מספר טלפון לא תקין',
+  email: 'אימייל לא תקין',
   supplierId: 'חובה לבחור ספק',
   type: 'סוג סחורה חייב להיות רגיל או קונסיגנציה',
   amount: 'סכום חייב להיות מספר חיובי',

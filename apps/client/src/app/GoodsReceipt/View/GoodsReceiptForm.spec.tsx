@@ -67,11 +67,12 @@ describe('GoodsReceiptForm', () => {
     render(<GoodsReceiptForm onSaved={onSaved} />);
     await pick('ספק', 'ספק בדיקה');
     await pick('מוצר בשורה 1', 'לולב');
+    fireEvent.change(screen.getByLabelText('מחיר קנייה ליחידה (₪)'), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('מספר קרטונים בשורה 1'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('יחידות בקרטון בשורה 1'), { target: { value: '10' } });
     fireEvent.click(screen.getByText('שמור קבלה'));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(2));
-    expect(sent).toMatchObject({ seasonId: 1, supplierId: 7, type: 'regular', lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10 }] });
+    expect(sent).toMatchObject({ seasonId: 1, supplierId: 7, type: 'regular', unitCost: 12, lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10 }] });
   });
 
   it('שגיאת שרת מוצגת למשתמש', async () => {
@@ -79,6 +80,7 @@ describe('GoodsReceiptForm', () => {
     render(<GoodsReceiptForm onSaved={() => undefined} />);
     await pick('ספק', 'ספק בדיקה');
     await pick('מוצר בשורה 1', 'לולב');
+    fireEvent.change(screen.getByLabelText('מחיר קנייה ליחידה (₪)'), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('מספר קרטונים בשורה 1'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('יחידות בקרטון בשורה 1'), { target: { value: '1' } });
     fireEvent.click(screen.getByText('שמור קבלה'));
@@ -97,3 +99,4 @@ describe('בחירה בהקלדה', () => {
     expect(await screen.findByText('לא נמצאו תוצאות')).toBeTruthy();
   });
 });
+

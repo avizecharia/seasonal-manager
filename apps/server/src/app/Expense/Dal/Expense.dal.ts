@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { CreateExpenseInput } from '@seasonal-manager/shared-types';
-import { ExpenseEntity, SeasonEntity } from '../../entities/entities';
+import { CreateExpenseInput, GoodsType } from '@seasonal-manager/shared-types';
+import { BoxEntity, ExpenseEntity, GoodsReceiptEntity, SeasonEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 @Injectable()
@@ -10,7 +10,15 @@ export class ExpenseDal {
   constructor(
     @InjectRepository(ExpenseEntity) private readonly expenses: Repository<ExpenseEntity>,
     @InjectRepository(SeasonEntity) private readonly seasons: Repository<SeasonEntity>,
+    @InjectRepository(GoodsReceiptEntity) private readonly receipts: Repository<GoodsReceiptEntity>,
+    @InjectRepository(BoxEntity) private readonly boxes: Repository<BoxEntity>,
   ) {}
+
+  async regularReceiptsWithBoxes(seasonId: number) {
+    const receipts = await this.receipts.find({ where: { seasonId, userId: currentUserId(), type: GoodsType.Regular }, relations: { supplier: true } });
+    const boxes = await this.boxes.find({ where: { seasonId, userId: currentUserId() }, select: { goodsReceiptId: true, itemCount: true } });
+    return receipts.map((receipt) => ({ receipt, itemCount: boxes.filter((box) => box.goodsReceiptId === receipt.id).reduce((sum, box) => sum + box.itemCount, 0) }));
+  }
 
   findSeason(id: number) {
     return this.seasons.findOneBy({ id, userId: currentUserId() });
@@ -41,3 +49,4 @@ export class ExpenseDal {
     return this.expenses.save(items.map((item) => this.expenses.create({ ...item, userId: currentUserId() })));
   }
 }
+
