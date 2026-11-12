@@ -1,14 +1,24 @@
 import { Injectable } from '@nestjs/common';
-import { InventoryRow } from '@seasonal-manager/shared-types';
+import { InventoryRow, ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import { InventoryDal } from '../Dal/Inventory.dal';
-import { toInventoryRows } from '../Helpers/Inventory.helpers';
+import { toAvailabilityRows, toInventoryRows } from '../Helpers/Inventory.helpers';
 
 @Injectable()
 export class InventoryService {
   constructor(private readonly dal: InventoryDal) {}
+
+  async availability(seasonId: number): Promise<ProductAvailabilityRow[]> {
+    const [boxes, soldBoxIds, reserved] = await Promise.all([
+      this.dal.findBySeason(seasonId),
+      this.dal.soldBoxIds(seasonId),
+      this.dal.findReservedBySeason(seasonId),
+    ]);
+    return toAvailabilityRows(boxes, soldBoxIds, reserved);
+  }
 
   async list(seasonId: number): Promise<InventoryRow[]> {
     const [boxes, soldBoxIds] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.soldBoxIds(seasonId)]);
     return toInventoryRows(boxes, soldBoxIds);
   }
 }
+
