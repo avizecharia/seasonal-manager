@@ -1,4 +1,4 @@
-import { DataTable, Column } from '../../Shared/Components/ui/data-table/DataTable';
+import { DataTable, Column } from '@seasonal-manager/client-utils';
 import { GOODS_TYPE_LABELS, GoodsType, InventoryRow } from '@seasonal-manager/shared-types';
 import { GroupedInventoryRow, groupInventoryRows } from '../Helpers/Inventory.helpers';
 

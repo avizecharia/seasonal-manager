@@ -1,5 +1,5 @@
 import { CustomerType } from '@seasonal-manager/shared-types';
-import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { ComboBox } from '@seasonal-manager/client-utils';
 import { CUSTOMER_TYPES } from '../Helpers/Customer.helpers';
 import { useCustomerForm } from '../Control/Customer.controll';
 

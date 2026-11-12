@@ -1,7 +1,7 @@
 import { ExpenseRow } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
-import { formatDate } from '../../Shared/Helpers/Date.helpers';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { formatDate } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 
 const expenseColumns: Column<ExpenseRow>[] = [
   { key: 'description', header: 'תיאור', primary: true, sortValue: (e) => e.description, render: (e) => e.description },

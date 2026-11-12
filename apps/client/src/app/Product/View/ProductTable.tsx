@@ -1,6 +1,6 @@
 import { ProductRow, gradeLabel } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 
 const carryOverHelp = 'מסמן אם מלאי שנשאר מהמוצר הזה עובר לעונה הבא בסגירת עונה. מוצר שלא מסומן נגרס בסגירה.';
 

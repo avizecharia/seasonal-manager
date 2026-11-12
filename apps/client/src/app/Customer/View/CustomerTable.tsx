@@ -1,6 +1,6 @@
 import { CUSTOMER_TYPE_LABELS, CustomerWithBalance } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '../../Shared/Components/ui/data-table/DataTable';
-import { formatMoney } from '../../Shared/Helpers/Money.helpers';
+import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
 
 const customerColumns = (onReport: (customerId: number) => void, onPurchases: (customerId: number) => void): Column<CustomerWithBalance>[] => [
   { key: 'name', header: 'שם', primary: true, sortValue: (c) => c.name, render: (c) => c.name },

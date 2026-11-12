@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { validateCustomerInput } from '@seasonal-manager/shared-types';
-import { ApiError } from '../../Shared/Dal/Http';
-import { useAsync } from '../../Shared/Helpers/UseAsync';
+import { ApiError } from '@seasonal-manager/client-utils';
+import { useAsync } from '@seasonal-manager/client-utils';
 import { CustomerFormState, customerFormToInput, emptyCustomerForm } from '../Helpers/Customer.helpers';
 import { createCustomer, fetchCustomers, fetchLastSeasonReport, fetchSeasonPurchases } from '../Service/Customer.servise';
 
@@ -56,3 +56,4 @@ export function useCustomerPurchases(seasonId: number) {
   );
   return { report: data, error, open: setCustomerId, close: () => setCustomerId(null), isOpen: customerId !== null };
 }
+

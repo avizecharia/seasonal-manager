@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ClosingResult } from '@seasonal-manager/shared-types';
-import { ApiError } from '../../Shared/Dal/Http';
-import { useAsync } from '../../Shared/Helpers/UseAsync';
+import { ApiError } from '@seasonal-manager/client-utils';
+import { useAsync } from '@seasonal-manager/client-utils';
 import { toggleSelection } from '../../Expense/Helpers/Expense.helpers';
 import { approveClosing, fetchClosingProposal } from '../Service/Closing.servise';
 
@@ -30,3 +30,4 @@ export function useClosing(seasonId: number) {
   const allIds = proposal.data?.items.map((i) => i.boxId) ?? [];
   return { proposal: proposal.data, error: proposal.error, selected, errors, saving, result, approve, toggle: (id: number) => setSelected((s) => toggleSelection(s, id)), selectAll: () => setSelected(allIds) };
 }
+

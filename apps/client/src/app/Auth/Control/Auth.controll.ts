@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AuthUser, credentialsSchema, JOI_OPTIONS, toHebrewErrors } from '@seasonal-manager/shared-types';
-import { ApiError, UNAUTHORIZED_EVENT } from '../../Shared/Dal/Http';
+import { ApiError, UNAUTHORIZED_EVENT } from '@seasonal-manager/client-utils';
 import { authenticate, fetchMe, logout } from '../Service/Auth.servise';
 
 export function useAuth() {
@@ -46,3 +46,4 @@ export function useAuthForm(onAuthenticated: (user: AuthUser) => void) {
 
   return { mode, setMode, values, errors, busy, setField, submit };
 }
+

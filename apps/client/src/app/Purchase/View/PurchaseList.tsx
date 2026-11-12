@@ -3,9 +3,9 @@ import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { ComboBox } from '../../Shared/Components/ui/combobox';
+import { ComboBox } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../Product/Helpers/Product.helpers';
-import { ApiError } from '../../Shared/Dal/Http';
+import { ApiError } from '@seasonal-manager/client-utils';
 import { usePurchases } from '../Control/Purchase.controll';
 import { PURCHASE_DOC_PATH } from '../Route/Purchase.route';
 import { Link } from 'react-router-dom';
