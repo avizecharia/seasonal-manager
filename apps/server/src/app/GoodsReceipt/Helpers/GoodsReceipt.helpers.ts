@@ -30,6 +30,14 @@ export function chunk<T>(items: T[], size = INSERT_CHUNK): T[][] {
   return out;
 }
 
+function receiptCost(receipt: GoodsReceiptEntity, own: BoxEntity[]): number | null {
+  if (receipt.type === GoodsType.Regular) {
+    return receipt.unitCost == null ? null : receipt.unitCost * own.reduce((sum, box) => sum + box.itemCount, 0);
+  }
+  const expectedSale = own.reduce((sum, box) => sum + box.itemCount * Number(box.product.basePrice), 0);
+  return (Number(receipt.consignmentPercent) / 100) * expectedSale;
+}
+
 export function toPurchaseRows(receipts: GoodsReceiptEntity[], boxes: BoxEntity[]): PurchaseRow[] {
   return receipts.map((receipt) => {
     const own = boxes.filter((box) => box.goodsReceiptId === receipt.id);
@@ -40,6 +48,8 @@ export function toPurchaseRows(receipts: GoodsReceiptEntity[], boxes: BoxEntity[
       type: receipt.type,
       boxCount: own.length,
       itemCount: own.reduce((sum, box) => sum + box.itemCount, 0),
+      cost: receiptCost(receipt, own),
     };
   });
 }
+
