@@ -1,5 +1,5 @@
 import { ArriveLineInput, CreatePurchaseInput, PurchaseLineInput, PurchaseLineRecord, PurchaseRecord } from '@seasonal-manager/shared-types';
-import { del, getJson, patch, post, postJson } from '../../Shared/Dal/Http';
+import { getJson, patch, post, postJson, remove } from '../../Shared/Dal/Http';
 import { PURCHASES_API } from '../Route/Purchase.route';
 
 export const getPurchaseRecords = (seasonId: number) => getJson<PurchaseRecord[]>(`${PURCHASES_API}?seasonId=${seasonId}`);
@@ -12,7 +12,7 @@ export const postPurchaseLine = (purchaseId: number, line: PurchaseLineInput) =>
   postJson<PurchaseLineRecord>(`${PURCHASES_API}/${purchaseId}/lines`, line);
 
 export const deletePurchaseLine = (purchaseId: number, lineId: number) =>
-  del(`${PURCHASES_API}/${purchaseId}/lines/${lineId}`);
+  remove(`${PURCHASES_API}/${purchaseId}/lines/${lineId}`);
 
 export const postArriveLine = (purchaseId: number, lineId: number, input: ArriveLineInput) =>
   postJson<{ line: PurchaseLineRecord; boxesCreated: number }>(`${PURCHASES_API}/${purchaseId}/lines/${lineId}/arrive`, input);
