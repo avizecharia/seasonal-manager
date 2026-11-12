@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Season } from '@seasonal-manager/shared-types';
 import { NewSeasonForm, emptyNewSeasonForm, loadSeason, newSeasonErrors, saveSeason } from '../Helpers/Season.helpers';
 import { createSeasonWithCategory, fetchSeasons } from '../Service/Season.servise';
@@ -11,6 +11,16 @@ export function useSeasonSession() {
     setSeason(s);
     saveSeason(s);
   };
+  useEffect(() => {
+    if (!loadSeason()) return;
+    fetchSeasons().then((seasons) => {
+      setSeason((current) => {
+        if (current && seasons.some((s) => s.id === current.id)) return current;
+        saveSeason(null);
+        return null;
+      });
+    }, () => {});
+  }, []);
   return { season, choose };
 }
 
@@ -42,3 +52,4 @@ export function useNewSeasonForm(onCreated: (season: Season) => void) {
 
   return { values, errors, saving, setField, submit };
 }
+
