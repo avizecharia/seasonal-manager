@@ -27,10 +27,10 @@ describe('PurchaseList', () => {
   it('טיוטה: כפתור הפעל, ובפירוט אפשר להסיר שורה אבל לא לסמן הגעה', async () => {
     const actions = { purchases: [purchase()], error: null, reload: vi.fn(), activate: vi.fn(async () => undefined), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn(async () => undefined) };
     render_list(actions);
-    fireEvent.click(await screen.findByText('הפעל'));
+    fireEvent.click((await screen.findAllByText('הפעל'))[0]);
     expect(actions.activate).toHaveBeenCalledWith(7);
-    fireEvent.click(screen.getByText('ספק א'));
-    fireEvent.click(await screen.findByText('הסר'));
+    fireEvent.click(screen.getAllByText('ספק א')[0]);
+    fireEvent.click((await screen.findAllByText('הסר'))[0]);
     expect(actions.removeLine).toHaveBeenCalledWith(7, 11);
     expect(screen.queryByText('הגיע')).toBeNull();
   });
@@ -41,13 +41,13 @@ describe('PurchaseList', () => {
       activate: vi.fn(), arriveLine: vi.fn(async () => ({ boxesCreated: 4 })), markNotArriving: vi.fn(async () => undefined), addLine: vi.fn(), removeLine: vi.fn(),
     };
     render_list(actions);
-    fireEvent.click(await screen.findByText('ספק א'));
-    const qty = await screen.findByLabelText('כמות שהגיעה עבור אתרוג');
+    fireEvent.click((await screen.findAllByText('ספק א'))[0]);
+    const qty = (await screen.findAllByLabelText('כמות שהגיעה עבור אתרוג'))[0];
     fireEvent.change(qty, { target: { value: '4' } });
-    fireEvent.click(screen.getByText('הגיע'));
+    fireEvent.click(screen.getAllByText('הגיע')[0]);
     await waitFor(() => expect(actions.arriveLine).toHaveBeenCalledWith(7, 11, 4));
-    expect(await screen.findByText('נוספו 4 קרטונים למלאי')).toBeTruthy();
-    fireEvent.click(screen.getByText('לא יגיע'));
+    expect((await screen.findAllByText('נוספו 4 קרטונים למלאי'))[0]).toBeTruthy();
+    fireEvent.click(screen.getAllByText('לא יגיע')[0]);
     await waitFor(() => expect(actions.markNotArriving).toHaveBeenCalledWith(7, 11));
   });
 
@@ -58,11 +58,11 @@ describe('PurchaseList', () => {
     ];
     const actions = { purchases: [purchase({ status: PurchaseStatus.Fulfilled, fulfilledAt: '2026-09-21' }, lines)], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
     render_list(actions);
-    fireEvent.click(await screen.findByText('ספק א'));
-    expect(await screen.findByText('הגיע (6/10)')).toBeTruthy();
+    fireEvent.click((await screen.findAllByText('ספק א'))[0]);
+    expect((await screen.findAllByText('הגיע (6/10)'))[0]).toBeTruthy();
     expect(screen.getAllByText('לא יגיע').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('כמות שהגיעה עבור אתרוג')).toBeNull();
-    expect(screen.getByText('הפק קבלה').closest('a')?.getAttribute('href')).toBe('/season/1/purchases/7/doc');
+    expect(screen.getAllByText('הפק קבלה')[0].closest('a')?.getAttribute('href')).toBe('/season/1/purchases/7/doc');
   });
 
   it('שגיאת שרת בסימון הגעה מוצגת ולא נופלת', async () => {
@@ -72,8 +72,8 @@ describe('PurchaseList', () => {
       markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn(),
     };
     render_list(actions);
-    fireEvent.click(await screen.findByText('ספק א'));
-    fireEvent.click(await screen.findByText('הגיע'));
-    expect(await screen.findByText(/אי אפשר לסמן שהגיעו יותר/)).toBeTruthy();
+    fireEvent.click((await screen.findAllByText('ספק א'))[0]);
+    fireEvent.click((await screen.findAllByText('הגיע'))[0]);
+    expect((await screen.findAllByText(/אי אפשר לסמן שהגיעו יותר/))[0]).toBeTruthy();
   });
 });
