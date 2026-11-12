@@ -13,7 +13,7 @@ Customer/
 
 ## שרת: `apps/server/src/app/`
 ```
-Season/ Supplier/ Product/ Inventory/ GoodsReceipt/ Customer/ Sale/   (כל אחת עם Route, Control, Service, Dal, Helpers)
+Season/ Supplier/ Product/ Inventory/ GoodsReceipt/ Customer/ Sale/ Closing/ Summary/   (כל אחת עם Route, Control, Service, Dal, Helpers)
 Shared/Helpers/        JoiValidation.pipe.ts, SeasonQuery.helpers.ts (משותף לכל הישויות)
 entities/ database/    מודל הנתונים (TypeORM), מיגרציה ו-seed
 tests/                 בדיקות Helpers ובדיקות אינטגרציה על PostgreSQL אמיתי
@@ -28,7 +28,7 @@ tests/                 בדיקות Helpers ובדיקות אינטגרציה ע
 
 ## לקוח: `apps/client/src/app/`
 ```
-Season/ Supplier/ Product/ Inventory/ GoodsReceipt/ Customer/ Sale/    (Route, Control, Service, Dal, Helpers + View)
+Season/ Supplier/ Product/ Inventory/ GoodsReceipt/ Customer/ Sale/ Closing/ Summary/    (Route, Control, Service, Dal, Helpers + View)
 Shared/Dal/Http.ts            כל קריאות הרשת עוברות כאן
 Shared/Helpers/UseAsync.ts    טעינה אסינכרונית משותפת
 Shared/Components/ui/         רכיבים גנריים: DataTable (תיקייה), ComboBox

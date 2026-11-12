@@ -5,6 +5,7 @@ import { useSeasonSession } from './Season/Control/Season.controll';
 import { ORDERS_PATH, SALES_PATH, SALE_PATH } from './Sale/Route/Sale.route';
 import { formatMoney } from './Shared/Helpers/Money.helpers';
 import { CUSTOMERS_PATH } from './Customer/Route/Customer.route';
+import { CLOSING_PATH } from './Closing/Route/Closing.route';
 import { SUMMARY_PATH } from './Summary/Route/Summary.route';
 import { EXPENSES_PATH } from './Expense/Route/Expense.route';
 import { SUPPLIERS_PATH } from './Supplier/Route/Supplier.route';
@@ -46,6 +47,7 @@ export function App() {
           <NavLink to={SALES_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מכירות</NavLink>
           <NavLink to={PURCHASES_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>רכישות</NavLink>
           <NavLink to={PRODUCTS_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מוצרים</NavLink>
+          <NavLink to={CLOSING_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>סגירת עונה</NavLink>
           <NavLink to={SUMMARY_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>סיכום</NavLink>
           <NavLink to={EXPENSES_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>הוצאות</NavLink>
           <NavLink to={SUPPLIERS_PATH} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>ספקים</NavLink>

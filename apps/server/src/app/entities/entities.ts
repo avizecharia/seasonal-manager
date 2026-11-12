@@ -1,5 +1,5 @@
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
-import { Grade, GoodsType, Moisture, PaymentDirection, SaleMode, Species } from '@seasonal-manager/shared-types';
+import { BoxClosure, Grade, GoodsType, Moisture, PaymentDirection, SaleMode, Species } from '@seasonal-manager/shared-types';
 
 const num: ValueTransformer = {
   to: (v?: number | null) => v,
@@ -68,6 +68,7 @@ export class BoxEntity {
   @Column() goodsReceiptId!: number;
   @ManyToOne(() => GoodsReceiptEntity) @JoinColumn({ name: 'goodsReceiptId' }) goodsReceipt!: GoodsReceiptEntity;
   @Column() itemCount!: number;
+  @Column({ type: 'varchar', nullable: true }) closedAs?: BoxClosure | null;
 }
 
 @Entity('customer')

@@ -11,6 +11,8 @@ import { ExpensesPage } from '../Expense/View/ExpensesPage';
 import { EXPENSES_PATH } from '../Expense/Route/Expense.route';
 import { SummaryPage } from '../Summary/View/SummaryPage';
 import { SUMMARY_PATH } from '../Summary/Route/Summary.route';
+import { ClosingPage } from '../Closing/View/ClosingPage';
+import { CLOSING_PATH } from '../Closing/Route/Closing.route';
 import { AlertsBanner } from './Components/AlertsBanner';
 import { SuppliersPage } from '../Supplier/View/SuppliersPage';
 import { SUPPLIERS_PATH } from '../Supplier/Route/Supplier.route';
@@ -56,6 +58,7 @@ export function AppRoutes({ season, onChoose, notice, onSaved, onSaleSaved }: {
         <Route path={SALES_PATH()} element={<SalesPage season={season} />} />
         <Route path={PURCHASES_PATH()} element={<PurchasesPage season={season} />} />
         <Route path={PRODUCTS_PATH()} element={<ProductsPage season={season} />} />
+        <Route path={CLOSING_PATH()} element={<ClosingPage season={season} />} />
         <Route path={SUMMARY_PATH()} element={<SummaryPage season={season} />} />
         <Route path={EXPENSES_PATH()} element={<ExpensesPage season={season} />} />
         <Route path={SUPPLIERS_PATH} element={<SuppliersPage />} />

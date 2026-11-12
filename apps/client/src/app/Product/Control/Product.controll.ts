@@ -1,15 +1,20 @@
 import { FormEvent, useState } from 'react';
-import { Season, validateProductInput } from '@seasonal-manager/shared-types';
+import { Moisture, Season, validateProductInput } from '@seasonal-manager/shared-types';
 import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { ProductFormState, emptyProductForm, productFormToInput } from '../Helpers/Product.helpers';
-import { createProduct, fetchProducts } from '../Service/Product.servise';
+import { createProduct, fetchProducts, setProductMoisture } from '../Service/Product.servise';
 
 export function useProducts(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
   const { data, error } = useAsync(() => fetchProducts(seasonId), [seasonId, reloadKey]);
-  return { products: data, error, reload: () => setReloadKey((k) => k + 1) };
+  const reload = () => setReloadKey((k) => k + 1);
+  const changeMoisture = async (id: number, moisture: Moisture) => {
+    await setProductMoisture(id, moisture);
+    reload();
+  };
+  return { products: data, error, reload, changeMoisture };
 }
 
 export function useProductForm(season: Season, onCreated: () => void) {

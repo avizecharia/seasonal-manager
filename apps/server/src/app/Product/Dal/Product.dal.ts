@@ -39,6 +39,14 @@ export class ProductDal {
     return this.products.save(this.products.create(record));
   }
 
+  exists(id: number) {
+    return this.products.existsBy({ id });
+  }
+
+  update(id: number, record: Partial<ProductEntity>) {
+    return this.products.update({ id }, record);
+  }
+
   findWithSupplier(id: number) {
     return this.products.findOneOrFail({ where: { id }, relations: { supplier: true } });
   }

@@ -85,3 +85,4 @@ section > .form { margin-top: 16px; }
 .summary-card.total.negative .summary-amount { color: #b00020; }
 .summary-label { color: #555; margin-bottom: 6px; }
 .summary-amount { font-size: 1.6rem; font-weight: 700; }
+.summary-card.info { background: transparent; border-style: dashed; }

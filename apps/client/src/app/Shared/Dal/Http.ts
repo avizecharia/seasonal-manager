@@ -29,3 +29,9 @@ async function sendWithoutBody(method: 'PATCH' | 'DELETE', url: string): Promise
 export const patch = (url: string) => sendWithoutBody('PATCH', url);
 
 export const remove = (url: string) => sendWithoutBody('DELETE', url);
+
+export async function patchJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) return throwApiError(res);
+  return res.json();
+}

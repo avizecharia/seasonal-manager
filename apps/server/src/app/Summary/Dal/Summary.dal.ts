@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { GoodsType } from '@seasonal-manager/shared-types';
+import { BoxClosure, GoodsType } from '@seasonal-manager/shared-types';
 import { BoxEntity, ExpenseEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { owedToSupplierSql } from '../../Supplier/Helpers/Supplier.helpers';
 import { SummaryTotals } from '../Helpers/Summary.helpers';
@@ -38,7 +38,13 @@ export class SummaryDal {
       .select('COALESCE(SUM(box.itemCount * receipt.unitCost), 0)', 'goodsCost')
       .where('box.seasonId = :seasonId AND receipt.type = :regular', { seasonId, regular: GoodsType.Regular })
       .getRawOne();
+    const spoiled = await this.boxes
+      .createQueryBuilder('box')
+      .innerJoin('box.goodsReceipt', 'receipt')
+      .select('COALESCE(SUM(box.itemCount * receipt.unitCost), 0)', 'loss')
+      .where('box.seasonId = :seasonId AND box.closedAs = :closed AND receipt.type = :regular', { seasonId, closed: BoxClosure.Spoiled, regular: GoodsType.Regular })
+      .getRawOne();
     const spent = await this.expenses.createQueryBuilder('expense').select('COALESCE(SUM(expense.amount), 0)', 'total').where('expense.seasonId = :seasonId', { seasonId }).getRawOne();
-    return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total) };
+    return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
   }
 }
