@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateSaleInput, CreatedSale, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, CreatedSale, groupSaleRows, SaleGroupRow, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
 import { SaleDal } from '../Dal/Sale.dal';
 import { hasDuplicateBoxes, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
 
@@ -9,6 +9,10 @@ export class SaleService {
 
   async list(seasonId: number): Promise<SaleRow[]> {
     return (await this.dal.findBySeason(seasonId)).map(toSaleRow);
+  }
+
+  async listGroups(seasonId: number): Promise<SaleGroupRow[]> {
+    return groupSaleRows(await this.list(seasonId));
   }
 
   async markPickedUp(id: number): Promise<void> {
@@ -49,3 +53,4 @@ export class SaleService {
     });
   }
 }
+

@@ -1,4 +1,4 @@
-import { CustomerSeasonReport } from '@seasonal-manager/shared-types';
+import { CustomerSeasonReport, groupSaleRows } from '@seasonal-manager/shared-types';
 import { formatMoney } from '../../Shared/Helpers/Money.helpers';
 import { SaleTable } from '../../Sale/View/SaleTable';
 
@@ -8,7 +8,7 @@ export function CustomerReportPanel({ report, onClose }: { report: CustomerSeaso
       <h3>{report.customerName} - {report.seasonName ?? 'אין עונה קודמת'}</h3>
       {report.seasonName ? (
         <>
-          <SaleTable sales={report.sales} />
+          <SaleTable sales={groupSaleRows(report.sales)} />
           <p>סה"כ רכישות בעונה: <strong>{formatMoney(report.totalAmount)}</strong></p>
         </>
       ) : (
@@ -19,3 +19,4 @@ export function CustomerReportPanel({ report, onClose }: { report: CustomerSeaso
     </div>
   );
 }
+

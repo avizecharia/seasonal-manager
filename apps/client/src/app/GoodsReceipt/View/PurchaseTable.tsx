@@ -7,6 +7,19 @@ import { GoodsBadge } from '../../Inventory/View/InventoryTable';
 const purchaseColumns: Column<PurchaseRow>[] = [
   { key: 'date', header: 'תאריך קבלה', primary: true, sortValue: (p) => p.receivedAt, render: (p) => formatDate(p.receivedAt) },
   { key: 'supplier', header: 'ספק', sortValue: (p) => p.supplierName, render: (p) => p.supplierName },
+  {
+    key: 'products',
+    header: 'מוצרים',
+    render: (p) => (
+      <ul className="line-items">
+        {p.items.map((item) => (
+          <li key={[item.productName, item.gradeLabel].join('|')}>
+            {[item.productName, item.gradeLabel].filter(Boolean).join(' ')} — {item.boxCount} קרטונים, {item.itemCount} יח'
+          </li>
+        ))}
+      </ul>
+    ),
+  },
   { key: 'type', header: 'סוג סחורה', badge: true, render: (p) => <GoodsBadge type={p.type} /> },
   { key: 'boxes', header: 'קרטונים', sortValue: (p) => p.boxCount, render: (p) => p.boxCount },
   { key: 'items', header: 'סה"כ יחידות', sortValue: (p) => p.itemCount, render: (p) => p.itemCount },

@@ -9,6 +9,11 @@ import { SaleService } from '../Service/Sale.servise';
 export class SaleController {
   constructor(private readonly service: SaleService) {}
 
+  @Get('groups')
+  listGroups(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.listGroups(q.seasonId);
+  }
+
   @Get()
   list(@Query(seasonQuery) q: { seasonId: number }) {
     return this.service.list(q.seasonId);
@@ -32,3 +37,4 @@ export class SaleController {
     return this.service.cancelOrder(p.id);
   }
 }
+

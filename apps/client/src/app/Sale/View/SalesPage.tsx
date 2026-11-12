@@ -1,9 +1,9 @@
 import { Season } from '@seasonal-manager/shared-types';
-import { useSales } from '../Control/Sale.controll';
+import { useSaleGroups } from '../Control/Sale.controll';
 import { SaleTable } from './SaleTable';
 
 export function SalesPage({ season }: { season: Season }) {
-  const { data: sales, error } = useSales(season.id);
+  const { data: sales, error } = useSaleGroups(season.id);
   return (
     <section>
       <h2>מכירות - {season.name}</h2>
@@ -13,3 +13,4 @@ export function SalesPage({ season }: { season: Season }) {
     </section>
   );
 }
+

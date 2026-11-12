@@ -92,3 +92,6 @@ section > .form { margin-top: 16px; }
 .stock-physical { color: #111; font-weight: 700; }
 .stock-reserved { color: #b00020; font-weight: 700; }
 .stock-available { color: var(--green); font-weight: 700; }
+
+.line-items { margin: 0; padding: 0; list-style: none; }
+.line-items li { white-space: nowrap; }

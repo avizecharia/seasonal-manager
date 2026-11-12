@@ -235,6 +235,7 @@ export interface CreateSaleInput {
 
 export interface SaleRow {
   id: number;
+  groupId: string;
   createdAt: string;
   customerName: string;
   productName: string;
@@ -246,6 +247,32 @@ export interface SaleRow {
   lineTotal: number;
 }
 
+export interface SaleGroupItem {
+  productName: string;
+  gradeLabel?: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface SaleGroupRow {
+  groupId: string;
+  createdAt: string;
+  customerName: string;
+  mode: SaleMode;
+  pickedUp: boolean;
+  items: SaleGroupItem[];
+  quantity: number;
+  total: number;
+}
+
+export interface PurchaseItemRow {
+  productName: string;
+  gradeLabel?: string;
+  boxCount: number;
+  itemCount: number;
+}
+
 export interface PurchaseRow {
   id: number;
   receivedAt: string;
@@ -254,6 +281,7 @@ export interface PurchaseRow {
   boxCount: number;
   itemCount: number;
   cost: number | null;
+  items: PurchaseItemRow[];
 }
 
 export const SALE_MODE_LABELS: Record<SaleMode, string> = {
@@ -503,4 +531,34 @@ export interface BusinessBackup {
   version: number;
   exportedAt: string;
   data: BusinessBackupData;
+}
+
+const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
+
+export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
+  const groups = new Map<string, SaleGroupRow>();
+  for (const row of rows) {
+    const group = groups.get(row.groupId) ?? {
+      groupId: row.groupId,
+      createdAt: row.createdAt,
+      customerName: row.customerName,
+      mode: row.mode,
+      pickedUp: true,
+      items: [],
+      quantity: 0,
+      total: 0,
+    };
+    group.pickedUp = group.pickedUp && row.pickedUp;
+    group.quantity += row.quantity;
+    group.total = roundToAgorot(group.total + row.lineTotal);
+    const item = group.items.find((i) => i.productName === row.productName && i.gradeLabel === row.gradeLabel && i.unitPrice === row.unitPrice);
+    if (item) {
+      item.quantity += row.quantity;
+      item.lineTotal = roundToAgorot(item.lineTotal + row.lineTotal);
+    } else {
+      group.items.push({ productName: row.productName, gradeLabel: row.gradeLabel, quantity: row.quantity, unitPrice: row.unitPrice, lineTotal: row.lineTotal });
+    }
+    groups.set(row.groupId, group);
+  }
+  return [...groups.values()];
 }

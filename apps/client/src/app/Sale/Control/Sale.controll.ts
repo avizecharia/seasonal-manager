@@ -5,7 +5,7 @@ import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
 import { ApiError } from '../../Shared/Dal/Http';
 import { useAsync } from '../../Shared/Helpers/UseAsync';
 import { SaleLineState, emptySaleLine, groupInventory, mergeIdenticalLines, quantityErrors, saleFormToInput } from '../Helpers/Sale.helpers';
-import { cancelOrder, createSale, fetchOrders, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
+import { cancelOrder, createSale, fetchOrders, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
 
 export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -51,6 +51,8 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
 
 export const useSales = (seasonId: number) => useAsync(() => fetchSales(seasonId), [seasonId]);
 
+export const useSaleGroups = (seasonId: number) => useAsync(() => fetchSaleGroups(seasonId), [seasonId]);
+
 export function useOrders(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
   const [actionError, setActionError] = useState(false);
@@ -72,3 +74,4 @@ export function useOrders(seasonId: number) {
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
   };
 }
+
