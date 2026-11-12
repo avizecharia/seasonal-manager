@@ -17,18 +17,23 @@ export function toSupplierSettlement(
   supplier: { id: number; name: string },
   consignment: ConsignmentTotals[],
   payments: SupplierTotals[],
+  regular: SupplierTotals[] = [],
 ): SupplierSettlement {
   const mine = consignment.find((c) => c.supplierId === supplier.id);
   const sold = mine?.sold ?? 0;
   const owed = mine?.owed ?? 0;
+  const purchases = regular.find((r) => r.supplierId === supplier.id)?.total ?? 0;
+  const totalOwed = owed + purchases;
   const paid = payments.find((p) => p.supplierId === supplier.id)?.total ?? 0;
   return {
     supplierId: supplier.id,
     supplierName: supplier.name,
     soldAmount: roundToAgorot(sold),
-    owedAmount: roundToAgorot(owed),
+    owedAmount: roundToAgorot(totalOwed),
+    regularPurchaseAmount: roundToAgorot(purchases),
+    consignmentOwedAmount: roundToAgorot(owed),
     paidAmount: roundToAgorot(paid),
-    balance: roundToAgorot(owed - paid),
+    balance: roundToAgorot(totalOwed - paid),
     profit: roundToAgorot(sold - owed),
   };
 }
