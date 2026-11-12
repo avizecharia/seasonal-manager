@@ -1,5 +1,5 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
-import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, SaleMode, Species } from '@seasonal-manager/shared-types';
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
+import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, PurchaseLineStatus, SaleMode, Species } from '@seasonal-manager/shared-types';
 
 const num: ValueTransformer = {
   to: (v?: number | null) => v,
@@ -76,6 +76,22 @@ export class PurchaseEntity {
   @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt!: Date;
   @Column({ type: 'timestamptz', nullable: true }) activatedAt?: Date | null;
   @Column({ type: 'timestamptz', nullable: true }) fulfilledAt?: Date | null;
+  @OneToMany(() => PurchaseLineEntity, (line) => line.purchase) lines?: PurchaseLineEntity[];
+}
+
+@Entity('purchase_line')
+export class PurchaseLineEntity {
+  @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
+  @Column() purchaseId!: number;
+  @ManyToOne(() => PurchaseEntity, (p) => p.lines, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'purchaseId' }) purchase!: PurchaseEntity;
+  @Column() productId!: number;
+  @ManyToOne(() => ProductEntity) @JoinColumn({ name: 'productId' }) product!: ProductEntity;
+  @Column() boxCount!: number;
+  @Column() itemsPerBox!: number;
+  @Column({ default: 0 }) arrivedBoxCount!: number;
+  @Column({ type: 'varchar', default: PurchaseLineStatus.Pending }) status!: PurchaseLineStatus;
+  @Column({ type: 'date', nullable: true }) arrivedAt?: string | null;
 }
 
 @Entity('goods_receipt')
@@ -166,7 +182,7 @@ export class ExpenseEntity {
 
 export const ALL_ENTITIES = [
   UserEntity,
-  ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, GoodsReceiptEntity,
+  ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];
 

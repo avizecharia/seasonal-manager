@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, CreateGoodsReceiptInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
+import { PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, ArriveLineInput, PurchaseLineInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -12,6 +12,12 @@ const realDate = (value: string, helpers: Joi.CustomHelpers) => {
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : helpers.error('any.invalid');
 };
+
+export const purchaseLineSchema = Joi.object<PurchaseLineInput>({
+  productId: id(),
+  boxCount: Joi.number().integer().min(1).max(MAX_BOXES_PER_LINE).required(),
+  itemsPerBox: Joi.number().integer().min(1).max(MAX_ITEMS_PER_BOX).required(),
+});
 
 export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
   seasonId: id(),
@@ -28,24 +34,11 @@ export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
     otherwise: Joi.number().min(0).max(1_000_000).required(),
   }),
   status: Joi.string().valid(PurchaseStatus.Draft, PurchaseStatus.Active),
+  lines: Joi.array().items(purchaseLineSchema).min(1).max(MAX_LINES).unique('productId').required(),
 });
 
-export const goodsReceiptSchema = Joi.object<CreateGoodsReceiptInput>({
-  seasonId: id(),
-  purchaseId: id(),
-  receivedAt: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate).required(),
-  lines: Joi.array()
-    .items(
-      Joi.object({
-        productId: id(),
-        boxCount: Joi.number().integer().min(1).max(MAX_BOXES_PER_LINE).required(),
-        itemsPerBox: Joi.number().integer().min(1).max(MAX_ITEMS_PER_BOX).required(),
-      })
-    )
-    .min(1)
-    .max(MAX_LINES)
-    .unique('productId')
-    .required(),
+export const arriveLineSchema = Joi.object<ArriveLineInput>({
+  boxCount: Joi.number().integer().min(1).max(MAX_BOXES_PER_LINE).required(),
 });
 
 export const createCustomerSchema = Joi.object<CreateCustomerInput>({
@@ -130,6 +123,10 @@ export const idParamSchema = Joi.object<{ id: number }>({
   id: Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v)).required(),
 });
 
+export const lineIdParamSchema = Joi.object<{ lineId: number }>({
+  lineId: Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v)).required(),
+});
+
 const queryId = () => Joi.string().pattern(/^[1-9][0-9]{0,8}$/).custom((v: string) => Number(v));
 
 export const seasonIdQuerySchema = Joi.object<{ seasonId: number }>({
@@ -192,7 +189,7 @@ function hebrewMessage(d: Joi.ValidationErrorItem): string {
   if (first === 'consignmentPercent') return forbidden ? 'בקנייה רגילה אין אחוז קונסיגנציה' : 'בקונסיגנציה חובה אחוז בין 0 ל-100';
   if (first === 'unitCost') return forbidden ? 'בקונסיגנציה אין מחיר קנייה' : d.type === 'any.required' ? 'חובה להזין מחיר קנייה ליחידה' : 'מחיר קנייה לא תקין';
   if (first === 'lines') {
-    if (d.type === 'array.unique') return 'אותו מוצר לא יכול להופיע בשתי שורות באותה עסקה';
+    if (d.type === 'array.unique') return 'אותו מוצר לא יכול להופיע בשתי שורות באותה רכישה';
     if (typeof second === 'number') return `שורה ${second + 1}: ${FIELD_MESSAGES[String(d.path[2])] ?? 'שורה לא תקינה'}`;
     if (d.type === 'array.max') return `מקסימום ${MAX_LINES} שורות`;
     return 'חובה לפחות שורה אחת';
@@ -209,8 +206,11 @@ export function validateWithSchema<T>(schema: Joi.Schema<T>, raw: unknown): Vali
   return error ? { ok: false, errors: toHebrewErrors(error) } : { ok: true, value: value as T };
 }
 
-export const validateGoodsReceiptInput = (raw: unknown): ValidationResult<CreateGoodsReceiptInput> =>
-  validateWithSchema(goodsReceiptSchema, raw);
+export const validatePurchaseLineInput = (raw: unknown): ValidationResult<PurchaseLineInput> =>
+  validateWithSchema(purchaseLineSchema, raw);
+
+export const validateArriveLineInput = (raw: unknown): ValidationResult<ArriveLineInput> =>
+  validateWithSchema(arriveLineSchema, raw);
 
 export const validatePurchaseInput = (raw: unknown): ValidationResult<CreatePurchaseInput> =>
   validateWithSchema(createPurchaseSchema, raw);
