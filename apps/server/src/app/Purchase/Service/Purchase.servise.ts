@@ -1,3 +1,4 @@
+import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ArriveLineInput, CreatePurchaseInput, GoodsType, PurchaseLineInput, PurchaseLineStatus, PurchaseRecord, PurchaseStatus } from '@seasonal-manager/shared-types';
 import { PurchaseDal, PurchaseTx } from '../Dal/Purchase.dal';
@@ -22,9 +23,8 @@ export class PurchaseService {
   }
 
   async create(input: CreatePurchaseInput): Promise<PurchaseRecord> {
-    const season = await this.seasons.findOneBy({ id: input.seasonId, userId: currentUserId() });
-    if (!season) throw new NotFoundException('העונה לא נמצאה');
-    if (!(await this.suppliers.exists({ where: { id: input.supplierId, userId: currentUserId() } }))) throw new NotFoundException('הספק לא נמצא');
+    const season = ensureOwned(await this.seasons.findOneBy({ id: input.seasonId, userId: currentUserId() }), 'העונה לא נמצאה');
+    ensureOwned(await this.suppliers.exists({ where: { id: input.supplierId, userId: currentUserId() } }), 'הספק לא נמצא');
     await this.ensureProducts(season.categoryId, input.supplierId, input.lines.map((l) => l.productId));
     const active = input.status === PurchaseStatus.Active;
     const saved = await this.dal.transaction(async (tx) => {
@@ -108,8 +108,7 @@ export class PurchaseService {
   }
 
   private async requirePurchase(id: number): Promise<PurchaseEntity> {
-    const purchase = await this.dal.findById(id);
-    if (!purchase) throw new NotFoundException('הרכישה לא נמצאה');
+    const purchase = ensureOwned(await this.dal.findById(id), 'הרכישה לא נמצאה');
     return purchase;
   }
 
@@ -136,4 +135,4 @@ export class PurchaseService {
       if (product.supplierId !== supplierId) throw new BadRequestException(`המוצר "${product.name}" שייך לספק אחר`);
     }
   }
-}
+        }

@@ -1,4 +1,4 @@
-import { CreateSaleInput, InventoryRow, SaleMode } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, InventoryRow, SaleMode, groupRows } from '@seasonal-manager/shared-types';
 
 export interface SaleLineState {
   groupKey: string;
@@ -33,14 +33,7 @@ const groupKeyOf = (row: InventoryRow) =>
   [row.productName, row.gradeLabel, row.itemCount, row.supplierName, row.unitPrice, row.goodsType].join('|');
 
 export function groupInventory(rows: InventoryRow[]): StockGroup[] {
-  const groups = new Map<string, StockGroup>();
-  rows.forEach((row) => {
-    const key = groupKeyOf(row);
-    const group = groups.get(key) ?? { key, row, boxIds: [] };
-    group.boxIds.push(row.boxId);
-    groups.set(key, group);
-  });
-  return [...groups.values()];
+  return groupRows<InventoryRow, StockGroup>(rows, groupKeyOf, (row, key) => ({ key, row, boxIds: [] }), (group, row) => group.boxIds.push(row.boxId));
 }
 
 const quantityOf = (line: SaleLineState) => Number(line.quantity);
@@ -79,4 +72,3 @@ export function lineTotal(line: SaleLineState, groups: StockGroup[]): number {
 
 export const saleTotal = (lines: SaleLineState[], groups: StockGroup[]) =>
   lines.reduce((sum, line) => sum + lineTotal(line, groups), 0);
-

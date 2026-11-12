@@ -1,3 +1,4 @@
+import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -7,7 +8,6 @@ import { owedToSupplierSql } from '../../Supplier/Helpers/Supplier.helpers';
 import { SummaryTotals } from '../Helpers/Summary.helpers';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
-const lineAmount = 'sale.quantity * COALESCE(sale.overridePrice, product.basePrice)';
 
 @Injectable()
 export class SummaryDal {
@@ -28,8 +28,8 @@ export class SummaryDal {
       .innerJoin('sale.box', 'box')
       .innerJoin('box.product', 'product')
       .innerJoin('box.goodsReceipt', 'receipt')
-      .select(`COALESCE(SUM(${lineAmount}), 0)`, 'revenue')
-      .addSelect(`COALESCE(SUM(${owedToSupplierSql(lineAmount)}) FILTER (WHERE receipt.type = :consignment), 0)`, 'consignmentOwed')
+      .select(`COALESCE(SUM(${LINE_AMOUNT_SQL}), 0)`, 'revenue')
+      .addSelect(`COALESCE(SUM(${owedToSupplierSql(LINE_AMOUNT_SQL)}) FILTER (WHERE receipt.type = :consignment), 0)`, 'consignmentOwed')
       .where("sale.seasonId = :seasonId AND sale.userId = :uid AND sale.status != 'draft'", { seasonId, uid: currentUserId() })
       .setParameter('consignment', GoodsType.Consignment)
       .getRawOne();
@@ -49,4 +49,3 @@ export class SummaryDal {
     return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
   }
 }
-

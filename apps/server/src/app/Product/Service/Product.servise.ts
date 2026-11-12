@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateProductInput, ProductBuyers, ProductRow, UpdateProductInput } from '@seasonal-manager/shared-types';
 import { SeasonDal } from '../../Season/Dal/Season.dal';
 import { ProductDal } from '../Dal/Product.dal';
@@ -15,9 +16,8 @@ export class ProductService {
   }
 
   async create(input: CreateProductInput): Promise<ProductRow> {
-    const season = await this.seasons.findById(input.seasonId);
-    if (!season) throw new NotFoundException('העונה לא נמצאה');
-    if (!(await this.dal.supplierExists(input.supplierId))) throw new NotFoundException('הספק לא נמצא');
+    const season = ensureOwned(await this.seasons.findById(input.seasonId), 'העונה לא נמצאה');
+    ensureOwned(await this.dal.supplierExists(input.supplierId), 'הספק לא נמצא');
 
     const identity = { categoryId: season.categoryId, supplierId: input.supplierId, name: input.name, species: input.species, grade: input.grade };
     if (await this.dal.existsSame(identity)) throw new BadRequestException('המוצר כבר קיים אצל הספק הזה');
@@ -27,17 +27,15 @@ export class ProductService {
   }
 
   async buyers(id: number, seasonId: number): Promise<ProductBuyers> {
-    if (!(await this.dal.exists(id))) throw new NotFoundException('המוצר לא נמצא');
-    const season = await this.seasons.findById(seasonId);
-    if (!season) throw new NotFoundException('העונה לא נמצאה');
+    ensureOwned(await this.dal.exists(id), 'המוצר לא נמצא');
+    const season = ensureOwned(await this.seasons.findById(seasonId), 'העונה לא נמצאה');
     const product = await this.dal.findWithSupplier(id);
     return toProductBuyers(product, season.name, await this.dal.buyers(id, seasonId));
   }
 
   async update(id: number, input: UpdateProductInput): Promise<ProductRow> {
-    if (!(await this.dal.exists(id))) throw new NotFoundException('המוצר לא נמצא');
+    ensureOwned(await this.dal.exists(id), 'המוצר לא נמצא');
     await this.dal.update(id, input);
     return toProductRow(await this.dal.findWithSupplier(id));
   }
 }
-

@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow } from '@seasonal-manager/shared-types';
 import { ExpenseDal } from '../Dal/Expense.dal';
 import { addOneYear, toExpenseRow, toReminders, todayInIsrael } from '../Helpers/Expense.helpers';
@@ -21,12 +22,12 @@ export class ExpenseService {
   }
 
   async create(input: CreateExpenseInput): Promise<ExpenseRow> {
-    if (!(await this.dal.findSeason(input.seasonId))) throw new NotFoundException('העונה לא נמצאה');
+    ensureOwned(await this.dal.findSeason(input.seasonId), 'העונה לא נמצאה');
     return toExpenseRow(await this.dal.create(input));
   }
 
   async proposal(seasonId: number): Promise<ExpenseCarryOverProposal> {
-    if (!(await this.dal.findSeason(seasonId))) throw new NotFoundException('העונה לא נמצאה');
+    ensureOwned(await this.dal.findSeason(seasonId), 'העונה לא נמצאה');
     const previous = await this.dal.findPreviousSeason(seasonId);
     if (!previous) return { items: [] };
     const carried = new Set((await this.dal.findAlreadyCarried(seasonId)).map((e) => e.carriedFromId));
@@ -55,4 +56,3 @@ export class ExpenseService {
     return previous ? toReminders(await this.dal.findBySeason(previous.id), todayInIsrael()) : [];
   }
 }
-

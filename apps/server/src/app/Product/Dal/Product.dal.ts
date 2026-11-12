@@ -1,3 +1,4 @@
+import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
@@ -58,7 +59,7 @@ export class ProductDal {
       .addSelect('customer.name', 'customerName')
       .addSelect('COUNT(sale.id)', 'boxes')
       .addSelect('SUM(sale.quantity)', 'quantity')
-      .addSelect('SUM(sale.quantity * COALESCE(sale.overridePrice, product.basePrice))', 'amount')
+      .addSelect(`SUM(${LINE_AMOUNT_SQL})`, 'amount')
       .where('product.id = :productId AND sale.seasonId = :seasonId AND sale.userId = :uid', { productId, seasonId, uid: currentUserId() })
       .groupBy('customer.id')
       .addGroupBy('customer.name')
@@ -71,4 +72,3 @@ export class ProductDal {
     return this.products.findOneOrFail({ where: { id, userId: currentUserId() }, relations: { supplier: true } });
   }
 }
-
