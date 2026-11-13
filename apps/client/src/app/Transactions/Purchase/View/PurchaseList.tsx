@@ -152,6 +152,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
                   <td>{p.lines.length ? `${resolved}/${p.lines.length}` : '-'}</td>
                   <td>{PURCHASE_STATUS_LABELS[p.status]}</td>
                   <td>
+                    <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); toggle(p); }}>פרטים ומעקב הגעה</button>
                     {p.status === PurchaseStatus.Draft && (
                       <button
                         type="button"
