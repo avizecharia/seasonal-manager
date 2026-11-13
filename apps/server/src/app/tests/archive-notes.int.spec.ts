@@ -134,7 +134,7 @@ d('ארכיון, מחיקה והערות מול PostgreSQL', () => {
   it('הערות לקוח נשמרות ומנוקות', async () => {
     const id = await createCustomer('עם הערות');
     const set = await fetch(`${base}/customers/${id}/notes`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ notes: 'משלם בסוף העונה' }) });
-    expect(set.status).toBe(200);
+    expect(set.status).toBe(204);
     const row = (await customers()).find((c) => c.id === id) as { notes?: string };
     expect(row.notes).toBe('משלם בסוף העונה');
     await fetch(`${base}/customers/${id}/notes`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ notes: '' }) });
@@ -145,12 +145,12 @@ d('ארכיון, מחיקה והערות מול PostgreSQL', () => {
   it('הערות מכירה חלות על כל שורות העסקה', async () => {
     const id = await createCustomer('עסקה עם הערות');
     const ds = app.get(DataSource);
-    const boxes = await ds.query(`SELECT id FROM box WHERE "productId" IN (3, 4) ORDER BY id LIMIT 2`);
+    const boxes = await ds.query(`SELECT id FROM box WHERE "productId" IN (1, 2) ORDER BY id LIMIT 2`);
     const saleRes = await fetch(`${base}/sales`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ seasonId: 1, customerId: id, mode: 'on_spot', lines: boxes.map((b: { id: number }) => ({ boxId: b.id })) }) });
     expect(saleRes.status).toBe(201);
     const saleId = (await ds.query(`SELECT id FROM sale WHERE "customerId" = $1 ORDER BY id LIMIT 1`, [id]))[0].id as number;
     const set = await fetch(`${base}/sales/${saleId}/notes`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ notes: 'אספקה ביום שישי' }) });
-    expect(set.status).toBe(200);
+    expect(set.status).toBe(204);
     const notes = await ds.query(`SELECT notes FROM sale WHERE "customerId" = $1`, [id]);
     expect(notes.length).toBeGreaterThan(0);
     expect(notes.every((r: { notes: string }) => r.notes === 'אספקה ביום שישי')).toBe(true);
