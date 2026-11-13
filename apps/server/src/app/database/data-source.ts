@@ -18,8 +18,9 @@ import { AddPurchaseLines1732200000000 } from './1732200000000-AddPurchaseLines'
 import { PerLineUnitCost1732300000000 } from './1732300000000-PerLineUnitCost';
 import { ProductPricing1732400000000 } from './1732400000000-ProductPricing';
 import { CreateExpense1731513600000 } from './1731513600000-CreateExpense';
+import { ArchiveAndNotes1763028000000 } from './1763028000000-ArchiveAndNotes';
 
-export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000, AddProductCarryOver1732000000000, AddPurchase1732100000000, AddPurchaseLines1732200000000, PerLineUnitCost1732300000000, ProductPricing1732400000000];
+export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000, AddProductCarryOver1732000000000, AddPurchase1732100000000, AddPurchaseLines1732200000000, PerLineUnitCost1732300000000, ProductPricing1732400000000, ArchiveAndNotes1763028000000];
 
 export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
   const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, subscribers: [TenantSubscriber], migrationsRun: true, synchronize: false };
