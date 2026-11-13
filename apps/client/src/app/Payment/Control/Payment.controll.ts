@@ -2,7 +2,7 @@ import { useReloadable } from '@seasonal-manager/client-utils';
 import { useEntityForm } from '@seasonal-manager/client-utils';
 
 import { validatePaymentInput } from '@seasonal-manager/shared-types';
-import { fetchCustomers } from '../../Customer/Service/Customer.servise';
+import { fetchCustomers } from '../../Partners/Customer/Service/Customer.servise';
 
 import { useAsync } from '@seasonal-manager/client-utils';
 import { ALERTS_CHANGED } from '../../Shared/Helpers/Alerts.helpers';
@@ -34,3 +34,4 @@ export function usePaymentForm(onCreated: () => void) {
 
   return { customers: customers.data, loadError: customers.error, values, errors, saving, setField, submit };
 }
+
