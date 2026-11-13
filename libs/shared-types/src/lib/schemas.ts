@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, ArriveLineInput, PurchaseLineInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
+import { UpdateExpenseInput, PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, ArriveLineInput, PurchaseLineInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -75,6 +75,12 @@ export const createExpenseSchema = Joi.object<CreateExpenseInput>({
   amount: Joi.number().greater(0).max(10_000_000).required(),
   spentAt: isoDate().required(),
 });
+
+export const updateExpenseSchema = Joi.object<UpdateExpenseInput>({
+  description: Joi.string().trim().min(2).max(200),
+  amount: Joi.number().greater(0).max(10_000_000),
+  spentAt: isoDate(),
+}).min(1);
 
 export const approveCarryOverSchema = Joi.object<ApproveCarryOverInput>({
   seasonId: id(),
@@ -247,6 +253,9 @@ export const validateSaleInput = (raw: unknown): ValidationResult<CreateSaleInpu
 
 export const validateProductInput = (raw: unknown): ValidationResult<CreateProductInput> =>
   validateWithSchema(createProductSchema, raw);
+
+export const validateExpenseUpdate = (raw: unknown): ValidationResult<UpdateExpenseInput> =>
+  validateWithSchema(updateExpenseSchema, raw);
 
 export const validateProductUpdate = (raw: unknown): ValidationResult<UpdateProductInput> =>
   validateWithSchema(updateProductSchema, raw);
