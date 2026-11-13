@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { createPurchaseSchema, GoodsType, PurchaseLineStatus, seasonIdQuerySchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../Shared/Helpers/JoiValidation.pipe';
-import { buildArrivalBoxes, chunk, toPurchaseLineRecord, toPurchaseRecord } from '../Purchase/Helpers/Purchase.helpers';
-import { hasConflictingProductPrices, hasDuplicateBoxes } from '../Sale/Helpers/Sale.helpers';
+import { buildArrivalBoxes, chunk, toPurchaseLineRecord, toPurchaseRecord } from '../Transactions/Purchase/Helpers/Purchase.helpers';
+import { hasConflictingProductPrices, hasDuplicateBoxes } from '../Transactions/Sale/Helpers/Sale.helpers';
 import { BoxEntity } from '../entities/entities';
 
 const supplier = { name: 'משה כהן - מושב' };
