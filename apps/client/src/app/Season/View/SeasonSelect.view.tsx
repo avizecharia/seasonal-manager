@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Season } from '@seasonal-manager/shared-types';
+import { EntityCreateFlow } from '@seasonal-manager/client-utils';
 import { SeasonPicker } from './SeasonPicker';
 import { NewSeasonForm } from './NewSeasonForm';
 import { useSeasons } from '../Control/Season.controll';
@@ -13,7 +14,14 @@ export function SeasonSelectView({ onSelect }: { onSelect: (s: Season) => void }
   };
   return (
     <section>
-      <h2>בחירת עונה</h2>
+      <EntityCreateFlow
+        heading="בחירת עונה"
+        addLabel="+ עונה חדשה"
+        modalTitle="עונה חדשה"
+        savedNotice="העונה נוצרה בהצלחה"
+        onCreated={created}
+        renderForm={(onCreated) => <NewSeasonForm onCreated={onCreated} />}
+      />
       {seasons && seasons.length > 0 && (
         <>
           <p>בחר עונה כדי להמשיך. כל המסכים יעבדו בתוך העונה שנבחרה.</p>
@@ -23,7 +31,6 @@ export function SeasonSelectView({ onSelect }: { onSelect: (s: Season) => void }
       {seasons && seasons.length === 0 && <p>עדיין אין עונות. צור את העונה הראשונה כדי להתחיל.</p>}
       {error && <div className="status error">שגיאה בטעינת העונות</div>}
       {!error && seasons === null && <div className="status">טוען...</div>}
-      {seasons && <NewSeasonForm onCreated={created} />}
     </section>
   );
 }
