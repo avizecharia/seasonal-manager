@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CreateSaleInput, createSaleSchema } from '@seasonal-manager/shared-types';
-import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
-import { idParam, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
+import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
+import { idParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
 import { SALE_ROUTE } from '../Route/Sale.route';
 import { SaleService } from '../Service/Sale.servise';
 
