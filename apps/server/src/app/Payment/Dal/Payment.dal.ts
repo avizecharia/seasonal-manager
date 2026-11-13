@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { CreatePaymentInput, CreateSupplierPaymentInput, PaymentDirection } from '@seasonal-manager/shared-types';
 import { CustomerEntity, PaymentEntity, SupplierEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
@@ -14,11 +14,19 @@ export class PaymentDal {
   ) {}
 
   customerExists(id: number) {
-    return this.customers.existsBy({ id, userId: currentUserId() });
+    return this.customers.existsBy({ id, userId: currentUserId(), archivedAt: IsNull() });
   }
 
   supplierExists(id: number) {
-    return this.suppliers.existsBy({ id, userId: currentUserId() });
+    return this.suppliers.existsBy({ id, userId: currentUserId(), archivedAt: IsNull() });
+  }
+
+  findAny(id: number) {
+    return this.payments.findOneBy({ id, userId: currentUserId() });
+  }
+
+  setNotes(id: number, notes: string | null) {
+    return this.payments.update({ id, userId: currentUserId() }, { notes });
   }
 
   createToSupplier(input: CreateSupplierPaymentInput) {
