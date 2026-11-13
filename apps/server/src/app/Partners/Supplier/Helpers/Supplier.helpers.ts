@@ -1,4 +1,14 @@
-import { SupplierSettlement } from '@seasonal-manager/shared-types';
+import { Supplier, SupplierSettlement } from '@seasonal-manager/shared-types';
+import { SupplierEntity } from '../../../entities/entities';
+
+export const toSupplier = (s: SupplierEntity): Supplier => ({
+  id: s.id,
+  name: s.name,
+  phone: s.phone ?? undefined,
+  email: s.email ?? undefined,
+  notes: s.notes ?? null,
+  archivedAt: s.archivedAt ? s.archivedAt.toISOString() : null,
+});
 
 export interface SupplierTotals {
   supplierId: number;
@@ -14,7 +24,7 @@ export interface ConsignmentTotals {
 const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 
 export function toSupplierSettlement(
-  supplier: { id: number; name: string },
+  supplier: { id: number; name: string; phone?: string | null; email?: string | null; notes?: string | null; archivedAt?: Date | null },
   consignment: ConsignmentTotals[],
   payments: SupplierTotals[],
   regular: SupplierTotals[] = [],
@@ -28,6 +38,10 @@ export function toSupplierSettlement(
   return {
     supplierId: supplier.id,
     supplierName: supplier.name,
+    phone: supplier.phone ?? null,
+    email: supplier.email ?? null,
+    notes: supplier.notes ?? null,
+    archivedAt: supplier.archivedAt ? supplier.archivedAt.toISOString() : null,
     soldAmount: roundToAgorot(sold),
     owedAmount: roundToAgorot(totalOwed),
     regularPurchaseAmount: roundToAgorot(purchases),
