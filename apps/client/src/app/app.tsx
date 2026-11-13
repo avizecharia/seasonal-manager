@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { AuthUser, Season } from '@seasonal-manager/shared-types';
 import { useAuth } from './Auth/Control/Auth.controll';
@@ -20,6 +20,12 @@ import { SEASON_PATH } from './Season/Route/Season.route';
 import { AppRoutes } from './Shared/AppRoutes';
 import { downloadBackup } from './Export/Helpers/Export.helpers';
 
+const iconProps = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return <button type="button" className="icon-btn" aria-label={label} title={label} onClick={onClick}>{children}</button>;
+}
+
 export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
   const { season, choose } = useSeasonSession();
   const [notice, setNotice] = useState('');
@@ -37,13 +43,19 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
         <span>ניהול עסק</span>
         <span className="current-season">
           {user.email}
-          <button className="link" onClick={() => downloadBackup().catch(() => setNotice('שגיאה בהורדת הגיבוי'))}>גיבוי</button>
-          <button className="link" onClick={onSignOut}>התנתק</button>
+          <IconButton label="גיבוי" onClick={() => downloadBackup().catch(() => setNotice('שגיאה בהורדת הגיבוי'))}>
+            <svg {...iconProps}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg>
+          </IconButton>
+          <IconButton label="התנתק" onClick={onSignOut}>
+            <svg {...iconProps}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>
+          </IconButton>
         </span>
         {season && (
           <span className="current-season">
             {season.name}
-            <button className="link" onClick={() => pick(null)}>החלף עונה</button>
+            <IconButton label="החלף עונה" onClick={() => pick(null)}>
+              <svg {...iconProps}><path d="M17 3l4 4-4 4" /><path d="M3 7h18" /><path d="M7 21l-4-4 4-4" /><path d="M21 17H3" /></svg>
+            </IconButton>
           </span>
         )}
       </header>
@@ -85,4 +97,5 @@ export function App() {
 }
 
 export default App;
+
 
