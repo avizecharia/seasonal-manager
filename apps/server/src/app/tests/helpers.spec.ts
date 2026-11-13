@@ -7,16 +7,16 @@ import { BoxEntity } from '../entities/entities';
 
 const supplier = { name: 'משה כהן - מושב' };
 const purchase = {
-  id: 7, seasonId: 1, supplierId: 2, supplier, type: GoodsType.Consignment, consignmentPercent: 25, unitCost: null,
+  id: 7, seasonId: 1, supplierId: 2, supplier, type: GoodsType.Consignment, consignmentPercent: 25,
   status: 'active', createdAt: new Date('2026-09-01'), activatedAt: new Date('2026-09-02'), fulfilledAt: null, lines: [],
 } as never;
 const line = {
   id: 3, purchaseId: 7, productId: 3, product: { name: 'אתרוג', grade: 'a' },
-  boxCount: 2, itemsPerBox: 12, arrivedBoxCount: 2, status: PurchaseLineStatus.Arrived, arrivedAt: '2026-09-10',
+  boxCount: 2, itemsPerBox: 12, unitCost: 10, arrivedBoxCount: 2, status: PurchaseLineStatus.Arrived, arrivedAt: '2026-09-10',
 } as never;
 const input = {
-  seasonId: 1, supplierId: 2, type: GoodsType.Regular, unitCost: 10,
-  lines: [{ productId: 3, boxCount: 2, itemsPerBox: 12 }],
+  seasonId: 1, supplierId: 2, type: GoodsType.Regular,
+  lines: [{ productId: 3, boxCount: 2, itemsPerBox: 12, unitCost: 10 }],
 };
 
 describe('helpers', () => {
@@ -24,12 +24,12 @@ describe('helpers', () => {
     expect(buildArrivalBoxes(1, line, 9, 2).map((b) => [b.seasonId, b.productId, b.itemCount, b.goodsReceiptId])).toEqual([[1, 3, 12, 9], [1, 3, 12, 9]]);
   });
   it('toPurchaseLineRecord ממיר שורה לרשומה כולל שם מוצר ודרגה', () => {
-    expect(toPurchaseLineRecord(line)).toMatchObject({ id: 3, productId: 3, productName: 'אתרוג', boxCount: 2, itemsPerBox: 12, arrivedBoxCount: 2, status: 'arrived', arrivedAt: '2026-09-10' });
+    expect(toPurchaseLineRecord(line)).toMatchObject({ id: 3, productId: 3, productName: 'אתרוג', boxCount: 2, itemsPerBox: 12, unitCost: 10, arrivedBoxCount: 2, status: 'arrived', arrivedAt: '2026-09-10' });
   });
   it('toPurchaseRecord: הסוג והאחוז נגזרים מהרכישה, והשורות ממופות', () => {
     const withLines = { ...(purchase as object), lines: [line] } as never;
     const record = toPurchaseRecord(withLines);
-    expect(record).toMatchObject({ id: 7, supplierId: 2, supplierName: 'משה כהן - מושב', consignmentPercent: 25, unitCost: null, status: 'active' });
+    expect(record).toMatchObject({ id: 7, supplierId: 2, supplierName: 'משה כהן - מושב', consignmentPercent: 25, status: 'active' });
     expect(record.lines).toHaveLength(1);
     expect(record.lines[0]).toMatchObject({ productId: 3, arrivedBoxCount: 2 });
     expect(record.activatedAt).toBeTruthy();
