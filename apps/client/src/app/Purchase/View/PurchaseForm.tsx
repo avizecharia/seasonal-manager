@@ -38,6 +38,9 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
           />
           <input aria-label={`מספר קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={l.boxCount} onChange={(e) => setLine(i, { boxCount: e.target.value })} />
           <input aria-label={`יחידות בקרטון בשורה ${i + 1}`} inputMode="numeric" placeholder="יחידות בקרטון" value={l.itemsPerBox} onChange={(e) => setLine(i, { itemsPerBox: e.target.value })} />
+          {values.type !== GoodsType.Consignment && (
+            <input aria-label={`עלות יחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="עלות יחידה (₪)" value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} />
+          )}
           {values.lines.length > 1 && <button type="button" className="link" onClick={() => removeLine(i)}>הסר</button>}
         </div>
       ))}
@@ -48,13 +51,9 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
         <button type="button" role="radio" aria-checked={values.type === GoodsType.Regular} className={values.type === GoodsType.Regular ? 'active' : ''} onClick={() => setField('type', GoodsType.Regular)}>קנייה רגילה</button>
         <button type="button" role="radio" aria-checked={values.type === GoodsType.Consignment} className={values.type === GoodsType.Consignment ? 'active' : ''} onClick={() => setField('type', GoodsType.Consignment)}>קונסיגנציה</button>
       </div>
-      {values.type === GoodsType.Consignment ? (
+      {values.type === GoodsType.Consignment && (
         <label>אחוז קונסיגנציה
           <input inputMode="decimal" placeholder="למשל 0.55" value={values.consignmentPercent} onChange={(e) => setField('consignmentPercent', e.target.value)} />
-        </label>
-      ) : (
-        <label>עלות יחידה (₪)
-          <input inputMode="decimal" placeholder="עלות לכל יחידה" value={values.unitCost} onChange={(e) => setField('unitCost', e.target.value)} />
         </label>
       )}
       <span className="field-label">סטטוס רכישה</span>
@@ -71,4 +70,4 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'שמור רכישה'}</button>
     </form>
   );
-                                        }
+      }
