@@ -15,6 +15,7 @@ export const toPaymentRow = (payment: PaymentEntity, today: string): PaymentRow 
   dueDate: payment.dueDate ?? undefined,
   pending: isPendingCheck(payment),
   dueReached: isPendingCheck(payment) && (payment.dueDate as string) <= today,
+  notes: payment.notes ?? null,
 });
 
 export const DUE_CHECK_ALERT_DAYS = 7;
