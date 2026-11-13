@@ -1,5 +1,5 @@
 import { PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, gradeLabel } from '@seasonal-manager/shared-types';
-import { BoxEntity, PurchaseEntity, PurchaseLineEntity } from '../../entities/entities';
+import { BoxEntity, PurchaseEntity, PurchaseLineEntity } from '../../../entities/entities';
 
 const INSERT_CHUNK = 500;
 
