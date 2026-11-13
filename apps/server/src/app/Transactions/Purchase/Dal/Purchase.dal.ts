@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { BoxEntity, GoodsReceiptEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity } from '../../entities/entities';
+import { BoxEntity, GoodsReceiptEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity } from '../../../entities/entities';
 import { chunk } from '../Helpers/Purchase.helpers';
-import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
+import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
 const PURCHASE_RELATIONS = { supplier: true, lines: { product: true } } as const;
 
