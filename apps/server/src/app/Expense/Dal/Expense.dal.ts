@@ -41,6 +41,18 @@ export class ExpenseDal {
     return this.expenses.find({ where: { seasonId, userId: currentUserId() }, select: { carriedFromId: true } });
   }
 
+  exists(id: number) {
+    return this.expenses.existsBy({ id, userId: currentUserId() });
+  }
+
+  findById(id: number) {
+    return this.expenses.findOneByOrFail({ id, userId: currentUserId() });
+  }
+
+  update(id: number, record: Partial<ExpenseEntity>) {
+    return this.expenses.update({ id, userId: currentUserId() }, record);
+  }
+
   create(input: CreateExpenseInput) {
     return this.expenses.save(this.expenses.create({ ...input, userId: currentUserId() }));
   }
@@ -49,4 +61,5 @@ export class ExpenseDal {
     return this.expenses.save(items.map((item) => this.expenses.create({ ...item, userId: currentUserId() })));
   }
 }
+
 
