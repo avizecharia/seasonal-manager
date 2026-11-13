@@ -70,4 +70,4 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'שמור רכישה'}</button>
     </form>
   );
-      }
+}
