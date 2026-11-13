@@ -2,7 +2,7 @@ import { useReloadable } from '@seasonal-manager/client-utils';
 import { useEntityForm } from '@seasonal-manager/client-utils';
 import { useState } from 'react';
 import { Season, validateProductInput } from '@seasonal-manager/shared-types';
-import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
+import { fetchSuppliers } from '../../Partners/Supplier/Service/Supplier.servise';
 
 import { useAsync } from '@seasonal-manager/client-utils';
 import { emptyProductForm, productFormToInput } from '../Helpers/Product.helpers';
@@ -39,3 +39,4 @@ export function useProductBuyers(seasonId: number) {
   );
   return { buyers: data, error, open: setProductId, close: () => setProductId(null), isOpen: productId !== null };
 }
+

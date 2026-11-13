@@ -1,0 +1,52 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { ArriveLineInput, CreatePurchaseInput, PurchaseLineInput, arriveLineSchema, createPurchaseSchema, purchaseLineSchema } from '@seasonal-manager/shared-types';
+import { idParam, lineIdParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
+import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
+import { PURCHASE_ROUTE } from '../Route/Purchase.route';
+import { PurchaseService } from '../Service/Purchase.servise';
+
+@Controller(PURCHASE_ROUTE)
+export class PurchaseController {
+  constructor(private readonly service: PurchaseService) {}
+
+  @Get()
+  list(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.list(q.seasonId);
+  }
+
+  @Post()
+  @HttpCode(201)
+  create(@Body(new JoiValidationPipe(createPurchaseSchema)) body: CreatePurchaseInput) {
+    return this.service.create(body);
+  }
+
+  @Patch(':id/activate')
+  @HttpCode(204)
+  activate(@Param(idParam) p: { id: number }) {
+    return this.service.activate(p.id);
+  }
+
+  @Post(':id/lines')
+  @HttpCode(201)
+  addLine(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(purchaseLineSchema)) body: PurchaseLineInput) {
+    return this.service.addLine(p.id, body);
+  }
+
+  @Delete(':id/lines/:lineId')
+  @HttpCode(204)
+  removeLine(@Param(idParam) p: { id: number }, @Param(lineIdParam) l: { lineId: number }) {
+    return this.service.removeLine(p.id, l.lineId);
+  }
+
+  @Post(':id/lines/:lineId/arrive')
+  @HttpCode(201)
+  arriveLine(@Param(idParam) p: { id: number }, @Param(lineIdParam) l: { lineId: number }, @Body(new JoiValidationPipe(arriveLineSchema)) body: ArriveLineInput) {
+    return this.service.arriveLine(p.id, l.lineId, body);
+  }
+
+  @Post(':id/lines/:lineId/not-arriving')
+  @HttpCode(204)
+  markLineNotArriving(@Param(idParam) p: { id: number }, @Param(lineIdParam) l: { lineId: number }) {
+    return this.service.markLineNotArriving(p.id, l.lineId);
+  }
+}
