@@ -1,5 +1,5 @@
 import { ArriveLineInput, CreatePurchaseInput, PurchaseLineInput, PurchaseLineRecord, PurchaseRecord } from '@seasonal-manager/shared-types';
-import { getJson, patch, post, postJson, remove } from '@seasonal-manager/client-utils';
+import { getJson, patch, patchBody, post, postJson, remove } from '@seasonal-manager/client-utils';
 import { PURCHASES_API } from '../Route/Purchase.route';
 
 export const getPurchaseRecords = (seasonId: number) => getJson<PurchaseRecord[]>(`${PURCHASES_API}?seasonId=${seasonId}`);
@@ -19,3 +19,6 @@ export const postArriveLine = (purchaseId: number, lineId: number, input: Arrive
 
 export const postLineNotArriving = (purchaseId: number, lineId: number) =>
   post(`${PURCHASES_API}/${purchaseId}/lines/${lineId}/not-arriving`);
+
+export const patchPurchaseNotes = (purchaseId: number, notes: string | null) =>
+  patchBody(`${PURCHASES_API}/${purchaseId}/notes`, { notes });
