@@ -14,7 +14,6 @@ export function PaymentForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h3>תשלום חדש</h3>
       <ComboBox
         label="לקוח"
         placeholder="הקלד שם או בחר לקוח..."
@@ -55,4 +54,3 @@ export function PaymentForm({ onCreated }: { onCreated: () => void }) {
     </form>
   );
 }
-
