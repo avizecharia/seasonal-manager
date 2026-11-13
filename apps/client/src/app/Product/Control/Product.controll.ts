@@ -8,8 +8,8 @@ import { useAsync } from '@seasonal-manager/client-utils';
 import { editFormToInput, emptyProductForm, productFormToInput, productToEditForm } from '../Helpers/Product.helpers';
 import { createProduct, fetchProducts, updateProduct, fetchProductBuyers } from '../Service/Product.servise';
 
-export function useProducts(seasonId: number) {
-  const { data, error, reload } = useReloadable(() => fetchProducts(seasonId), [seasonId]);
+export function useProducts(seasonId: number, includeArchived = false) {
+  const { data, error, reload } = useReloadable(() => fetchProducts(seasonId, undefined, includeArchived), [seasonId, includeArchived]);
   return { products: data, error, reload };
 }
 
