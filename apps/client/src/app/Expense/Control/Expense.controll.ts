@@ -1,10 +1,10 @@
 import { useEntityForm, messageOf } from '@seasonal-manager/client-utils';
 import { useState } from 'react';
-import { ExpenseRow, validateExpenseInput, validateExpenseUpdate } from '@seasonal-manager/shared-types';
+import { ExpenseRow, validateExpenseInput, validateExpenseUpdate, validateGoodsCostUpdate } from '@seasonal-manager/shared-types';
 
 import { useAsync } from '@seasonal-manager/client-utils';
 import { emptyExpenseForm, expenseFormToInput, expenseToForm, toggleSelection } from '../Helpers/Expense.helpers';
-import { approveCarryOver, createExpense, updateExpense, fetchCarryOverProposal, fetchExpenseReminders, fetchExpenses } from '../Service/Expense.servise';
+import { approveCarryOver, createExpense, updateExpense, updateGoodsCost, fetchCarryOverProposal, fetchExpenseReminders, fetchExpenses } from '../Service/Expense.servise';
 
 export function useExpenses(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -29,6 +29,16 @@ export function useExpenseEditForm(expense: ExpenseRow, onSaved: () => void) {
     initial: () => expenseToForm(expense),
     validate: (values) => validateExpenseUpdate({ description: values.description.trim(), amount: values.amount.trim() === '' ? NaN : Number(values.amount), spentAt: values.spentAt }),
     save: (input) => updateExpense(expense.id, input),
+    onSaved,
+    reset: (current) => current,
+  });
+}
+
+export function useGoodsCostForm(expense: ExpenseRow, onSaved: () => void) {
+  return useEntityForm({
+    initial: () => ({ unitCost: String(expense.unitCost ?? '') }),
+    validate: (values) => validateGoodsCostUpdate({ unitCost: values.unitCost.trim() === '' ? NaN : Number(values.unitCost) }),
+    save: (input) => updateGoodsCost(-expense.id, input),
     onSaved,
     reset: (current) => current,
   });
