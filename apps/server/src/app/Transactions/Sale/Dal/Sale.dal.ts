@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
 import { OrderStatus } from '@seasonal-manager/shared-types';
-import { BoxEntity, CustomerEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
-import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
+import { BoxEntity, CustomerEntity, SaleEntity, SeasonEntity } from '../../../entities/entities';
+import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
 export class SaleTx {
   constructor(private readonly m: EntityManager) {}
