@@ -39,3 +39,4 @@ export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): Da
     extra: env['DB_SCHEMA'] ? { options: `-c search_path=${env['DB_SCHEMA']}` } : undefined,
   };
 }
+
