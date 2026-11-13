@@ -22,14 +22,16 @@ describe('דו"ח לקוח', () => {
     expect(screen.getByText('לא נמצאה עונה מאותה קטגוריה בשנה הקודמת.')).toBeTruthy();
   });
 
-  it('לחיצה על כפתור הדו"ח בטבלת הלקוחות פותחת את הדו"ח של אותו לקוח לפי העונה הנוכחית', async () => {
+  it('פתיחת הדו"ח מתוך פופאפ הלקוח מציגה את הדו"ח של אותו לקוח לפי העונה הנוכחית', async () => {
     const urls: string[] = [];
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
       urls.push(String(url));
       return new Response(JSON.stringify(String(url).includes('last-season') ? report : [{ id: 4, name: 'דוד', balance: 30, pendingChecks: 0 }]));
     }) as unknown as typeof fetch;
     render(<CustomersPage season={season} />);
-    fireEvent.click((await screen.findAllByText('דו"ח עונה קודמת'))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'פרטים ועריכה' }))[0]);
+    expect(await screen.findByRole('dialog', { name: 'לקוח - דוד' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'דו״ח עונה קודמת' }));
     expect(await screen.findByRole('region', { name: 'דו״ח לקוח' })).toBeTruthy();
     expect(urls).toContain('/api/customers/4/last-season-report?seasonId=1');
   });
