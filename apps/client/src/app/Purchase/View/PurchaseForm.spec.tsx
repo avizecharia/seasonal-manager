@@ -32,14 +32,15 @@ describe('PurchaseForm', () => {
     fireEvent.change(screen.getByLabelText('מספר קרטונים בשורה 1'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('יחידות בקרטון בשורה 1'), { target: { value: '10' } });
     fireEvent.click(screen.getByText('קנייה רגילה'));
-    fireEvent.change(screen.getByLabelText(/עלות יחידה/), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('עלות יחידה בשורה 1'), { target: { value: '12' } });
     fireEvent.click(screen.getByText('פעילה'));
     fireEvent.click(screen.getByText('שמור רכישה'));
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(sent).toMatchObject({
-      seasonId: 1, supplierId: 1, type: 'regular', unitCost: 12, status: 'active',
-      lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10 }],
+      seasonId: 1, supplierId: 1, type: 'regular', status: 'active',
+      lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10, unitCost: 12 }],
     });
+    expect((sent as Record<string, unknown>)['unitCost']).toBeUndefined();
   });
 
   it('בחירה חוזרת באותו מוצר בשורה אחרת נחסמת עם הודעה', async () => {
@@ -69,7 +70,8 @@ describe('PurchaseForm', () => {
     fireEvent.click(screen.getByText('טיוטה'));
     fireEvent.click(screen.getByText('שמור רכישה'));
     await waitFor(() => expect(post).toHaveBeenCalled());
-    expect(sent).toMatchObject({ type: 'consignment', consignmentPercent: 0.55, status: 'draft' });
+    expect(sent).toMatchObject({ type: 'consignment', consignmentPercent: 0.55, status: 'draft', lines: [{ productId: 4, boxCount: 1, itemsPerBox: 5 }] });
     expect((sent as Record<string, unknown>)['unitCost']).toBeUndefined();
+    expect(((sent as { lines: Record<string, unknown>[] }).lines[0])['unitCost']).toBeUndefined();
   });
 });
