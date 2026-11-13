@@ -40,7 +40,17 @@ export class ProductService {
 
   async update(id: number, input: UpdateProductInput): Promise<ProductRow> {
     ensureOwned(await this.dal.exists(id), 'המוצר לא נמצא');
-    await this.dal.update(id, input);
+    const current = await this.dal.findWithSupplier(id);
+    const identity = {
+      categoryId: current.categoryId,
+      supplierId: current.supplierId,
+      name: input.name ?? current.name,
+      species: (input.species === undefined ? current.species : input.species) ?? undefined,
+      grade: (input.grade === undefined ? current.grade : input.grade) ?? undefined,
+    };
+    if (await this.dal.existsSame(identity, id)) throw new BadRequestException('המוצר כבר קיים אצל הספק הזה');
+    await this.dal.update(id, input, current.basePrice);
     return toProductRow(await this.dal.findWithSupplier(id));
   }
 }
+

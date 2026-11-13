@@ -1,20 +1,26 @@
 import { useReloadable } from '@seasonal-manager/client-utils';
 import { useEntityForm } from '@seasonal-manager/client-utils';
 import { useState } from 'react';
-import { Season, validateProductInput } from '@seasonal-manager/shared-types';
+import { Product, Season, validateProductInput, validateProductUpdate } from '@seasonal-manager/shared-types';
 import { fetchSuppliers } from '../../Partners/Supplier/Service/Supplier.servise';
 
 import { useAsync } from '@seasonal-manager/client-utils';
-import { emptyProductForm, productFormToInput } from '../Helpers/Product.helpers';
-import { createProduct, fetchProducts, setProductCarryOver, fetchProductBuyers } from '../Service/Product.servise';
+import { editFormToInput, emptyProductForm, productFormToInput, productToEditForm } from '../Helpers/Product.helpers';
+import { createProduct, fetchProducts, updateProduct, fetchProductBuyers } from '../Service/Product.servise';
 
 export function useProducts(seasonId: number) {
   const { data, error, reload } = useReloadable(() => fetchProducts(seasonId), [seasonId]);
-  const changeCarryOver = async (id: number, carryOver: boolean) => {
-    await setProductCarryOver(id, carryOver);
-    reload();
-  };
-  return { products: data, error, reload, changeCarryOver };
+  return { products: data, error, reload };
+}
+
+export function useProductEditForm(product: Product, onSaved: () => void) {
+  return useEntityForm({
+    initial: () => productToEditForm(product),
+    validate: (values) => validateProductUpdate(editFormToInput(values)),
+    save: (input) => updateProduct(product.id, input),
+    onSaved,
+    reset: (current) => current,
+  });
 }
 
 export function useProductForm(season: Season, onCreated: () => void) {
@@ -39,4 +45,5 @@ export function useProductBuyers(seasonId: number) {
   );
   return { buyers: data, error, open: setProductId, close: () => setProductId(null), isOpen: productId !== null };
 }
+
 

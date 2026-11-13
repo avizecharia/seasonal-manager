@@ -1,6 +1,6 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { Injectable } from '@nestjs/common';
-import { SeasonSummary } from '@seasonal-manager/shared-types';
+import { SeasonSummary, SummaryBreakdown } from '@seasonal-manager/shared-types';
 import { SummaryDal } from '../Dal/Summary.dal';
 import { toSeasonSummary } from '../Helpers/Summary.helpers';
 
@@ -12,4 +12,10 @@ export class SummaryService {
     ensureOwned(await this.dal.seasonExists(seasonId), 'העונה לא נמצאה');
     return toSeasonSummary(seasonId, await this.dal.totals(seasonId));
   }
+
+  async breakdown(seasonId: number): Promise<SummaryBreakdown> {
+    ensureOwned(await this.dal.seasonExists(seasonId), 'העונה לא נמצאה');
+    return this.dal.breakdown(seasonId);
+  }
 }
+

@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, ArriveLineInput, PurchaseLineInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
+import { UpdateGoodsCostInput, UpdateExpenseInput, PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, ArriveLineInput, PurchaseLineInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -76,6 +76,16 @@ export const createExpenseSchema = Joi.object<CreateExpenseInput>({
   spentAt: isoDate().required(),
 });
 
+export const updateExpenseSchema = Joi.object<UpdateExpenseInput>({
+  description: Joi.string().trim().min(2).max(200),
+  amount: Joi.number().greater(0).max(10_000_000),
+  spentAt: isoDate(),
+}).min(1);
+
+export const updateGoodsCostSchema = Joi.object<UpdateGoodsCostInput>({
+  unitCost: Joi.number().greater(0).max(1_000_000).required(),
+});
+
 export const approveCarryOverSchema = Joi.object<ApproveCarryOverInput>({
   seasonId: id(),
   sourceIds: Joi.array().items(id()).min(1).max(200).unique().required(),
@@ -87,10 +97,13 @@ export const approveClosingSchema = Joi.object<ApproveClosingInput>({
 });
 
 export const updateProductSchema = Joi.object<UpdateProductInput>({
-  carryOver: Joi.boolean().required(),
+  name: Joi.string().trim().min(2).max(100),
+  species: Joi.string().trim().max(100).allow(null),
+  grade: Joi.string().trim().max(100).allow(null),
+  carryOver: Joi.boolean(),
   basePrice: Joi.number().min(0).max(1_000_000),
   purchaseCost: Joi.number().min(0).max(1_000_000).allow(null),
-});
+}).min(1);
 
 export const createSupplierSchema = Joi.object<CreateSupplierInput>({
   name: Joi.string().trim().min(2).max(100).required(),
@@ -245,6 +258,15 @@ export const validateSaleInput = (raw: unknown): ValidationResult<CreateSaleInpu
 export const validateProductInput = (raw: unknown): ValidationResult<CreateProductInput> =>
   validateWithSchema(createProductSchema, raw);
 
+export const validateExpenseUpdate = (raw: unknown): ValidationResult<UpdateExpenseInput> =>
+  validateWithSchema(updateExpenseSchema, raw);
+
+export const validateGoodsCostUpdate = (raw: unknown): ValidationResult<UpdateGoodsCostInput> =>
+  validateWithSchema(updateGoodsCostSchema, raw);
+
+export const validateProductUpdate = (raw: unknown): ValidationResult<UpdateProductInput> =>
+  validateWithSchema(updateProductSchema, raw);
+
 export const credentialsSchema = Joi.object({
   email: Joi.string().email({ tlds: { allow: false } }).max(200).required().messages({ '*': 'אימייל לא תקין' }),
   password: Joi.string().min(8).max(200).required().messages({ '*': 'סיסמה חייבת להיות באורך 8 תווים לפחות' }),
@@ -260,3 +282,4 @@ export const createSeasonSchema = Joi.object({
   startDate: isoDate().required(),
   endDate: isoDate().required(),
 }).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך הסיום חייב להיות אחרי ההתחלה' });
+

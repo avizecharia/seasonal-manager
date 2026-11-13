@@ -2,10 +2,10 @@ import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { BoxClosure, GoodsType } from '@seasonal-manager/shared-types';
+import { BoxClosure, GoodsType, SummaryBreakdown, gradeLabel } from '@seasonal-manager/shared-types';
 import { BoxEntity, ExpenseEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { owedToSupplierSql } from '../../Partners/Supplier/Helpers/Supplier.helpers';
-import { SummaryTotals } from '../Helpers/Summary.helpers';
+import { SummaryTotals, roundToAgorot } from '../Helpers/Summary.helpers';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 
@@ -48,5 +48,88 @@ export class SummaryDal {
     const spent = await this.expenses.createQueryBuilder('expense').select('COALESCE(SUM(expense.amount), 0)', 'total').where('expense.seasonId = :seasonId AND expense.userId = :uid', { seasonId, uid: currentUserId() }).getRawOne();
     return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
   }
-}
 
+  private goodsLines(seasonId: number, closedOnly: boolean) {
+    const query = this.boxes
+      .createQueryBuilder('box')
+      .innerJoin('box.goodsReceipt', 'receipt')
+      .innerJoin('box.product', 'product')
+      .innerJoin('receipt.supplier', 'supplier')
+      .select('receipt.id', 'receiptId')
+      .addSelect("to_char(receipt.receivedAt, 'YYYY-MM-DD')", 'date')
+      .addSelect('supplier.name', 'supplierName')
+      .addSelect('product.name', 'productName')
+      .addSelect('product.grade', 'grade')
+      .addSelect('receipt.unitCost', 'unitCost')
+      .addSelect('SUM(box.itemCount)', 'itemCount')
+      .addSelect('SUM(box.itemCount * receipt.unitCost)', 'amount')
+      .where('box.seasonId = :seasonId AND box.userId = :uid AND receipt.type = :regular', { seasonId, uid: currentUserId(), regular: GoodsType.Regular })
+      .groupBy('receipt.id')
+      .addGroupBy('receipt.receivedAt')
+      .addGroupBy('supplier.name')
+      .addGroupBy('product.id')
+      .addGroupBy('product.name')
+      .addGroupBy('product.grade')
+      .addGroupBy('receipt.unitCost')
+      .orderBy('receipt.receivedAt', 'DESC')
+      .addOrderBy('receipt.id', 'DESC');
+    if (closedOnly) query.andWhere('box.closedAs = :spoiled', { spoiled: BoxClosure.Spoiled });
+    return query.getRawMany();
+  }
+
+  async breakdown(seasonId: number): Promise<SummaryBreakdown> {
+    const saleRows = await this.sales
+      .createQueryBuilder('sale')
+      .innerJoin('sale.box', 'box')
+      .innerJoin('box.product', 'product')
+      .innerJoin('box.goodsReceipt', 'receipt')
+      .innerJoin('receipt.supplier', 'supplier')
+      .innerJoin('sale.customer', 'customer')
+      .select('sale.id', 'id')
+      .addSelect("to_char(sale.createdAt, 'YYYY-MM-DD')", 'date')
+      .addSelect('customer.name', 'customerName')
+      .addSelect('product.name', 'productName')
+      .addSelect('product.grade', 'grade')
+      .addSelect('supplier.name', 'supplierName')
+      .addSelect('sale.quantity', 'quantity')
+      .addSelect('COALESCE(sale.overridePrice, product.basePrice)', 'unitPrice')
+      .addSelect(LINE_AMOUNT_SQL, 'amount')
+      .addSelect('receipt.type', 'type')
+      .addSelect('receipt.consignmentPercent', 'percent')
+      .where("sale.seasonId = :seasonId AND sale.userId = :uid AND sale.status != 'draft'", { seasonId, uid: currentUserId() })
+      .orderBy('sale.createdAt', 'DESC')
+      .addOrderBy('sale.id', 'DESC')
+      .getRawMany();
+    const toGoods = (r: Record<string, string>) => ({
+      receiptId: Number(r['receiptId']),
+      date: r['date'],
+      supplierName: r['supplierName'],
+      productName: r['grade'] ? `${r['productName']} - ${gradeLabel(r['grade'])}` : r['productName'],
+      itemCount: Number(r['itemCount']),
+      unitCost: Number(r['unitCost']),
+      amount: roundToAgorot(Number(r['amount'])),
+    });
+    const expenseRows = await this.expenses.find({ where: { seasonId, userId: currentUserId() }, order: { spentAt: 'DESC', id: 'DESC' } });
+    return {
+      sales: saleRows.map((r) => {
+        const consignment = r.type === GoodsType.Consignment;
+        const amount = Number(r.amount);
+        return {
+          id: Number(r.id),
+          date: r.date,
+          customerName: r.customerName,
+          productName: r.grade ? `${r.productName} - ${gradeLabel(r.grade)}` : r.productName,
+          supplierName: r.supplierName,
+          quantity: Number(r.quantity),
+          unitPrice: Number(r.unitPrice),
+          amount: roundToAgorot(amount),
+          consignmentPercent: consignment ? Number(r.percent) : null,
+          owedAmount: consignment ? roundToAgorot((amount * Number(r.percent)) / 100) : 0,
+        };
+      }),
+      goods: (await this.goodsLines(seasonId, false)).map(toGoods),
+      spoilage: (await this.goodsLines(seasonId, true)).map(toGoods),
+      expenses: expenseRows.map((e) => ({ id: e.id, description: e.description, date: e.spentAt, amount: roundToAgorot(e.amount) })),
+    };
+  }
+}

@@ -3,7 +3,7 @@ import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { ComboBox } from '@seasonal-manager/client-utils';
+import { ComboBox, Modal } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../../Product/Helpers/Product.helpers';
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
@@ -120,8 +120,10 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
   if (error) return <div className="status error">{error}</div>;
   if (!purchases) return <div className="status">טוען...</div>;
 
+  const open = purchases.find((p) => p.id === expandedId) ?? null;
+  const close = () => setExpandedId(null);
+
   const toggle = async (purchase: PurchaseRecord) => {
-    if (expandedId === purchase.id) return setExpandedId(null);
     setMessage('');
     try {
       setProducts(await fetchProducts(seasonId, purchase.supplierId));
@@ -133,7 +135,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
 
   return (
     <>
-      {message && <div className="notice" role="status">{message}</div>}
+      {message && !open && <div className="notice" role="status">{message}</div>}
       <table className="table purchases-table">
         <thead>
           <tr><th>ספק</th><th>סוג</th><th>עלות</th><th>שורות</th><th>סטטוס</th><th>פעולות</th></tr>
@@ -162,13 +164,6 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
                     )}
                   </td>
                 </tr>
-                {expandedId === p.id && (
-                  <tr className="lines-row">
-                    <td colSpan={6}>
-                      <LinesPanel purchase={p} actions={actions} products={products} onError={setMessage} onDone={setMessage} />
-                    </td>
-                  </tr>
-                )}
               </Fragment>
             );
           })}
@@ -182,14 +177,25 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
             <div className="row"><span>סוג</span><span>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
             <div className="row"><span>עלות</span><span>{purchaseCostLabel(p)}</span></div>
             <div className="row"><span>מוצרים שטופלו</span><span>{p.lines.filter((l) => l.status !== PurchaseLineStatus.Pending).length}/{p.lines.length}</span></div>
-            <button type="button" className="secondary" aria-expanded={expandedId === p.id} onClick={() => toggle(p)}>{expandedId === p.id ? 'סגור פרטים' : 'פרטים ומעקב הגעה'}</button>
+            <button type="button" className="secondary" aria-haspopup="dialog" onClick={() => toggle(p)}>פרטים ומעקב הגעה</button>
             {p.status === PurchaseStatus.Draft && <button type="button" className="secondary" onClick={() => actions.activate(p.id).catch((err) => setMessage((err as Error).message))}>הפעל</button>}
             {p.status === PurchaseStatus.Fulfilled && <Link to={PURCHASE_DOC_PATH(seasonId, p.id)} className="purchase-doc-link">הפק קבלה</Link>}
-            {expandedId === p.id && <LinesPanel purchase={p} actions={actions} products={products} onError={setMessage} onDone={setMessage} />}
           </article>
         ))}
         {purchases.length === 0 && <div className="status">אין רכישות בעונה הזו</div>}
       </div>
+      {open && (
+        <Modal title={`פרטים ומעקב הגעה - ${open.supplierName}`} onClose={close}>
+          <div className="purchase-details">
+            {message && <div className="notice" role="status">{message}</div>}
+            <div className="row"><span>סוג</span><span>{open.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
+            <div className="row"><span>עלות</span><span>{purchaseCostLabel(open)}</span></div>
+            <div className="row"><span>סטטוס</span><span>{PURCHASE_STATUS_LABELS[open.status]}</span></div>
+            <LinesPanel purchase={open} actions={actions} products={products} onError={setMessage} onDone={setMessage} />
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
+

@@ -1,6 +1,6 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow } from '@seasonal-manager/shared-types';
+import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput } from '@seasonal-manager/shared-types';
 import { ExpenseDal } from '../Dal/Expense.dal';
 import { addOneYear, toExpenseRow, toReminders, todayInIsrael } from '../Helpers/Expense.helpers';
 
@@ -17,6 +17,9 @@ export class ExpenseService {
       amount: Math.round((receipt.unitCost ?? 0) * itemCount * 100) / 100,
       spentAt: receipt.receivedAt,
       kind: 'goods',
+      purchaseId: receipt.purchaseId ?? undefined,
+      unitCost: receipt.unitCost ?? 0,
+      itemCount,
     }));
     return [...goodsRows, ...expenses.map(toExpenseRow)];
   }
@@ -24,6 +27,21 @@ export class ExpenseService {
   async create(input: CreateExpenseInput): Promise<ExpenseRow> {
     ensureOwned(await this.dal.findSeason(input.seasonId), 'העונה לא נמצאה');
     return toExpenseRow(await this.dal.create(input));
+  }
+
+  /** Only manual expenses are editable here. Goods expenses (negative ids) come from purchases and never reach this method. */
+  async update(id: number, input: UpdateExpenseInput): Promise<ExpenseRow> {
+    ensureOwned(await this.dal.exists(id), 'ההוצאה לא נמצאה');
+    await this.dal.update(id, input);
+    return toExpenseRow(await this.dal.findById(id));
+  }
+
+  /** Goods expenses are derived (items x unit cost), so they are edited through the unit cost of their source purchase line. */
+  async updateGoodsCost(receiptId: number, { unitCost }: UpdateGoodsCostInput): Promise<ExpenseRow> {
+    const receipt = ensureOwned(await this.dal.goodsReceipt(receiptId), 'ההוצאה לא נמצאה');
+    await this.dal.setGoodsUnitCost(receipt, Math.round(unitCost * 100) / 100);
+    const row = (await this.list(receipt.seasonId)).find((r) => r.id === -receiptId);
+    return ensureOwned(row, 'ההוצאה לא נמצאה');
   }
 
   async proposal(seasonId: number): Promise<ExpenseCarryOverProposal> {
@@ -56,3 +74,4 @@ export class ExpenseService {
     return previous ? toReminders(await this.dal.findBySeason(previous.id), todayInIsrael()) : [];
   }
 }
+

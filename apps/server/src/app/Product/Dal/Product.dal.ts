@@ -1,7 +1,7 @@
 import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { ProductEntity, SaleEntity, SupplierEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
@@ -33,8 +33,10 @@ export class ProductDal {
     return this.suppliers.exists({ where: { id, userId: currentUserId() } });
   }
 
-  existsSame({ categoryId, supplierId, name, species, grade }: ProductIdentity) {
-    return this.products.exists({ where: { userId: currentUserId(), categoryId, supplierId, name, species: species ?? IsNull(), grade: grade ?? IsNull() } });
+  existsSame({ categoryId, supplierId, name, species, grade }: ProductIdentity, excludeId?: number) {
+    return this.products.exists({
+      where: { userId: currentUserId(), categoryId, supplierId, name, species: species ?? IsNull(), grade: grade ?? IsNull(), ...(excludeId ? { id: Not(excludeId) } : {}) },
+    });
   }
 
   create(record: Partial<ProductEntity>) {
@@ -45,8 +47,18 @@ export class ProductDal {
     return this.products.existsBy({ id, userId: currentUserId() });
   }
 
-  update(id: number, record: Partial<ProductEntity>) {
-    return this.products.update({ id, userId: currentUserId() }, record);
+  /** Updates a product. A new base price never rewrites history: sales without their own price keep the old price. */
+  async update(id: number, record: Partial<ProductEntity>, previousBasePrice?: number) {
+    const userId = currentUserId();
+    await this.products.manager.transaction(async (manager) => {
+      if (record.basePrice !== undefined && previousBasePrice !== undefined && record.basePrice !== previousBasePrice) {
+        await manager.query(
+          `UPDATE "sale" SET "overridePrice" = $1 WHERE "overridePrice" IS NULL AND "userId" = $2 AND "boxId" IN (SELECT b."id" FROM "box" b WHERE b."productId" = $3 AND b."userId" = $2)`,
+          [previousBasePrice, userId, id],
+        );
+      }
+      await manager.update(ProductEntity, { id, userId }, record);
+    });
   }
 
   async buyers(productId: number, seasonId: number): Promise<{ customerId: number; customerName: string; boxes: number; quantity: number; amount: number }[]> {
@@ -72,3 +84,4 @@ export class ProductDal {
     return this.products.findOneOrFail({ where: { id, userId: currentUserId() }, relations: { supplier: true } });
   }
 }
+

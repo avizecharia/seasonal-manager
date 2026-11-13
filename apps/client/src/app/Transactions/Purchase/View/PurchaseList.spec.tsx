@@ -65,6 +65,17 @@ describe('PurchaseList', () => {
     expect(screen.getAllByText('הפק קבלה')[0].closest('a')?.getAttribute('href')).toBe('/season/1/purchases/7/doc');
   });
 
+  it('פרטים ומעקב הגעה נפתחים בפופאפ וסוגרים אותו', async () => {
+    const actions = { purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' })], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
+    render_list(actions);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click((await screen.findAllByText('פרטים ומעקב הגעה'))[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'פרטים ומעקב הגעה - ספק א' });
+    expect(dialog.textContent).toContain('הגיע');
+    fireEvent.click(screen.getByText('סגור'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('שגיאת שרת בסימון הגעה מוצגת ולא נופלת', async () => {
     const actions = {
       purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' })], error: null, reload: vi.fn(),
@@ -77,3 +88,4 @@ describe('PurchaseList', () => {
     expect((await screen.findAllByText(/אי אפשר לסמן שהגיעו יותר/))[0]).toBeTruthy();
   });
 });
+

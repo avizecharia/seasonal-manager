@@ -1,10 +1,10 @@
 import { useEntityForm, messageOf } from '@seasonal-manager/client-utils';
 import { useState } from 'react';
-import { validateExpenseInput } from '@seasonal-manager/shared-types';
+import { ExpenseRow, validateExpenseInput, validateExpenseUpdate, validateGoodsCostUpdate } from '@seasonal-manager/shared-types';
 
 import { useAsync } from '@seasonal-manager/client-utils';
-import { emptyExpenseForm, expenseFormToInput, toggleSelection } from '../Helpers/Expense.helpers';
-import { approveCarryOver, createExpense, fetchCarryOverProposal, fetchExpenseReminders, fetchExpenses } from '../Service/Expense.servise';
+import { emptyExpenseForm, expenseFormToInput, expenseToForm, toggleSelection } from '../Helpers/Expense.helpers';
+import { approveCarryOver, createExpense, updateExpense, updateGoodsCost, fetchCarryOverProposal, fetchExpenseReminders, fetchExpenses } from '../Service/Expense.servise';
 
 export function useExpenses(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -22,6 +22,26 @@ export function useExpenseForm(seasonId: number, onCreated: () => void) {
   });
 
   return { values, errors, saving, setField, submit };
+}
+
+export function useExpenseEditForm(expense: ExpenseRow, onSaved: () => void) {
+  return useEntityForm({
+    initial: () => expenseToForm(expense),
+    validate: (values) => validateExpenseUpdate({ description: values.description.trim(), amount: values.amount.trim() === '' ? NaN : Number(values.amount), spentAt: values.spentAt }),
+    save: (input) => updateExpense(expense.id, input),
+    onSaved,
+    reset: (current) => current,
+  });
+}
+
+export function useGoodsCostForm(expense: ExpenseRow, onSaved: () => void) {
+  return useEntityForm({
+    initial: () => ({ unitCost: String(expense.unitCost ?? '') }),
+    validate: (values) => validateGoodsCostUpdate({ unitCost: values.unitCost.trim() === '' ? NaN : Number(values.unitCost) }),
+    save: (input) => updateGoodsCost(-expense.id, input),
+    onSaved,
+    reset: (current) => current,
+  });
 }
 
 export function useCarryOver(seasonId: number, allIds: number[], onApproved: () => void) {
@@ -47,3 +67,4 @@ export function useCarryOver(seasonId: number, allIds: number[], onApproved: () 
 }
 
 export const useExpenseReminders = (seasonId: number) => useAsync(() => fetchExpenseReminders(seasonId), [seasonId]);
+

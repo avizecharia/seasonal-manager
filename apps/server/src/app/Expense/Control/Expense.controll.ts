@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
-import { ApproveCarryOverInput, CreateExpenseInput, approveCarryOverSchema, createExpenseSchema } from '@seasonal-manager/shared-types';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApproveCarryOverInput, CreateExpenseInput, UpdateExpenseInput, UpdateGoodsCostInput, approveCarryOverSchema, createExpenseSchema, updateExpenseSchema, updateGoodsCostSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
-import { seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
+import { idParam, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
 import { EXPENSE_ROUTE } from '../Route/Expense.route';
 import { ExpenseService } from '../Service/Expense.servise';
 
@@ -30,9 +30,20 @@ export class ExpenseController {
     return this.service.create(body);
   }
 
+  @Patch(':id')
+  update(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updateExpenseSchema)) body: UpdateExpenseInput) {
+    return this.service.update(p.id, body);
+  }
+
+  @Patch('goods/:id')
+  updateGoods(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updateGoodsCostSchema)) body: UpdateGoodsCostInput) {
+    return this.service.updateGoodsCost(p.id, body);
+  }
+
   @Post('carry-over')
   @HttpCode(201)
   approve(@Body(new JoiValidationPipe(approveCarryOverSchema)) body: ApproveCarryOverInput) {
     return this.service.approveCarryOver(body);
   }
 }
+

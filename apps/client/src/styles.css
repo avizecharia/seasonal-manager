@@ -157,3 +157,21 @@ tr.clickable, .cards .card { cursor: pointer; }
   .purchase-cards .line { min-width: 0; }
   .page-heading { gap: 8px; }
 }
+
+.purchase-details .row { display: flex; justify-content: space-between; padding: 2px 0; color: #444; }
+.purchase-details .line-items { overflow-x: auto; margin-top: 14px; }
+.purchase-details .purchase-lines-table { display: table; min-width: 480px; }
+.icon-button { min-width: 44px; font-size: 1.1rem; line-height: 1; }
+.help-text { color: #6b7280; font-size: 13px; margin: 0 0 12px; }
+.summary-card { text-align: start; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.summary-hint { color: #6b7280; font-size: 13px; margin-top: 6px; }
+.breakdown-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.breakdown-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.breakdown-amount { white-space: nowrap; font-weight: 600; }
+.breakdown-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 1.1rem; padding-top: 4px; }
+.primary-link { display: inline-block; margin-top: 8px; padding: 10px 16px; border-radius: 8px; background: var(--green); color: #fff; text-decoration: none; }
+.icon-btn { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 8px; color: #fff; cursor: pointer; }
+.icon-btn:hover, .icon-btn:focus-visible { background: rgba(255,255,255,.2); outline: none; }
+.app-header .current-season { gap: 2px 6px; }
+.icon-btn { position: relative; }
+.icon-btn:hover::after, .icon-btn:focus-visible::after { content: attr(data-label); position: absolute; top: 100%; inset-inline-start: 50%; transform: translateX(-50%); margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: #222; color: #fff; font-size: .8rem; font-weight: 400; white-space: nowrap; z-index: 50; pointer-events: none; }

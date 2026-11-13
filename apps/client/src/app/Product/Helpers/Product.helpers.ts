@@ -1,4 +1,4 @@
-import { CreateProductInput, Product, gradeLabel, speciesLabel } from '@seasonal-manager/shared-types';
+import { CreateProductInput, Product, UpdateProductInput, gradeLabel, speciesLabel } from '@seasonal-manager/shared-types';
 
 export const productLabel = (p: Product) => (p.grade ? `${p.name} - ${gradeLabel(p.grade)}` : p.name);
 
@@ -34,5 +34,35 @@ export function productFormToInput(seasonId: number, form: ProductFormState): Cr
     carryOver: form.carryOver,
     basePrice: form.basePrice.trim() === '' ? NaN : Number(form.basePrice),
     purchaseCost: form.purchaseCost.trim() === '' ? undefined : Number(form.purchaseCost),
+  };
+}
+
+
+export interface ProductEditState {
+  name: string;
+  species: string;
+  grade: string;
+  carryOver: boolean;
+  basePrice: string;
+  purchaseCost: string;
+}
+
+export const productToEditForm = (p: Product): ProductEditState => ({
+  name: p.name,
+  species: p.species ?? '',
+  grade: p.grade ?? '',
+  carryOver: p.carryOver,
+  basePrice: p.basePrice == null ? '' : String(p.basePrice),
+  purchaseCost: p.purchaseCost == null ? '' : String(p.purchaseCost),
+});
+
+export function editFormToInput(form: ProductEditState): UpdateProductInput {
+  return {
+    name: form.name.trim(),
+    species: form.species.trim() || null,
+    grade: form.grade.trim() || null,
+    carryOver: form.carryOver,
+    basePrice: form.basePrice.trim() === '' ? NaN : Number(form.basePrice),
+    purchaseCost: form.purchaseCost.trim() === '' ? null : Number(form.purchaseCost),
   };
 }

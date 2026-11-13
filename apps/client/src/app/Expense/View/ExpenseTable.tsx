@@ -10,7 +10,8 @@ const expenseColumns: Column<ExpenseRow>[] = [
   { key: 'carried', header: 'מקור', badge: true, render: (e) => (e.kind === 'goods' ? <span className="badge">סחורה</span> : e.carriedFromId ? <span className="badge">הועברה מהעונה הקודמת</span> : '-') },
 ];
 
-export function ExpenseTable({ expenses }: { expenses: ExpenseRow[] }) {
-  return <DataTable columns={expenseColumns} rows={expenses} rowKey={(e) => e.id} emptyText="עדיין אין הוצאות בעונה הזו" />;
+export function ExpenseTable({ expenses, onSelect }: { expenses: ExpenseRow[]; onSelect: (expense: ExpenseRow) => void }) {
+  return <DataTable columns={expenseColumns} rows={expenses} rowKey={(e) => e.id} emptyText="עדיין אין הוצאות בעונה הזו" onRowClick={onSelect} />;
 }
+
 
