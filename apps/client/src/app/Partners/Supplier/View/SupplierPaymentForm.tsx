@@ -7,7 +7,6 @@ export function SupplierPaymentForm({ suppliers, onCreated }: { suppliers: Suppl
 
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h3>תשלום לספק</h3>
       <ComboBox
         label="ספק"
         placeholder="הקלד שם או בחר ספק..."
@@ -29,4 +28,3 @@ export function SupplierPaymentForm({ suppliers, onCreated }: { suppliers: Suppl
     </form>
   );
 }
-
