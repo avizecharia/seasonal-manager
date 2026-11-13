@@ -5,7 +5,6 @@ export function NewSeasonForm({ onCreated }: { onCreated: (season: Season) => vo
   const { values, errors, saving, setField, submit } = useNewSeasonForm(onCreated);
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h3>עונה חדשה</h3>
       <label>קטגוריה (למשל: מוצרי חג)
         <input value={values.category} onChange={(e) => setField('category', e.target.value)} />
       </label>
@@ -23,4 +22,3 @@ export function NewSeasonForm({ onCreated }: { onCreated: (season: Season) => vo
     </form>
   );
 }
-
