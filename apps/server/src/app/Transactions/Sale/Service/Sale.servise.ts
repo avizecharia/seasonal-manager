@@ -41,6 +41,11 @@ export class SaleService {
     });
   }
 
+  async setGroupNotes(id: number, notes: string | null): Promise<void> {
+    const sale = ensureOwned(await this.dal.findById(id), 'המכירה לא נמצאה');
+    await this.dal.setGroupNotes(sale, notes);
+  }
+
   async cancelOrder(id: number): Promise<void> {
     const sale = await this.ensureOrder(id, 'אפשר לבטל רק הזמנה מראש');
     if (sale.pickedUp) throw new BadRequestException('אי אפשר לבטל הזמנה שכבר נאספה');
