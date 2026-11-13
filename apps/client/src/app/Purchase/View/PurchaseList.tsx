@@ -5,6 +5,7 @@ import {
 } from '@seasonal-manager/shared-types';
 import { ComboBox } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../Product/Helpers/Product.helpers';
+import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
 import { usePurchases } from '../Control/Purchase.controll';
 import { PURCHASE_DOC_PATH } from '../Route/Purchase.route';
@@ -20,7 +21,8 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
   onDone: (message: string) => void;
 }) {
   const [qty, setQty] = useState<Record<number, string>>({});
-  const [line, setLine] = useState({ productId: '', boxCount: '', itemsPerBox: '' });
+  const [line, setLine] = useState({ productId: '', boxCount: '', itemsPerBox: '', unitCost: '' });
+  const regular = purchase.type === GoodsType.Regular;
 
   const run = async (action: Promise<unknown>, message?: (result: unknown) => string) => {
     try {
@@ -36,12 +38,13 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
       (r) => `נוספו ${(r as { boxesCreated: number }).boxesCreated} קרטונים למלאי`);
 
   const addLine = () => {
-    if (!line.productId || !line.boxCount || !line.itemsPerBox) return;
+    if (!line.productId || !line.boxCount || !line.itemsPerBox || (regular && !line.unitCost)) return;
     run(actions.addLine(purchase.id, {
       productId: Number(line.productId),
       boxCount: Number(line.boxCount),
       itemsPerBox: Number(line.itemsPerBox),
-    })).then(() => setLine({ productId: '', boxCount: '', itemsPerBox: '' }));
+      ...(regular ? { unitCost: Number(line.unitCost) } : {}),
+    })).then(() => setLine({ productId: '', boxCount: '', itemsPerBox: '', unitCost: '' }));
   };
 
   return (
@@ -49,7 +52,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
       {purchase.lines.length > 0 && (
         <table className="table purchase-lines-table">
           <thead>
-            <tr><th>מוצר</th><th>קרטונים</th><th>יחידות בקרטון</th><th>מצב</th><th>פעולות</th></tr>
+            <tr><th>מוצר</th><th>קרטונים</th><th>יחידות בקרטון</th>{regular && <th>עלות יחידה</th>}<th>מצב</th><th>פעולות</th></tr>
           </thead>
           <tbody>
             {purchase.lines.map((l) => (
@@ -57,6 +60,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                 <td>{l.productName}{l.gradeLabel ? ` ${l.gradeLabel}` : ''}</td>
                 <td>{l.boxCount}</td>
                 <td>{l.itemsPerBox}</td>
+                {regular && <td>{l.unitCost != null ? `₪${l.unitCost}` : '-'}</td>}
                 <td>
                   {l.status === PurchaseLineStatus.Arrived
                     ? `${PURCHASE_LINE_STATUS_LABELS[l.status]} (${l.arrivedBoxCount}/${l.boxCount})`
@@ -99,6 +103,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
           />
           <input aria-label="קרטונים בשורה חדשה" inputMode="numeric" placeholder="קרטונים" value={line.boxCount} onChange={(e) => setLine((v) => ({ ...v, boxCount: e.target.value }))} />
           <input aria-label="יחידות בקרטון בשורה חדשה" inputMode="numeric" placeholder="יחידות בקרטון" value={line.itemsPerBox} onChange={(e) => setLine((v) => ({ ...v, itemsPerBox: e.target.value }))} />
+          {regular && <input aria-label="עלות יחידה בשורה חדשה" inputMode="decimal" placeholder="עלות יחידה (₪)" value={line.unitCost} onChange={(e) => setLine((v) => ({ ...v, unitCost: e.target.value }))} />}
           <button type="button" className="secondary" onClick={addLine}>הוסף</button>
         </div>
       )}
@@ -141,7 +146,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
                 <tr onClick={() => toggle(p)}>
                   <td>{p.supplierName}</td>
                   <td>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</td>
-                  <td>{p.type === GoodsType.Regular ? `₪${p.unitCost} ליחידה` : `${p.consignmentPercent}%`}</td>
+                  <td>{purchaseCostLabel(p)}</td>
                   <td>{p.lines.length ? `${resolved}/${p.lines.length}` : '-'}</td>
                   <td>{PURCHASE_STATUS_LABELS[p.status]}</td>
                   <td>
@@ -175,7 +180,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
           <article className="card" key={p.id}>
             <div className="top"><strong>{p.supplierName}</strong><span className="badge">{PURCHASE_STATUS_LABELS[p.status]}</span></div>
             <div className="row"><span>סוג</span><span>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
-            <div className="row"><span>עלות</span><span>{p.type === GoodsType.Regular ? `₪${p.unitCost} ליחידה` : `${p.consignmentPercent}%`}</span></div>
+            <div className="row"><span>עלות</span><span>{purchaseCostLabel(p)}</span></div>
             <div className="row"><span>מוצרים שטופלו</span><span>{p.lines.filter((l) => l.status !== PurchaseLineStatus.Pending).length}/{p.lines.length}</span></div>
             <button type="button" className="secondary" aria-expanded={expandedId === p.id} onClick={() => toggle(p)}>{expandedId === p.id ? 'סגור פרטים' : 'פרטים ומעקב הגעה'}</button>
             {p.status === PurchaseStatus.Draft && <button type="button" className="secondary" onClick={() => actions.activate(p.id).catch((err) => setMessage((err as Error).message))}>הפעל</button>}
@@ -187,4 +192,4 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
       </div>
     </>
   );
-                }
+      }
