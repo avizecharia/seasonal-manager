@@ -4,14 +4,14 @@ import {
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
 import { ComboBox } from '@seasonal-manager/client-utils';
-import { productLabel } from '../../Product/Helpers/Product.helpers';
+import { productLabel } from '../../../Product/Helpers/Product.helpers';
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
 import { usePurchases } from '../Control/Purchase.controll';
 import { PURCHASE_DOC_PATH } from '../Route/Purchase.route';
 import { Link } from 'react-router-dom';
 import { Product } from '@seasonal-manager/shared-types';
-import { fetchProducts } from '../../Product/Service/Product.servise';
+import { fetchProducts } from '../../../Product/Service/Product.servise';
 
 function LinesPanel({ purchase, actions, products, onError, onDone }: {
   purchase: PurchaseRecord;
