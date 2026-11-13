@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { OrderStatus } from '@seasonal-manager/shared-types';
 import { BoxEntity, CustomerEntity, SaleEntity, SeasonEntity } from '../../../entities/entities';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
@@ -13,7 +13,7 @@ export class SaleTx {
   }
 
   customerExists(id: number) {
-    return this.m.exists(CustomerEntity, { where: { id, userId: currentUserId() } });
+    return this.m.exists(CustomerEntity, { where: { id, userId: currentUserId(), archivedAt: IsNull() } });
   }
 
   lockBoxes(ids: number[]) {
@@ -52,6 +52,11 @@ export class SaleDal {
 
   deleteById(id: number) {
     return this.sales.delete({ id, userId: currentUserId() });
+  }
+
+  /** Notes apply to the whole transaction: every row that shares the group's customer, mode and timestamp. */
+  setGroupNotes(sale: SaleEntity, notes: string | null) {
+    return this.sales.update({ userId: currentUserId(), customerId: sale.customerId, mode: sale.mode, createdAt: sale.createdAt }, { notes });
   }
 
   markPickedUp(id: number) {
