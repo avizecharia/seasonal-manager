@@ -2,8 +2,8 @@ import { useLinesState } from '@seasonal-manager/client-utils';
 import { messageOf } from '@seasonal-manager/client-utils';
 import { FormEvent, useMemo, useState } from 'react';
 import { CreatedSale, OrderStatus, SaleMode, Season, validateSaleInput } from '@seasonal-manager/shared-types';
-import { fetchCustomers } from '../../Customer/Service/Customer.servise';
-import { fetchInventory } from '../../Inventory/Service/Inventory.servise';
+import { fetchCustomers } from '../../../Partners/Customer/Service/Customer.servise';
+import { fetchInventory } from '../../../Inventory/Service/Inventory.servise';
 
 import { useAsync } from '@seasonal-manager/client-utils';
 import { SaleLineState, emptySaleLine, groupInventory, quantityErrors, saleFormToInput } from '../Helpers/Sale.helpers';
@@ -75,3 +75,4 @@ export function useOrders(seasonId: number) {
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
   };
 }
+
