@@ -23,7 +23,7 @@ export function SuppliersPage() {
       {settlements && (
         <EntityCreateFlow
           heading="תשלום לספק"
-          addLabel="+ תשלום חדש"
+          addLabel="+ תשלום לספק"
           modalTitle="תשלום לספק"
           savedNotice="התשלום נשמר בהצלחה והיתרה עודכנה"
           onCreated={reload}
