@@ -620,4 +620,4 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
     groups.set(row.groupId, group);
   }
   return [...groups.values()];
-  }
+}
