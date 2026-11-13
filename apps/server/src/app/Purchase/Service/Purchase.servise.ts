@@ -143,4 +143,4 @@ export class PurchaseService {
       if (product.supplierId !== supplierId) throw new BadRequestException(`המוצר "${product.name}" שייך לספק אחר`);
     }
   }
-        }
+}
