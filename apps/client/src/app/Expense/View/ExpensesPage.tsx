@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ExpenseRow, Season } from '@seasonal-manager/shared-types';
-import { EntityCreateFlow, Modal } from '@seasonal-manager/client-utils';
+import { EntityCreateFlow, EntityDetailsFlow, formatDate, formatMoney } from '@seasonal-manager/client-utils';
 import { useExpenses } from '../Control/Expense.controll';
+import { fetchExpenseDeletePreview, removeExpense, saveExpenseNotes, saveGoodsExpenseNotes } from '../Service/Expense.servise';
 import { CarryOverPanel } from './CarryOverPanel';
 import { ExpenseEditForm } from './ExpenseEditForm';
 import { ExpenseForm } from './ExpenseForm';
@@ -11,7 +12,12 @@ import { ExpenseTable } from './ExpenseTable';
 export function ExpensesPage({ season }: { season: Season }) {
   const { expenses, proposal, error, reload } = useExpenses(season.id);
   const [selected, setSelected] = useState<ExpenseRow | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState('');
+  const saved = (message: string) => {
+    setSelected(null);
+    setNotice(message);
+    reload();
+  };
   return (
     <section>
       <EntityCreateFlow
@@ -19,22 +25,53 @@ export function ExpensesPage({ season }: { season: Season }) {
         addLabel="+ הוצאה חדשה"
         modalTitle="הוצאה חדשה"
         savedNotice="ההוצאה נשמרה בהצלחה ומופיעה ברשימה"
-        onCreated={() => { setSaved(false); reload(); }}
+        onCreated={() => { setNotice(''); reload(); }}
         renderForm={(onCreated) => <ExpenseForm seasonId={season.id} onCreated={onCreated} />}
       />
-      {saved && <div className="notice" role="status">ההוצאה עודכנה בהצלחה</div>}
+      {notice && <div className="notice" role="status">{notice}</div>}
       {error && <div className="status error">שגיאה בטעינת ההוצאות</div>}
       {!error && expenses === null && <div className="status">טוען...</div>}
       {proposal && <CarryOverPanel key={proposal.items.length} seasonId={season.id} proposal={proposal} onApproved={reload} />}
-      {expenses && <ExpenseTable expenses={expenses} onSelect={(e) => { setSaved(false); setSelected(e); }} />}
+      {expenses && <ExpenseTable expenses={expenses} onSelect={(e) => { setNotice(''); setSelected(e); }} />}
       {selected && (
-        <Modal title={selected.kind === 'goods' ? 'עריכת הוצאת סחורה' : 'עריכת הוצאה'} onClose={() => setSelected(null)}>
-          {selected.kind === 'goods'
-            ? <GoodsExpenseDetails expense={selected} seasonId={season.id} onSaved={() => { setSelected(null); setSaved(true); reload(); }} />
-            : <ExpenseEditForm expense={selected} onSaved={() => { setSelected(null); setSaved(true); reload(); }} />}
-        </Modal>
+        <EntityDetailsFlow
+          title={selected.kind === 'goods' ? `הוצאת סחורה - ${selected.description}` : `הוצאה - ${selected.description}`}
+          onClose={() => setSelected(null)}
+          view={
+            <div className="details">
+              <div className="row"><span>תיאור</span><span>{selected.description}</span></div>
+              <div className="row"><span>תאריך</span><span>{formatDate(selected.spentAt)}</span></div>
+              <div className="row"><span>סכום</span><span>{formatMoney(selected.amount)}</span></div>
+              {selected.kind === 'goods' && <div className="row"><span>יחידות שהגיעו</span><span>{selected.itemCount ?? 0}</span></div>}
+              {selected.kind === 'goods' && <div className="row"><span>עלות ליחידה</span><span>{formatMoney(selected.unitCost ?? 0)}</span></div>}
+              {!!selected.carriedFromId && <div className="row"><span>מקור</span><span>הועברה מהעונה הקודמת</span></div>}
+            </div>
+          }
+          edit={() =>
+            selected.kind === 'goods'
+              ? <GoodsExpenseDetails expense={selected} seasonId={season.id} onSaved={() => saved('ההוצאה עודכנה בהצלחה')} />
+              : <ExpenseEditForm expense={selected} onSaved={() => saved('ההוצאה עודכנה בהצלחה')} />
+          }
+          deleteFlow={
+            selected.kind === 'goods'
+              ? undefined
+              : {
+                  entityName: `ההוצאה "${selected.description}"`,
+                  preview: () => fetchExpenseDeletePreview(selected.id),
+                  confirm: async () => {
+                    await removeExpense(selected.id);
+                    return { archived: false };
+                  },
+                  onDone: () => saved('ההוצאה נמחקה'),
+                }
+          }
+          notes={{
+            value: selected.notes,
+            save: (notes) => (selected.kind === 'goods' ? saveGoodsExpenseNotes(-selected.id, notes) : saveExpenseNotes(selected.id, notes)),
+            onSaved: reload,
+          }}
+        />
       )}
     </section>
   );
-}
-
+      }
