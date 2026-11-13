@@ -1,6 +1,6 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput } from '@seasonal-manager/shared-types';
+import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput } from '@seasonal-manager/shared-types';
 import { ExpenseDal } from '../Dal/Expense.dal';
 import { addOneYear, toExpenseRow, toReminders, todayInIsrael } from '../Helpers/Expense.helpers';
 
@@ -18,6 +18,8 @@ export class ExpenseService {
       spentAt: receipt.receivedAt,
       kind: 'goods',
       purchaseId: receipt.purchaseId ?? undefined,
+      unitCost: receipt.unitCost ?? 0,
+      itemCount,
     }));
     return [...goodsRows, ...expenses.map(toExpenseRow)];
   }
@@ -32,6 +34,14 @@ export class ExpenseService {
     ensureOwned(await this.dal.exists(id), 'ההוצאה לא נמצאה');
     await this.dal.update(id, input);
     return toExpenseRow(await this.dal.findById(id));
+  }
+
+  /** Goods expenses are derived (items x unit cost), so they are edited through the unit cost of their source purchase line. */
+  async updateGoodsCost(receiptId: number, { unitCost }: UpdateGoodsCostInput): Promise<ExpenseRow> {
+    const receipt = ensureOwned(await this.dal.goodsReceipt(receiptId), 'ההוצאה לא נמצאה');
+    await this.dal.setGoodsUnitCost(receipt, Math.round(unitCost * 100) / 100);
+    const row = (await this.list(receipt.seasonId)).find((r) => r.id === -receiptId);
+    return ensureOwned(row, 'ההוצאה לא נמצאה');
   }
 
   async proposal(seasonId: number): Promise<ExpenseCarryOverProposal> {
