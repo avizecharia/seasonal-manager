@@ -173,3 +173,5 @@ tr.clickable, .cards .card { cursor: pointer; }
 .icon-btn { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 8px; color: #fff; cursor: pointer; }
 .icon-btn:hover, .icon-btn:focus-visible { background: rgba(255,255,255,.2); outline: none; }
 .app-header .current-season { gap: 2px 6px; }
+.icon-btn { position: relative; }
+.icon-btn:hover::after, .icon-btn:focus-visible::after { content: attr(data-label); position: absolute; top: 100%; inset-inline-start: 50%; transform: translateX(-50%); margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: #222; color: #fff; font-size: .8rem; font-weight: 400; white-space: nowrap; z-index: 50; pointer-events: none; }
