@@ -39,7 +39,10 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
           <input aria-label={`מספר קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={l.boxCount} onChange={(e) => setLine(i, { boxCount: e.target.value })} />
           <input aria-label={`יחידות בקרטון בשורה ${i + 1}`} inputMode="numeric" placeholder="יחידות בקרטון" value={l.itemsPerBox} onChange={(e) => setLine(i, { itemsPerBox: e.target.value })} />
           {values.type !== GoodsType.Consignment && (
-            <input aria-label={`עלות יחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="עלות יחידה (₪)" value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} />
+            <label className="cost-field">
+              <span className="cost-label">עלות יחידה (₪)</span>
+              <input aria-label={`עלות יחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="עלות יחידה (₪)" value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} />
+            </label>
           )}
           {values.lines.length > 1 && <button type="button" className="link" onClick={() => removeLine(i)}>הסר</button>}
         </div>
@@ -70,4 +73,4 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'שמור רכישה'}</button>
     </form>
   );
-      }
+}

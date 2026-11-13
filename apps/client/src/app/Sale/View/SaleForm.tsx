@@ -61,7 +61,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
           />
           <input aria-label={`כמות קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={line.quantity} onChange={(e) => form.setLine(i, { quantity: e.target.value })} />
           <input aria-label={`מחיר ליחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="מחיר (אם שונה)" value={line.overridePrice} onChange={(e) => form.setLine(i, { overridePrice: e.target.value })} />
-          {lastCostOf(line, groups) != null && <span className="help">עלות אחרונה: {formatMoney(lastCostOf(line, groups) as number)}</span>}
+          {lastCostOf(line, groups) != null && <span className="line-help">עלות אחרונה: {formatMoney(lastCostOf(line, groups) as number)}</span>}
           {lines.length > 1 && <button type="button" className="link" onClick={() => form.removeLine(i)}>הסר</button>}
         </div>
       ))}
