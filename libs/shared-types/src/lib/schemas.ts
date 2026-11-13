@@ -306,4 +306,3 @@ export const createSeasonSchema = Joi.object({
   endDate: isoDate().required(),
 }).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך הסיום חייב להיות אחרי ההתחלה' });
 
-
