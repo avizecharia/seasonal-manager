@@ -1,6 +1,6 @@
 import { GoodsType, PurchaseStatus, Season } from '@seasonal-manager/shared-types';
 import { ComboBox } from '@seasonal-manager/client-utils';
-import { productLabel } from '../../Product/Helpers/Product.helpers';
+import { productLabel } from '../../../Product/Helpers/Product.helpers';
 import { usePurchaseForm } from '../Control/Purchase.controll';
 
 export function PurchaseForm({ season, onCreated }: { season: Season; onCreated: () => void }) {
