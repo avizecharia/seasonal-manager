@@ -459,6 +459,13 @@ export interface ExpenseRow {
   spentAt: string;
   carriedFromId?: number;
   kind?: 'goods';
+  purchaseId?: number;
+}
+
+export interface UpdateExpenseInput {
+  description?: string;
+  amount?: number;
+  spentAt?: string;
 }
 
 export interface CreateExpenseInput {
