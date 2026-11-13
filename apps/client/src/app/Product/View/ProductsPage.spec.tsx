@@ -25,15 +25,22 @@ describe('ProductsPage', () => {
     expect(screen.getAllByText('ספק בדיקה').length).toBeGreaterThan(0);
   });
 
-  it('כפתור שינוי שולח PATCH עם הערך ההפוך', async () => {
+  it('אייקון עריכה פותח פופאפ ושמירה שולחת PATCH עם כל הפרטים', async () => {
     const calls: { url: string; body: unknown }[] = [];
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'PATCH') { calls.push({ url: String(url), body: JSON.parse(String(init.body)) }); return new Response(JSON.stringify(products[0])); }
       return new Response(JSON.stringify(String(url).includes('suppliers') ? suppliers : products));
     }) as unknown as typeof fetch;
     render(<ProductsPage season={season} />);
-    fireEvent.click((await screen.findAllByText('סמן שעובר'))[0]);
-    await waitFor(() => expect(calls).toEqual([{ url: '/api/products/3', body: { carryOver: true } }]));
+    expect(screen.queryByText('סמן שעובר')).toBeNull();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'ערוך לולב' }))[0]);
+    expect(await screen.findByRole('dialog', { name: 'עריכת מוצר - לולב' })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/עובר לעונה הבא/));
+    fireEvent.change(screen.getByLabelText(/מחיר מכירה/), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));
+    await waitFor(() => expect(calls).toEqual([{ url: '/api/products/3', body: { name: 'לולב', species: null, grade: null, carryOver: true, basePrice: 50, purchaseCost: null } }]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('status').textContent).toContain('המוצר עודכן בהצלחה');
   });
 
   it('טופס המוצר סגור כברירת מחדל ונפתח בלחיצה על כפתור', async () => {
@@ -72,3 +79,4 @@ describe('ProductsPage', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', carryOver: true, basePrice: 10, purchaseCost: 7 }));
   });
 });
+
