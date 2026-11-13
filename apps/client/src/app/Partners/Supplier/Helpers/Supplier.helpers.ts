@@ -1,5 +1,5 @@
 import { CreateSupplierInput, CreateSupplierPaymentInput } from '@seasonal-manager/shared-types';
-import { todayIso } from '../../Payment/Helpers/Payment.helpers';
+import { todayIso } from '../../../Payment/Helpers/Payment.helpers';
 
 export interface SupplierPaymentFormState {
   supplierId: string;
