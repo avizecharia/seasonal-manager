@@ -1,6 +1,6 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput } from '@seasonal-manager/shared-types';
+import { ApproveCarryOverInput, CreateExpenseInput, DeletePreview, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput } from '@seasonal-manager/shared-types';
 import { ExpenseDal } from '../Dal/Expense.dal';
 import { addOneYear, toExpenseRow, toReminders, todayInIsrael } from '../Helpers/Expense.helpers';
 
@@ -20,6 +20,7 @@ export class ExpenseService {
       purchaseId: receipt.purchaseId ?? undefined,
       unitCost: receipt.unitCost ?? 0,
       itemCount,
+      notes: receipt.notes ?? null,
     }));
     return [...goodsRows, ...expenses.map(toExpenseRow)];
   }
@@ -42,6 +43,27 @@ export class ExpenseService {
     await this.dal.setGoodsUnitCost(receipt, Math.round(unitCost * 100) / 100);
     const row = (await this.list(receipt.seasonId)).find((r) => r.id === -receiptId);
     return ensureOwned(row, 'ההוצאה לא נמצאה');
+  }
+
+  async setNotes(id: number, notes: string | null): Promise<void> {
+    ensureOwned(await this.dal.exists(id), 'ההוצאה לא נמצאה');
+    await this.dal.update(id, { notes });
+  }
+
+  async setGoodsNotes(receiptId: number, notes: string | null): Promise<void> {
+    const receipt = ensureOwned(await this.dal.goodsReceipt(receiptId), 'ההוצאה לא נמצאה');
+    await this.dal.setReceiptNotes(receipt.id, notes);
+  }
+
+  /** Only manual expenses are deletable. Goods expenses are derived from receipts and are never deleted here. */
+  async deletePreview(id: number): Promise<DeletePreview> {
+    const expense = ensureOwned(await this.dal.findById(id).catch(() => null), 'ההוצאה לא נמצאה');
+    return { action: 'delete', info: [`ההוצאה "${expense.description}" תימחק לצמיתות והסיכום יתעדכן`] };
+  }
+
+  async remove(id: number): Promise<void> {
+    ensureOwned(await this.dal.exists(id), 'ההוצאה לא נמצאה');
+    await this.dal.deleteById(id);
   }
 
   async proposal(seasonId: number): Promise<ExpenseCarryOverProposal> {
