@@ -504,8 +504,48 @@ export interface SeasonSummary {
   spoilageLoss: number;
 }
 
+export interface SummarySaleLine {
+  id: number;
+  date: string;
+  customerName: string;
+  productName: string;
+  supplierName: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  consignmentPercent: number | null;
+  owedAmount: number;
+}
+
+export interface SummaryGoodsLine {
+  receiptId: number;
+  date: string;
+  supplierName: string;
+  productName: string;
+  itemCount: number;
+  unitCost: number;
+  amount: number;
+}
+
+export interface SummaryExpenseLine {
+  id: number;
+  description: string;
+  date: string;
+  amount: number;
+}
+
+export interface SummaryBreakdown {
+  sales: SummarySaleLine[];
+  goods: SummaryGoodsLine[];
+  spoilage: SummaryGoodsLine[];
+  expenses: SummaryExpenseLine[];
+}
+
 export interface UpdateProductInput {
-  carryOver: boolean;
+  name?: string;
+  species?: string | null;
+  grade?: string | null;
+  carryOver?: boolean;
   basePrice?: number;
   purchaseCost?: number | null;
 }
@@ -621,3 +661,4 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
   }
   return [...groups.values()];
 }
+
