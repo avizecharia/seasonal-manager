@@ -1,6 +1,6 @@
 import { CustomerSeasonReport, groupSaleRows } from '@seasonal-manager/shared-types';
 import { formatMoney } from '@seasonal-manager/client-utils';
-import { SaleTable } from '../../Sale/View/SaleTable';
+import { SaleTable } from '../../../Transactions/Sale/View/SaleTable';
 
 export function CustomerReportPanel({ report, onClose }: { report: CustomerSeasonReport; onClose: () => void }) {
   return (
