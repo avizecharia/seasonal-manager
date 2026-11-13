@@ -1,77 +1,56 @@
 import { useState } from 'react';
-import { ExpenseRow, Season } from '@seasonal-manager/shared-types';
-import { EntityCreateFlow, EntityDetailsFlow, formatDate, formatMoney } from '@seasonal-manager/client-utils';
-import { useExpenses } from '../Control/Expense.controll';
-import { fetchExpenseDeletePreview, removeExpense, saveExpenseNotes, saveGoodsExpenseNotes } from '../Service/Expense.servise';
-import { CarryOverPanel } from './CarryOverPanel';
-import { ExpenseEditForm } from './ExpenseEditForm';
-import { ExpenseForm } from './ExpenseForm';
-import { GoodsExpenseDetails } from './GoodsExpenseDetails';
-import { ExpenseTable } from './ExpenseTable';
+import { PAYMENT_METHOD_LABELS, PaymentMethod, PaymentRow } from '@seasonal-manager/shared-types';
+import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { EntityDetailsFlow } from '@seasonal-manager/client-utils';
+import { formatDate } from '@seasonal-manager/client-utils';
+import { formatMoney } from '@seasonal-manager/client-utils';
+import { savePaymentNotes } from '../Service/Payment.servise';
 
-export function ExpensesPage({ season }: { season: Season }) {
-  const { expenses, proposal, error, reload } = useExpenses(season.id);
-  const [selected, setSelected] = useState<ExpenseRow | null>(null);
-  const [notice, setNotice] = useState('');
-  const saved = (message: string) => {
-    setSelected(null);
-    setNotice(message);
-    reload();
-  };
+const kindLabel = (p: PaymentRow) => {
+  if (p.method !== PaymentMethod.Check) return PAYMENT_METHOD_LABELS[p.method];
+  if (!p.dueDate) return PAYMENT_METHOD_LABELS[PaymentMethod.Check];
+  if (!p.pending) return `צ'ק נפרע (פירעון ${formatDate(p.dueDate)})`;
+  return p.dueReached ? `צ'ק ממתין לפירעון מאז ${formatDate(p.dueDate)}` : `צ'ק דחוי - פירעון ${formatDate(p.dueDate)}`;
+};
+
+const paymentColumns = (onRedeem: (id: number) => void): Column<PaymentRow>[] => [
+  { key: 'customer', header: 'לקוח', primary: true, sortValue: (p) => p.customerName, render: (p) => p.customerName },
+  { key: 'paidAt', header: 'תאריך', sortValue: (p) => p.paidAt, render: (p) => formatDate(p.paidAt) },
+  { key: 'amount', header: 'סכום', sortValue: (p) => p.amount, render: (p) => formatMoney(p.amount) },
+  { key: 'kind', header: 'אמצעי', badge: true, sortValue: (p) => p.dueDate ?? '', render: (p) => (p.dueDate ? <span className="badge">{kindLabel(p)}</span> : kindLabel(p)) },
+  {
+    key: 'redeem',
+    header: 'פעולה',
+    render: (p) => (p.pending ? <button type="button" className="secondary" onClick={(e) => { e.stopPropagation(); onRedeem(p.id); }}>סמן כנפרע</button> : '-'),
+  },
+];
+
+export function PaymentTable({ payments, onRedeem, onChanged }: { payments: PaymentRow[]; onRedeem: (id: number) => void; onChanged?: () => void }) {
+  const [selected, setSelected] = useState<PaymentRow | null>(null);
+  const close = () => setSelected(null);
   return (
-    <section>
-      <EntityCreateFlow
-        heading={`הוצאות - ${season.name}`}
-        addLabel="+ הוצאה חדשה"
-        modalTitle="הוצאה חדשה"
-        savedNotice="ההוצאה נשמרה בהצלחה ומופיעה ברשימה"
-        onCreated={() => { setNotice(''); reload(); }}
-        renderForm={(onCreated) => <ExpenseForm seasonId={season.id} onCreated={onCreated} />}
-      />
-      {notice && <div className="notice" role="status">{notice}</div>}
-      {error && <div className="status error">שגיאה בטעינת ההוצאות</div>}
-      {!error && expenses === null && <div className="status">טוען...</div>}
-      {proposal && <CarryOverPanel key={proposal.items.length} seasonId={season.id} proposal={proposal} onApproved={reload} />}
-      {expenses && <ExpenseTable expenses={expenses} onSelect={(e) => { setNotice(''); setSelected(e); }} />}
+    <>
+      <DataTable columns={paymentColumns(onRedeem)} rows={payments} rowKey={(p) => p.id} emptyText="עדיין אין תשלומים" onRowClick={setSelected} />
       {selected && (
         <EntityDetailsFlow
-          title={selected.kind === 'goods' ? `הוצאת סחורה - ${selected.description}` : `הוצאה - ${selected.description}`}
-          onClose={() => setSelected(null)}
+          title={`תשלום - ${selected.customerName} - ${formatMoney(selected.amount)}`}
+          onClose={close}
           view={
             <div className="details">
-              <div className="row"><span>תיאור</span><span>{selected.description}</span></div>
-              <div className="row"><span>תאריך</span><span>{formatDate(selected.spentAt)}</span></div>
+              <div className="row"><span>לקוח</span><span>{selected.customerName}</span></div>
               <div className="row"><span>סכום</span><span>{formatMoney(selected.amount)}</span></div>
-              {selected.kind === 'goods' && <div className="row"><span>יחידות שהגיעו</span><span>{selected.itemCount ?? 0}</span></div>}
-              {selected.kind === 'goods' && <div className="row"><span>עלות ליחידה</span><span>{formatMoney(selected.unitCost ?? 0)}</span></div>}
-              {!!selected.carriedFromId && <div className="row"><span>מקור</span><span>הועברה מהעונה הקודמת</span></div>}
+              <div className="row"><span>אמצעי</span><span>{kindLabel(selected)}</span></div>
+              <div className="row"><span>תאריך תשלום</span><span>{formatDate(selected.paidAt)}</span></div>
+              {selected.dueDate && <div className="row"><span>תאריך פירעון</span><span>{formatDate(selected.dueDate)}</span></div>}
+              {selected.pending && selected.dueReached && <div className="row"><span>סטטוס</span><span>ממתין לפירעון</span></div>}
             </div>
           }
-          edit={() =>
-            selected.kind === 'goods'
-              ? <GoodsExpenseDetails expense={selected} seasonId={season.id} onSaved={() => saved('ההוצאה עודכנה בהצלחה')} />
-              : <ExpenseEditForm expense={selected} onSaved={() => saved('ההוצאה עודכנה בהצלחה')} />
+          notes={{ value: selected.notes, save: (notes) => savePaymentNotes(selected.id, notes), onSaved: onChanged }}
+          actions={
+            selected.pending ? <button type="button" className="secondary" onClick={() => { onRedeem(selected.id); close(); }}>סמן כנפרע</button> : undefined
           }
-          deleteFlow={
-            selected.kind === 'goods'
-              ? undefined
-              : {
-                  entityName: `ההוצאה "${selected.description}"`,
-                  preview: () => fetchExpenseDeletePreview(selected.id),
-                  confirm: async () => {
-                    await removeExpense(selected.id);
-                    return { archived: false };
-                  },
-                  onDone: () => saved('ההוצאה נמחקה'),
-                }
-          }
-          notes={{
-            value: selected.notes,
-            save: (notes) => (selected.kind === 'goods' ? saveGoodsExpenseNotes(-selected.id, notes) : saveExpenseNotes(selected.id, notes)),
-            onSaved: reload,
-          }}
         />
       )}
-    </section>
+    </>
   );
 }
