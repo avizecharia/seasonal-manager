@@ -57,6 +57,7 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
     quantity: sale.quantity,
     unitPrice,
     lineTotal: roundToAgorot(sale.quantity * unitPrice),
+    notes: sale.notes ?? null,
   };
 }
 
