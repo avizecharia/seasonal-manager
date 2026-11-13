@@ -25,28 +25,39 @@ describe('עונות', () => {
 
 describe('validatePurchaseInput', () => {
   const base = {
-    seasonId: 1, supplierId: 1, type: GoodsType.Regular, unitCost: 80,
-    lines: [{ productId: 1, boxCount: 2, itemsPerBox: 12 }],
+    seasonId: 1, supplierId: 1, type: GoodsType.Regular,
+    lines: [{ productId: 1, boxCount: 2, itemsPerBox: 12, unitCost: 80 }],
   };
   it('מקבל קבלה רגילה תקינה', () => {
     expect(validatePurchaseInput(base)).toEqual({ ok: true, value: base });
   });
   it('מקבל קונסיגנציה עם אחוז', () => {
-    const { unitCost: _u, ...rest } = base;
-    const r = validatePurchaseInput({ ...rest, type: GoodsType.Consignment, consignmentPercent: 25 });
+    const consignmentLine = { productId: 1, boxCount: 2, itemsPerBox: 12 };
+    const r = validatePurchaseInput({ ...base, type: GoodsType.Consignment, consignmentPercent: 25, lines: [consignmentLine] });
     expect(r.ok).toBe(true);
   });
   it('קונסיגנציה בלי אחוז נדחית', () => {
-    const { unitCost: _u, ...rest } = base;
-    expect(validatePurchaseInput({ ...rest, type: GoodsType.Consignment }).ok).toBe(false);
+    const consignmentLine = { productId: 1, boxCount: 2, itemsPerBox: 12 };
+    expect(validatePurchaseInput({ ...base, type: GoodsType.Consignment, lines: [consignmentLine] }).ok).toBe(false);
   });
   it.each([0, -5, 101, NaN, '25'])('אחוז לא תקין נדחה: %s', (p) => {
-    const { unitCost: _u, ...rest } = base;
-    expect(validatePurchaseInput({ ...rest, type: GoodsType.Consignment, consignmentPercent: p }).ok).toBe(false);
+    const consignmentLine = { productId: 1, boxCount: 2, itemsPerBox: 12 };
+    expect(validatePurchaseInput({ ...base, type: GoodsType.Consignment, consignmentPercent: p, lines: [consignmentLine] }).ok).toBe(false);
   });
   it('אחוז בקנייה רגילה נדחה, ומחיר בקונסיגנציה נדחה', () => {
     expect(validatePurchaseInput({ ...base, consignmentPercent: 10 }).ok).toBe(false);
     expect(validatePurchaseInput({ ...base, type: GoodsType.Consignment, consignmentPercent: 10 }).ok).toBe(false);
+  });
+  it('בקנייה רגילה חובה מחיר לכל שורה', () => {
+    const noCost = { productId: 2, boxCount: 2, itemsPerBox: 12 };
+    const r = validatePurchaseInput({ ...base, lines: [base.lines[0], noCost] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors).toContain('שורה 2: חובה להזין מחיר קנייה ליחידה');
+  });
+  it('מחיר שורה לא תקין נדחה', () => {
+    for (const bad of [-1, 1000001, NaN, 'x']) {
+      expect(validatePurchaseInput({ ...base, lines: [{ ...base.lines[0], unitCost: bad }] }).ok).toBe(false);
+    }
   });
   it('שורות: ריק, כמות 0, שבר, ענק - נדחים', () => {
     expect(validatePurchaseInput({ ...base, lines: [] }).ok).toBe(false);
@@ -58,7 +69,8 @@ describe('validatePurchaseInput', () => {
     for (const bad of [null, [], 'x', 7]) expect(validatePurchaseInput(bad).ok).toBe(false);
   });
   it('שדות עודפים נזרקים (mass assignment)', () => {
-    const r = validatePurchaseInput({ ...base, id: 999, isAdmin: true });
-    expect(r.ok && Object.keys(r.value).sort()).toEqual(['lines', 'seasonId', 'supplierId', 'type', 'unitCost']);
+    const r = validatePurchaseInput({ ...base, id: 999, isAdmin: true, unitCost: 5 });
+    expect(r.ok && Object.keys(r.value).sort()).toEqual(['lines', 'seasonId', 'supplierId', 'type']);
+    expect(r.ok && Object.keys(r.value.lines[0]).sort()).toEqual(['boxCount', 'itemsPerBox', 'productId', 'unitCost']);
   });
 });
