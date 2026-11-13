@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { PAYMENT_METHOD_LABELS, PaymentMethod, PaymentRow } from '@seasonal-manager/shared-types';
 import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { EntityDetailsFlow } from '@seasonal-manager/client-utils';
 import { formatDate } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
+import { savePaymentNotes } from '../Service/Payment.servise';
 
 const kindLabel = (p: PaymentRow) => {
   if (p.method !== PaymentMethod.Check) return PAYMENT_METHOD_LABELS[p.method];
@@ -18,11 +21,36 @@ const paymentColumns = (onRedeem: (id: number) => void): Column<PaymentRow>[] =>
   {
     key: 'redeem',
     header: 'פעולה',
-    render: (p) => (p.pending ? <button type="button" className="secondary" onClick={() => onRedeem(p.id)}>סמן כנפרע</button> : '-'),
+    render: (p) => (p.pending ? <button type="button" className="secondary" onClick={(e) => { e.stopPropagation(); onRedeem(p.id); }}>סמן כנפרע</button> : '-'),
   },
 ];
 
-export function PaymentTable({ payments, onRedeem }: { payments: PaymentRow[]; onRedeem: (id: number) => void }) {
-  return <DataTable columns={paymentColumns(onRedeem)} rows={payments} rowKey={(p) => p.id} emptyText="עדיין אין תשלומים" />;
+export function PaymentTable({ payments, onRedeem, onChanged }: { payments: PaymentRow[]; onRedeem: (id: number) => void; onChanged?: () => void }) {
+  const [selected, setSelected] = useState<PaymentRow | null>(null);
+  const close = () => setSelected(null);
+  return (
+    <>
+      <DataTable columns={paymentColumns(onRedeem)} rows={payments} rowKey={(p) => p.id} emptyText="עדיין אין תשלומים" onRowClick={setSelected} />
+      {selected && (
+        <EntityDetailsFlow
+          title={`תשלום - ${selected.customerName} - ${formatMoney(selected.amount)}`}
+          onClose={close}
+          view={
+            <div className="details">
+              <div className="row"><span>לקוח</span><span>{selected.customerName}</span></div>
+              <div className="row"><span>סכום</span><span>{formatMoney(selected.amount)}</span></div>
+              <div className="row"><span>אמצעי</span><span>{kindLabel(selected)}</span></div>
+              <div className="row"><span>תאריך תשלום</span><span>{formatDate(selected.paidAt)}</span></div>
+              {selected.dueDate && <div className="row"><span>תאריך פירעון</span><span>{formatDate(selected.dueDate)}</span></div>}
+              {selected.pending && selected.dueReached && <div className="row"><span>סטטוס</span><span>ממתין לפירעון</span></div>}
+            </div>
+          }
+          notes={{ value: selected.notes, save: (notes) => savePaymentNotes(selected.id, notes), onSaved: onChanged }}
+          actions={
+            selected.pending ? <button type="button" className="secondary" onClick={() => { onRedeem(selected.id); close(); }}>סמן כנפרע</button> : undefined
+          }
+        />
+      )}
+    </>
+  );
 }
-

@@ -1,5 +1,7 @@
 import { ApproveCarryOverInput, CreateExpenseInput, UpdateExpenseInput, UpdateGoodsCostInput } from '@seasonal-manager/shared-types';
-import { getCarryOverProposal, getExpenseReminders, getExpenses, patchExpense, patchGoodsCost, postCarryOver, postExpense } from '../Dal/Expense.dal';
+import {
+  deleteExpense, getCarryOverProposal, getExpenseDeletePreview, getExpenseReminders, getExpenses, patchExpense, patchExpenseNotes, patchGoodsCost, patchGoodsNotes, postCarryOver, postExpense,
+} from '../Dal/Expense.dal';
 
 export const fetchExpenses = (seasonId: number) => getExpenses(seasonId);
 
@@ -14,3 +16,11 @@ export const updateExpense = (id: number, input: UpdateExpenseInput) => patchExp
 export const approveCarryOver = (input: ApproveCarryOverInput) => postCarryOver(input);
 
 export const updateGoodsCost = (receiptId: number, input: UpdateGoodsCostInput) => patchGoodsCost(receiptId, input);
+
+export const saveExpenseNotes = (id: number, notes: string | null) => patchExpenseNotes(id, notes);
+
+export const saveGoodsExpenseNotes = (receiptId: number, notes: string | null) => patchGoodsNotes(receiptId, notes);
+
+export const fetchExpenseDeletePreview = (id: number) => getExpenseDeletePreview(id);
+
+export const removeExpense = (id: number) => deleteExpense(id);

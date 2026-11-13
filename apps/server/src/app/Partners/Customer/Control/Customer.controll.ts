@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { CreateCustomerInput, UpdateCustomerInput, createCustomerSchema, updateCustomerSchema } from '@seasonal-manager/shared-types';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { CreateCustomerInput, UpdateCustomerInput, UpdateNotesInput, createCustomerSchema, updateCustomerSchema, updateNotesSchema } from '@seasonal-manager/shared-types';
 import { idParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
 import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
+import { normalizeNotes } from '../../../Shared/Helpers/Notes.helpers';
 import { CUSTOMER_ROUTE } from '../Route/Customer.route';
 import { CustomerService } from '../Service/Customer.servise';
 
@@ -10,8 +11,30 @@ export class CustomerController {
   constructor(private readonly service: CustomerService) {}
 
   @Get()
-  list() {
-    return this.service.listWithBalances();
+  list(@Query('includeArchived') includeArchived?: string) {
+    return this.service.listWithBalances(includeArchived === 'true');
+  }
+
+  @Get(':id/delete-preview')
+  deletePreview(@Param(idParam) p: { id: number }) {
+    return this.service.deletePreview(p.id);
+  }
+
+  @Delete(':id')
+  remove(@Param(idParam) p: { id: number }) {
+    return this.service.remove(p.id);
+  }
+
+  @Patch(':id/restore')
+  @HttpCode(204)
+  restore(@Param(idParam) p: { id: number }) {
+    return this.service.restore(p.id);
+  }
+
+  @Patch(':id/notes')
+  @HttpCode(204)
+  setNotes(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updateNotesSchema)) body: UpdateNotesInput) {
+    return this.service.setNotes(p.id, normalizeNotes(body.notes));
   }
 
   @Get(':id/last-season-report')

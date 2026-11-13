@@ -1,4 +1,4 @@
-import { CreateSupplierInput, CreateSupplierPaymentInput } from '@seasonal-manager/shared-types';
+import { CreateSupplierInput, CreateSupplierPaymentInput, UpdateSupplierInput } from '@seasonal-manager/shared-types';
 import { todayIso } from '../../../Payment/Helpers/Payment.helpers';
 
 export interface SupplierPaymentFormState {
@@ -22,6 +22,13 @@ export interface SupplierFormState {
 }
 
 export const emptySupplierForm: SupplierFormState = { name: '', phone: '', email: '' };
+
+/** Edit form sends explicit nulls so cleared fields are actually cleared server-side. */
+export function supplierEditToInput({ name, phone, email }: SupplierFormState): UpdateSupplierInput {
+  const trimmedPhone = phone.trim();
+  const trimmedEmail = email.trim();
+  return { name: name.trim(), phone: trimmedPhone ? trimmedPhone : null, email: trimmedEmail ? trimmedEmail : null };
+}
 
 export function supplierFormToInput({ name, phone, email }: SupplierFormState): CreateSupplierInput {
   const trimmedPhone = phone.trim();

@@ -17,7 +17,7 @@ export function PaymentsPage() {
       />
       {error && <div className="status error">שגיאה בטעינת התשלומים</div>}
       {!error && payments === null && <div className="status">טוען...</div>}
-      {payments && <PaymentTable payments={payments} onRedeem={redeem} />}
+      {payments && <PaymentTable payments={payments} onRedeem={redeem} onChanged={reload} />}
     </section>
   );
 }

@@ -30,6 +30,11 @@ export class PaymentService {
     await this.dal.markRedeemed(id, todayInIsrael());
   }
 
+  async setNotes(id: number, notes: string | null): Promise<void> {
+    ensureOwned(await this.dal.findAny(id), 'התשלום לא נמצא');
+    await this.dal.setNotes(id, notes);
+  }
+
   async create(input: CreatePaymentInput): Promise<PaymentRow> {
     ensureOwned(await this.dal.customerExists(input.customerId), 'הלקוח לא נמצא');
     return toPaymentRow(await this.dal.createFromCustomer(input), todayInIsrael());

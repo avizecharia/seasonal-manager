@@ -1,5 +1,5 @@
 import { CreateSaleInput, CreatedSale, SaleGroupRow, SaleRow } from '@seasonal-manager/shared-types';
-import { getJson, patch, postJson, remove } from '@seasonal-manager/client-utils';
+import { getJson, patch, patchBody, postJson, remove } from '@seasonal-manager/client-utils';
 
 export const postSale = (input: CreateSaleInput) => postJson<CreatedSale>('/api/sales', input);
 
@@ -12,4 +12,7 @@ export const patchPickup = (saleId: number) => patch(`/api/sales/${saleId}/picku
 export const patchActivate = (saleId: number) => patch(`/api/sales/${saleId}/activate`);
 
 export const deleteSale = (saleId: number) => remove(`/api/sales/${saleId}`);
+
+/** Notes apply to the whole transaction group server-side. */
+export const patchSaleNotes = (saleId: number, notes: string | null) => patchBody(`/api/sales/${saleId}/notes`, { notes });
 

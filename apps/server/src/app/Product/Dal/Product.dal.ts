@@ -2,7 +2,8 @@ import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
-import { ProductEntity, SaleEntity, SupplierEntity } from '../../entities/entities';
+import { DeletePreview, DeleteResult } from '@seasonal-manager/shared-types';
+import { BoxEntity, ProductEntity, PurchaseLineEntity, SaleEntity, SupplierEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 export interface ProductIdentity {
@@ -19,11 +20,14 @@ export class ProductDal {
     @InjectRepository(ProductEntity) private readonly products: Repository<ProductEntity>,
     @InjectRepository(SupplierEntity) private readonly suppliers: Repository<SupplierEntity>,
     @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
+    @InjectRepository(BoxEntity) private readonly boxes: Repository<BoxEntity>,
+    @InjectRepository(PurchaseLineEntity) private readonly purchaseLines: Repository<PurchaseLineEntity>,
   ) {}
 
-  findByCategory(categoryId: number, supplierId?: number) {
+  findByCategory(categoryId: number, supplierId?: number, includeArchived = false) {
+    const archived = includeArchived ? {} : { archivedAt: IsNull() };
     return this.products.find({
-      where: supplierId ? { categoryId, supplierId, userId: currentUserId() } : { categoryId, userId: currentUserId() },
+      where: supplierId ? { categoryId, supplierId, userId: currentUserId(), ...archived } : { categoryId, userId: currentUserId(), ...archived },
       relations: { supplier: true },
       order: { name: 'ASC', id: 'ASC' },
     });
@@ -45,6 +49,50 @@ export class ProductDal {
 
   exists(id: number) {
     return this.products.existsBy({ id, userId: currentUserId() });
+  }
+
+  findById(id: number) {
+    return this.products.findOneBy({ id, userId: currentUserId() });
+  }
+
+  restore(id: number) {
+    return this.products.update({ id, userId: currentUserId() }, { archivedAt: null });
+  }
+
+  setNotes(id: number, notes: string | null) {
+    return this.products.update({ id, userId: currentUserId() }, { notes });
+  }
+
+  /** Computes what deleting would do, so the user sees the real outcome before confirming. */
+  async deletePreview(id: number): Promise<DeletePreview> {
+    const [boxes, lines] = await Promise.all([
+      this.boxes.countBy({ productId: id, userId: currentUserId() }),
+      this.purchaseLines.countBy({ productId: id, userId: currentUserId() }),
+    ]);
+    const info: string[] = [];
+    if (boxes > 0) info.push(`מקושרים ${boxes} קרטונים במלאי ובמכירות`);
+    if (lines > 0) info.push(`מקושרות ${lines} שורות רכישה`);
+    return info.length
+      ? { action: 'archive', info: [...info, 'ההיסטוריה תישמר והמוצר יוסתר מרשימות ובחירות חדשות'] }
+      : { action: 'delete', info: ['אין מלאי, מכירות או רכישות מקושרות - המוצר יימחק לצמיתות'] };
+  }
+
+  /** Re-evaluates the preview under a row lock so a concurrent new box/line switches the outcome to archive. */
+  async deleteOrArchive(id: number): Promise<DeleteResult | null> {
+    return this.products.manager.transaction(async (m) => {
+      const product = await m.findOne(ProductEntity, { where: { id, userId: currentUserId() }, lock: { mode: 'pessimistic_write' } });
+      if (!product) return null;
+      const [boxes, lines] = await Promise.all([
+        m.count(BoxEntity, { where: { productId: id, userId: currentUserId() } }),
+        m.count(PurchaseLineEntity, { where: { productId: id, userId: currentUserId() } }),
+      ]);
+      if (boxes + lines > 0) {
+        await m.update(ProductEntity, { id, userId: currentUserId() }, { archivedAt: new Date() });
+        return { archived: true };
+      }
+      await m.delete(ProductEntity, { id, userId: currentUserId() });
+      return { archived: false };
+    });
   }
 
   /** Updates a product. A new base price never rewrites history: sales without their own price keep the old price. */

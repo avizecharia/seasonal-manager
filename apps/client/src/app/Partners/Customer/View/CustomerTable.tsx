@@ -2,28 +2,34 @@ import { CUSTOMER_TYPE_LABELS, CustomerWithBalance } from '@seasonal-manager/sha
 import { Column, DataTable } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
 
-const customerColumns = (onReport: (customerId: number) => void, onPurchases: (customerId: number) => void): Column<CustomerWithBalance>[] => [
-  { key: 'name', header: 'שם', primary: true, sortValue: (c) => c.name, render: (c) => c.name },
+const customerColumns = (onSelect: (customer: CustomerWithBalance) => void): Column<CustomerWithBalance>[] => [
+  {
+    key: 'name',
+    header: 'שם',
+    primary: true,
+    sortValue: (c) => c.name,
+    render: (c) => (
+      <>
+        {c.name}
+        {c.archivedAt && <> <span className="badge">בארכיון</span></>}
+      </>
+    ),
+  },
   { key: 'phone', header: 'טלפון', render: (c) => c.phone ?? '-' },
   { key: 'email', header: 'מייל', render: (c) => c.email ?? '-' },
   { key: 'type', header: 'סוג', sortValue: (c) => c.type ?? '', render: (c) => (c.type ? CUSTOMER_TYPE_LABELS[c.type] : '-') },
   { key: 'balance', header: 'יתרה', sortValue: (c) => c.balance, render: (c) => (c.balance < 0 ? `יתרת זכאי: ${formatMoney(-c.balance)}` : formatMoney(c.balance)) },
   { key: 'pending', header: "צ'קים שטרם נפרעו", sortValue: (c) => c.pendingChecks, render: (c) => (c.pendingChecks > 0 ? formatMoney(c.pendingChecks) : '-') },
   {
-    key: 'purchases',
-    header: 'מה קנה',
+    key: 'details',
+    header: 'פרטים',
     badge: true,
-    render: (c) => <button type="button" className="secondary" onClick={() => onPurchases(c.id)}>רכישות העונה</button>,
-  },
-  {
-    key: 'report',
-    header: 'דו"ח',
-    badge: true,
-    render: (c) => <button type="button" className="secondary" onClick={() => onReport(c.id)}>דו"ח עונה קודמת</button>,
+    render: (c) => (
+      <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSelect(c); }}>פרטים ועריכה</button>
+    ),
   },
 ];
 
-export function CustomerTable({ customers, onReport, onPurchases }: { customers: CustomerWithBalance[]; onReport: (customerId: number) => void; onPurchases: (customerId: number) => void }) {
-  return <DataTable columns={customerColumns(onReport, onPurchases)} rows={customers} rowKey={(c) => c.id} emptyText="עדיין אין לקוחות" />;
+export function CustomerTable({ customers, onSelect }: { customers: CustomerWithBalance[]; onSelect: (customer: CustomerWithBalance) => void }) {
+  return <DataTable columns={customerColumns(onSelect)} rows={customers} rowKey={(c) => c.id} emptyText="עדיין אין לקוחות" onRowClick={onSelect} />;
 }
-

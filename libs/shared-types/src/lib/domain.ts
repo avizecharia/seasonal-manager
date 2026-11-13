@@ -92,6 +92,14 @@ export interface Supplier {
   name: string;
   phone?: string;
   email?: string;
+  notes?: string | null;
+  archivedAt?: string | null;
+}
+
+export interface UpdateSupplierInput {
+  name?: string;
+  phone?: string | null;
+  email?: string | null;
 }
 
 export interface Product {
@@ -104,6 +112,8 @@ export interface Product {
   carryOver: boolean;
   basePrice: number;
   purchaseCost?: number | null;
+  notes?: string | null;
+  archivedAt?: string | null;
 }
 
 export interface ProductRow extends Product {
@@ -161,10 +171,15 @@ export interface Customer {
   phone?: string;
   email?: string;
   type?: CustomerType;
+  notes?: string | null;
+  archivedAt?: string | null;
 }
 
 export interface UpdateCustomerInput {
-  type: CustomerType;
+  name?: string;
+  phone?: string | null;
+  email?: string | null;
+  type?: CustomerType | null;
 }
 
 export interface ProductBuyer {
@@ -217,6 +232,10 @@ export interface SupplierSettlement {
   consignmentOwedAmount?: number;
   supplierId: number;
   supplierName: string;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
+  archivedAt?: string | null;
   soldAmount: number;
   owedAmount: number;
   paidAmount: number;
@@ -234,6 +253,7 @@ export interface PaymentRow {
   dueDate?: string;
   pending: boolean;
   dueReached: boolean;
+  notes?: string | null;
 }
 
 export interface SaleLineInput {
@@ -262,6 +282,7 @@ export interface SaleRow {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  notes?: string | null;
 }
 
 export interface SaleGroupItem {
@@ -274,6 +295,8 @@ export interface SaleGroupItem {
 
 export interface SaleGroupRow {
   groupId: string;
+  /** Id of one sale row in the group, used for group-level actions such as notes. */
+  id: number;
   createdAt: string;
   customerName: string;
   mode: SaleMode;
@@ -282,6 +305,7 @@ export interface SaleGroupRow {
   items: SaleGroupItem[];
   quantity: number;
   total: number;
+  notes?: string | null;
 }
 
 
@@ -447,9 +471,24 @@ export interface PurchaseRecord {
   activatedAt: string | null;
   fulfilledAt: string | null;
   lines: PurchaseLineRecord[];
+  notes?: string | null;
 }
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; errors: string[] };
+
+/** What will happen when the user confirms deleting a record, computed before the confirmation is shown. */
+export interface DeletePreview {
+  action: 'delete' | 'archive';
+  info: string[];
+}
+
+export interface DeleteResult {
+  archived: boolean;
+}
+
+export interface UpdateNotesInput {
+  notes: string | null;
+}
 
 export interface ExpenseRow {
   id: number;
@@ -462,6 +501,7 @@ export interface ExpenseRow {
   purchaseId?: number;
   unitCost?: number;
   itemCount?: number;
+  notes?: string | null;
 }
 
 export interface UpdateGoodsCostInput {
@@ -650,6 +690,7 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
   for (const row of rows) {
     const group = groups.get(row.groupId) ?? {
       groupId: row.groupId,
+      id: row.id,
       createdAt: row.createdAt,
       customerName: row.customerName,
       mode: row.mode,
@@ -658,8 +699,10 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
       items: [],
       quantity: 0,
       total: 0,
+      notes: null,
     };
     group.pickedUp = group.pickedUp && row.pickedUp;
+    if (!group.notes && row.notes) group.notes = row.notes;
     group.quantity += row.quantity;
     group.total = roundToAgorot(group.total + row.lineTotal);
     const item = group.items.find((i) => i.productName === row.productName && i.gradeLabel === row.gradeLabel);

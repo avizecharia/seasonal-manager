@@ -12,6 +12,8 @@ export const toProductRow = (product: ProductEntity): ProductRow => ({
   carryOver: product.carryOver,
   basePrice: product.basePrice,
   purchaseCost: product.purchaseCost ?? null,
+  notes: product.notes ?? null,
+  archivedAt: product.archivedAt ? product.archivedAt.toISOString() : null,
 });
 
 const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;

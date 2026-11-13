@@ -81,7 +81,9 @@ describe('ExpensesPage - עריכה', () => {
     }) as unknown as typeof fetch;
     render(<MemoryRouter><ExpensesPage season={season} /></MemoryRouter>);
     fireEvent.click((await screen.findAllByText('חשמל'))[0]);
-    expect(await screen.findByRole('dialog', { name: 'עריכת הוצאה' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'הוצאה - חשמל' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'עריכה' }));
+    expect(await screen.findByRole('dialog', { name: 'עריכה - הוצאה - חשמל' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '95' } });
     fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));
     await waitFor(() => expect(calls).toEqual([{ url: '/api/expenses/5', method: 'PATCH', body: { description: 'חשמל', amount: 95, spentAt: '2026-03-02' } }]));
@@ -101,7 +103,9 @@ describe('ExpensesPage - עריכה', () => {
     }) as unknown as typeof fetch;
     render(<MemoryRouter><ExpensesPage season={season} /></MemoryRouter>);
     fireEvent.click((await screen.findAllByText('סחורה מספק Test'))[0]);
-    expect(await screen.findByRole('dialog', { name: 'עריכת הוצאת סחורה' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'הוצאת סחורה - סחורה מספק Test' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'עריכה' }));
+    expect(await screen.findByRole('dialog', { name: 'עריכה - הוצאת סחורה - סחורה מספק Test' })).toBeTruthy();
     expect(screen.getByText('לרכישות').closest('a')?.getAttribute('href')).toBe('/season/2/purchases');
     fireEvent.change(screen.getByLabelText('עלות ליחידה (₪)'), { target: { value: '25' } });
     fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));

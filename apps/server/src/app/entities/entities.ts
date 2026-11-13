@@ -43,6 +43,8 @@ export class SupplierEntity {
   @Column() name!: string;
   @Column({ type: 'varchar', nullable: true }) phone?: string | null;
   @Column({ type: 'varchar', nullable: true }) email?: string | null;
+  @Column({ type: 'text', nullable: true }) notes?: string | null;
+  @Column({ type: 'timestamptz', nullable: true }) archivedAt?: Date | null;
 }
 
 @Entity('product')
@@ -60,6 +62,8 @@ export class ProductEntity {
   @Column({ type: 'boolean', default: true }) carryOver!: boolean;
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) basePrice!: number;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) purchaseCost?: number | null;
+  @Column({ type: 'text', nullable: true }) notes?: string | null;
+  @Column({ type: 'timestamptz', nullable: true }) archivedAt?: Date | null;
 }
 
 @Entity('purchase')
@@ -76,6 +80,7 @@ export class PurchaseEntity {
   @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt!: Date;
   @Column({ type: 'timestamptz', nullable: true }) activatedAt?: Date | null;
   @Column({ type: 'timestamptz', nullable: true }) fulfilledAt?: Date | null;
+  @Column({ type: 'text', nullable: true }) notes?: string | null;
   @OneToMany(() => PurchaseLineEntity, (line) => line.purchase) lines?: PurchaseLineEntity[];
 }
 
@@ -107,6 +112,7 @@ export class GoodsReceiptEntity {
   @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
   @Column({ type: 'date' }) receivedAt!: string;
+  @Column({ type: 'text', nullable: true }) notes?: string | null;
   @Column({ nullable: true }) purchaseId?: number | null;
   @ManyToOne(() => PurchaseEntity) @JoinColumn({ name: 'purchaseId' }) purchase?: PurchaseEntity | null;
 }
@@ -133,6 +139,8 @@ export class CustomerEntity {
   @Column({ type: 'varchar', nullable: true }) type?: CustomerType | null;
   @Column({ type: 'varchar', nullable: true }) phone?: string | null;
   @Column({ type: 'varchar', nullable: true }) email?: string | null;
+  @Column({ type: 'text', nullable: true }) notes?: string | null;
+  @Column({ type: 'timestamptz', nullable: true }) archivedAt?: Date | null;
 }
 
 @Entity('sale')
@@ -151,6 +159,7 @@ export class SaleEntity {
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) overridePrice?: number | null;
   @Column({ default: false }) pickedUp!: boolean;
   @Column({ type: 'timestamp' }) createdAt!: Date;
+  @Column({ type: 'text', nullable: true }) notes?: string | null;
 }
 
 @Entity('payment')
@@ -167,6 +176,7 @@ export class PaymentEntity {
   @Column({ type: 'date' }) paidAt!: string;
   @Column({ type: 'date', nullable: true }) dueDate?: string | null;
   @Column({ type: 'date', nullable: true }) redeemedAt?: string | null;
+  @Column({ type: 'text', nullable: true }) notes?: string | null;
 }
 
 @Entity('expense')
@@ -179,6 +189,7 @@ export class ExpenseEntity {
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) amount!: number;
   @Column({ type: 'date' }) spentAt!: string;
   @Column({ type: 'int', nullable: true }) carriedFromId?: number | null;
+  @Column({ type: 'text', nullable: true }) notes?: string | null;
 }
 
 export const ALL_ENTITIES = [

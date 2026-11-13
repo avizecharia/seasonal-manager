@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import { UpdateGoodsCostInput, UpdateExpenseInput, PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, ArriveLineInput, PurchaseLineInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, ValidationResult } from './domain';
+import { UpdateGoodsCostInput, UpdateExpenseInput, PurchaseStatus, CreatePurchaseInput, ApproveClosingInput, UpdateProductInput, ApproveCarryOverInput, CreateExpenseInput, CreateCustomerInput, UpdateCustomerInput, CustomerType, CreateSupplierInput, UpdateSupplierInput, CreateSupplierPaymentInput, CreatePaymentInput, ArriveLineInput, PurchaseLineInput, CreateProductInput, CreateSaleInput, Grade, GoodsType, Moisture, PaymentMethod, OrderStatus, SaleMode, Species, UpdateNotesInput, ValidationResult } from './domain';
 
 export const MAX_LINES = 100;
 export const MAX_BOXES_PER_LINE = 1000;
@@ -53,7 +53,20 @@ export const createCustomerSchema = Joi.object<CreateCustomerInput>({
 });
 
 export const updateCustomerSchema = Joi.object<UpdateCustomerInput>({
-  type: Joi.string().valid(...Object.values(CustomerType)).required(),
+  name: Joi.string().trim().min(2).max(100),
+  phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/).allow(null),
+  email: Joi.string().trim().email({ tlds: { allow: false } }).max(200).allow(null),
+  type: Joi.string().valid(...Object.values(CustomerType)).allow(null),
+}).min(1);
+
+export const updateSupplierSchema = Joi.object<UpdateSupplierInput>({
+  name: Joi.string().trim().min(2).max(100),
+  phone: Joi.string().trim().pattern(/^[0-9+\-\s]{7,20}$/).allow(null),
+  email: Joi.string().trim().email({ tlds: { allow: false } }).max(200).allow(null),
+}).min(1);
+
+export const updateNotesSchema = Joi.object<UpdateNotesInput>({
+  notes: Joi.string().trim().max(2000).allow(null, '').required(),
 });
 
 const isoDate = () => Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate);
@@ -202,6 +215,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   boxCount: `מספר קרטונים חייב להיות 1-${MAX_BOXES_PER_LINE}`,
   itemsPerBox: `כמות בקרטון חייבת להיות 1-${MAX_ITEMS_PER_BOX}`,
   unitCost: 'מחיר קנייה לא תקין (0-1,000,000)',
+  notes: 'הערה חייבת להיות עד 2000 תווים',
 };
 
 function hebrewMessage(d: Joi.ValidationErrorItem): string {
@@ -266,6 +280,15 @@ export const validateGoodsCostUpdate = (raw: unknown): ValidationResult<UpdateGo
 
 export const validateProductUpdate = (raw: unknown): ValidationResult<UpdateProductInput> =>
   validateWithSchema(updateProductSchema, raw);
+
+export const validateCustomerUpdate = (raw: unknown): ValidationResult<UpdateCustomerInput> =>
+  validateWithSchema(updateCustomerSchema, raw);
+
+export const validateSupplierUpdate = (raw: unknown): ValidationResult<UpdateSupplierInput> =>
+  validateWithSchema(updateSupplierSchema, raw);
+
+export const validateNotesUpdate = (raw: unknown): ValidationResult<UpdateNotesInput> =>
+  validateWithSchema(updateNotesSchema, raw);
 
 export const credentialsSchema = Joi.object({
   email: Joi.string().email({ tlds: { allow: false } }).max(200).required().messages({ '*': 'אימייל לא תקין' }),

@@ -1,4 +1,4 @@
-import { CUSTOMER_TYPE_LABELS, CreateCustomerInput, CustomerType } from '@seasonal-manager/shared-types';
+import { CUSTOMER_TYPE_LABELS, CreateCustomerInput, CustomerType, UpdateCustomerInput } from '@seasonal-manager/shared-types';
 
 export interface CustomerFormState {
   name: string;
@@ -24,4 +24,16 @@ export function customerFormToInput({ name, phone, email, type }: CustomerFormSt
 
 export const filterByType = <T extends { type?: CustomerType }>(rows: T[], type: CustomerType | '') =>
   type ? rows.filter((row) => row.type === type) : rows;
+
+/** Edit form sends explicit nulls so cleared fields are actually cleared server-side. */
+export function customerEditToInput({ name, phone, email, type }: CustomerFormState): UpdateCustomerInput {
+  const trimmedPhone = phone.trim();
+  const trimmedEmail = email.trim();
+  return {
+    name: name.trim(),
+    phone: trimmedPhone ? trimmedPhone : null,
+    email: trimmedEmail ? trimmedEmail : null,
+    type: type ? type : null,
+  };
+}
 

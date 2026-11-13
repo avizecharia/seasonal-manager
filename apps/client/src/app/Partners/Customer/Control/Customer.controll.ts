@@ -2,14 +2,25 @@ import { useReloadable } from '@seasonal-manager/client-utils';
 import { useSelectedReport } from '@seasonal-manager/client-utils';
 import { useEntityForm, messageOf } from '@seasonal-manager/client-utils';
 
-import { validateCustomerInput } from '@seasonal-manager/shared-types';
+import { Customer, validateCustomerInput, validateCustomerUpdate } from '@seasonal-manager/shared-types';
 
-import { customerFormToInput, emptyCustomerForm } from '../Helpers/Customer.helpers';
-import { createCustomer, fetchCustomers, fetchLastSeasonReport, fetchSeasonPurchases } from '../Service/Customer.servise';
+import { customerEditToInput, customerFormToInput, emptyCustomerForm } from '../Helpers/Customer.helpers';
+import { createCustomer, fetchCustomers, fetchLastSeasonReport, fetchSeasonPurchases, updateCustomer } from '../Service/Customer.servise';
 
-export function useCustomers() {
-  const { data, error, reload } = useReloadable(fetchCustomers, []);
+export function useCustomers(includeArchived = false) {
+  const { data, error, reload } = useReloadable(() => fetchCustomers(includeArchived), [includeArchived]);
   return { customers: data, error, reload };
+}
+
+export function useCustomerEditForm(customer: Customer, onSaved: () => void) {
+  return useEntityForm({
+    initial: () => ({ name: customer.name, phone: customer.phone ?? '', email: customer.email ?? '', type: customer.type ?? '' }),
+    validate: (values) => validateCustomerUpdate(customerEditToInput(values)),
+    save: (input) => updateCustomer(customer.id, input),
+    onSaved,
+    reset: (current) => current,
+    errorsOf: (error) => messageOf(error, 'שגיאה בשמירה', false),
+  });
 }
 
 export function useCustomerForm(onCreated: () => void) {

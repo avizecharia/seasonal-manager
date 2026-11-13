@@ -22,6 +22,7 @@ export const toExpenseRow = (expense: ExpenseEntity): ExpenseRow => ({
   amount: expense.amount,
   spentAt: expense.spentAt,
   carriedFromId: expense.carriedFromId ?? undefined,
+  notes: expense.notes ?? null,
 });
 
 export function toReminders(previous: ExpenseEntity[], today: string): ExpenseReminder[] {

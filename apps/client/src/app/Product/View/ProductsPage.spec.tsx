@@ -8,6 +8,7 @@ const products = [{ id: 3, categoryId: 1, supplierId: 7, supplierName: 'ספק �
 function mockFetch(post: (body: unknown) => Response) {
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'POST') return post(JSON.parse(String(init.body)));
+    if (String(url).includes('buyers')) return new Response(JSON.stringify({ buyers: [] }));
     return new Response(JSON.stringify(String(url).includes('suppliers') ? suppliers : products));
   }) as unknown as typeof fetch;
 }
@@ -25,16 +26,19 @@ describe('ProductsPage', () => {
     expect(screen.getAllByText('ספק בדיקה').length).toBeGreaterThan(0);
   });
 
-  it('אייקון עריכה פותח פופאפ ושמירה שולחת PATCH עם כל הפרטים', async () => {
+  it('פתיחת פרטים ועריכה מהשורה שולחת PATCH עם כל הפרטים', async () => {
     const calls: { url: string; body: unknown }[] = [];
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'PATCH') { calls.push({ url: String(url), body: JSON.parse(String(init.body)) }); return new Response(JSON.stringify(products[0])); }
+      if (String(url).includes('buyers')) return new Response(JSON.stringify({ buyers: [] }));
       return new Response(JSON.stringify(String(url).includes('suppliers') ? suppliers : products));
     }) as unknown as typeof fetch;
     render(<ProductsPage season={season} />);
     expect(screen.queryByText('סמן שעובר')).toBeNull();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'ערוך לולב' }))[0]);
-    expect(await screen.findByRole('dialog', { name: 'עריכת מוצר - לולב' })).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'פרטים ועריכה' }))[0]);
+    expect(await screen.findByRole('dialog', { name: 'מוצר - לולב' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'עריכה' }));
+    expect(await screen.findByRole('dialog', { name: 'עריכה - מוצר - לולב' })).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/עובר לעונה הבא/));
     fireEvent.change(screen.getByLabelText(/מחיר מכירה/), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));
@@ -63,6 +67,29 @@ describe('ProductsPage', () => {
     fireEvent.click(screen.getByText('הוסף מוצר'));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('מחיקה דורשת אישור נוסף ומעבירה לארכיון כשיש היסטוריה', async () => {
+    const calls: { url: string; method: string }[] = [];
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), method: init?.method ?? 'GET' });
+      if (init?.method === 'DELETE') return new Response(JSON.stringify({ deleted: false, archived: true }));
+      if (init?.method === 'PATCH') return new Response(JSON.stringify(products[0]));
+      if (String(url).includes('delete-preview')) return new Response(JSON.stringify({ action: 'archive', info: ['יש לו 2 רכישות ו-5 מכירות.'] }));
+      if (String(url).includes('buyers')) return new Response(JSON.stringify({ buyers: [] }));
+      return new Response(JSON.stringify(String(url).includes('suppliers') ? suppliers : products));
+    }) as unknown as typeof fetch;
+    render(<ProductsPage season={season} />);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'פרטים ועריכה' }))[0]);
+    await screen.findByRole('dialog', { name: 'מוצר - לולב' });
+    fireEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+    expect(await screen.findByRole('dialog', { name: 'מחיקה - המוצר "לולב"' })).toBeTruthy();
+    expect(screen.getByText('יש לו 2 רכישות ו-5 מכירות.')).toBeTruthy();
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'אישור - העברה לארכיון' }));
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/products/3', method: 'DELETE' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('status').textContent).toContain('המוצר הועבר לארכיון');
   });
 
   it('מוצר תקין נשלח עם הספק שנבחר', async () => {
