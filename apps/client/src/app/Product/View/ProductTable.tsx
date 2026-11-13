@@ -34,7 +34,8 @@ const productColumns = (onChange: (id: number, carryOver: boolean) => void, onBu
     render: (p) => <button type="button" className="secondary" onClick={() => onBuyers(p.id)}>מי קנה</button>,
   },
   { key: 'supplier', header: 'ספק', sortValue: (p) => p.supplierName, render: (p) => p.supplierName },
-  { key: 'price', header: 'מחיר ליחידה', sortValue: (p) => p.basePrice, render: (p) => formatMoney(p.basePrice) },
+  { key: 'cost', header: 'מחיר קנייה', sortValue: (p) => p.purchaseCost ?? -1, render: (p) => (p.purchaseCost == null ? '-' : formatMoney(p.purchaseCost)) },
+  { key: 'price', header: 'מחיר מכירה', sortValue: (p) => p.basePrice ?? -1, render: (p) => (p.basePrice == null ? '-' : formatMoney(p.basePrice)) },
 ];
 
 export function ProductTable({ products, onChangeCarryOver, onBuyers }: { products: ProductRow[]; onChangeCarryOver: (id: number, carryOver: boolean) => void; onBuyers: (id: number) => void }) {
