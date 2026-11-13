@@ -4,7 +4,6 @@ export function SupplierForm({ onCreated }: { onCreated: () => void }) {
   const { values, errors, saving, setField, submit } = useSupplierForm(onCreated);
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h3>ספק חדש</h3>
       <label>שם
         <input value={values.name} onChange={(e) => setField('name', e.target.value)} />
       </label>
