@@ -19,9 +19,10 @@ export interface ProductFormState {
   grade: string;
   carryOver: boolean;
   basePrice: string;
+  purchaseCost: string;
 }
 
-export const emptyProductForm: ProductFormState = { supplierId: '', name: '', species: '', grade: '', carryOver: true, basePrice: '' };
+export const emptyProductForm: ProductFormState = { supplierId: '', name: '', species: '', grade: '', carryOver: true, basePrice: '', purchaseCost: '' };
 
 export function productFormToInput(seasonId: number, form: ProductFormState): CreateProductInput {
   return {
@@ -32,5 +33,6 @@ export function productFormToInput(seasonId: number, form: ProductFormState): Cr
     grade: form.grade.trim() || undefined,
     carryOver: form.carryOver,
     basePrice: form.basePrice.trim() === '' ? NaN : Number(form.basePrice),
+    purchaseCost: form.purchaseCost.trim() === '' ? undefined : Number(form.purchaseCost),
   };
 }
