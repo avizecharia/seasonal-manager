@@ -1,5 +1,6 @@
 export { ComboBox } from './components/ComboBox';
 export { Modal } from './components/Modal';
+export { EntityCreateFlow } from './components/EntityCreateFlow';
 export { MissingPrereq } from './components/MissingPrereq';
 export { DataTable } from './components/data-table/DataTable';
 export type { Column } from './components/data-table/types';
