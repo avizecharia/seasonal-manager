@@ -4,7 +4,7 @@ import { ArriveLineInput, CreatePurchaseInput, GoodsType, PurchaseLineInput, Pur
 import { PurchaseDal, PurchaseTx } from '../Dal/Purchase.dal';
 import { allLinesResolved, buildArrivalBoxes, toPurchaseRecord } from '../Helpers/Purchase.helpers';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { ProductEntity, PurchaseEntity, PurchaseLineEntity, SeasonEntity, SupplierEntity } from '../../../entities/entities';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
@@ -24,7 +24,7 @@ export class PurchaseService {
 
   async create(input: CreatePurchaseInput): Promise<PurchaseRecord> {
     const season = ensureOwned(await this.seasons.findOneBy({ id: input.seasonId, userId: currentUserId() }), 'העונה לא נמצאה');
-    ensureOwned(await this.suppliers.exists({ where: { id: input.supplierId, userId: currentUserId() } }), 'הספק לא נמצא');
+    ensureOwned(await this.suppliers.exists({ where: { id: input.supplierId, userId: currentUserId(), archivedAt: IsNull() } }), 'הספק לא נמצא');
     await this.ensureProducts(season.categoryId, input.supplierId, input.lines.map((l) => l.productId));
     const active = input.status === PurchaseStatus.Active;
     const saved = await this.dal.transaction(async (tx) => {
@@ -115,6 +115,12 @@ export class PurchaseService {
     });
   }
 
+  async setNotes(id: number, notes: string | null): Promise<void> {
+    const purchase = await this.requirePurchase(id);
+    purchase.notes = notes;
+    await this.dal.save(purchase);
+  }
+
   private async requirePurchase(id: number): Promise<PurchaseEntity> {
     const purchase = ensureOwned(await this.dal.findById(id), 'הרכישה לא נמצאה');
     return purchase;
@@ -138,7 +144,7 @@ export class PurchaseService {
     const byId = new Map((await this.dal.findProducts(productIds)).map((p) => [p.id, p]));
     for (const pid of productIds) {
       const product = byId.get(pid);
-      if (!product) throw new NotFoundException('המוצר לא נמצא');
+      if (!product || product.archivedAt) throw new NotFoundException('המוצר לא נמצא');
       if (product.categoryId !== categoryId) throw new BadRequestException(`המוצר "${product.name}" לא שייך לקטגוריית העונה`);
       if (product.supplierId !== supplierId) throw new BadRequestException(`המוצר "${product.name}" שייך לספק אחר`);
     }
