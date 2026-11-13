@@ -192,4 +192,4 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
       </div>
     </>
   );
-      }
+}
