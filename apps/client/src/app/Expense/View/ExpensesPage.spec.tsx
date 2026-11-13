@@ -89,18 +89,24 @@ describe('ExpensesPage - עריכה', () => {
     expect(screen.getByRole('status').textContent).toContain('ההוצאה עודכנה בהצלחה');
   });
 
-  it('הוצאת סחורה נפתחת לקריאה בלבד עם קישור לרכישות', async () => {
-    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+  it('הוצאת סחורה נערכת דרך עלות ליחידה של הרכישה', async () => {
+    const calls: { url: string; method?: string; body?: string }[] = [];
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       const u = String(url);
+      calls.push({ url: u, method: init?.method, body: init?.body as string | undefined });
       if (u.includes('carry-over')) return new Response(JSON.stringify({ items: [] }));
       if (u.includes('reminders')) return new Response('[]');
-      return new Response(JSON.stringify([{ id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 200, spentAt: '2026-11-12', kind: 'goods', purchaseId: 9 }]));
+      if (u.includes('/goods/')) return new Response(JSON.stringify({ id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 250, spentAt: '2026-11-12', kind: 'goods', unitCost: 25, itemCount: 10 }));
+      return new Response(JSON.stringify([{ id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 200, spentAt: '2026-11-12', kind: 'goods', purchaseId: 9, unitCost: 20, itemCount: 10 }]));
     }) as unknown as typeof fetch;
     render(<MemoryRouter><ExpensesPage season={season} /></MemoryRouter>);
     fireEvent.click((await screen.findAllByText('סחורה מספק Test'))[0]);
-    expect(await screen.findByRole('dialog', { name: 'פרטי הוצאת סחורה' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'שמור שינויים' })).toBeNull();
+    expect(await screen.findByRole('dialog', { name: 'עריכת הוצאת סחורה' })).toBeTruthy();
     expect(screen.getByText('לרכישות').closest('a')?.getAttribute('href')).toBe('/season/2/purchases');
+    fireEvent.change(screen.getByLabelText('עלות ליחידה (₪)'), { target: { value: '25' } });
+    fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/expenses/goods/3') && c.method === 'PATCH')).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === 'PATCH')!.body!)).toEqual({ unitCost: 25 });
   });
 });
 
