@@ -44,5 +44,6 @@ export function toPurchaseRecord(p: PurchaseEntity): PurchaseRecord {
     activatedAt: p.activatedAt ? p.activatedAt.toISOString() : null,
     fulfilledAt: p.fulfilledAt ? p.fulfilledAt.toISOString() : null,
     lines: (p.lines ?? []).map(toPurchaseLineRecord),
+    notes: p.notes ?? null,
   };
 }
