@@ -1,6 +1,7 @@
 :root { --green: #1f6f43; --bg: #f6f7f4; --line: #dde2d8; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: 'Segoe UI', Arial, 'Noto Sans Hebrew', sans-serif; background: var(--bg); color: #1b1b1b; }
+html, body { overflow-x: clip; }
 .app-header { background: var(--green); color: #fff; padding: 14px 16px; font-size: 1.2rem; font-weight: 700; }
 .container { width: 100%; max-width: none; margin: 0; padding: 16px 16px; }
 h2 { margin: 0 0 12px; }
@@ -15,7 +16,15 @@ th { background: #eef2ea; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
 .card .top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 6px; }
 .card .row { display: flex; justify-content: space-between; color: #444; padding: 2px 0; }
-@media (max-width: 640px) { table { display: none; } .cards { display: block; } .container { padding: 10px; } }
+@media (max-width: 640px) {
+  table { display: none; }
+  .cards { display: block; }
+  .container { padding: 10px; }
+  .app-header { flex-wrap: wrap; font-size: 1.05rem; gap: 6px 12px; padding: 10px 12px; }
+  .app-header .current-season { flex-wrap: wrap; font-size: .85rem; gap: 4px 10px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .modal { width: calc(100% - 20px); padding: 16px; }
+  .line input, .line .combobox { min-width: 0; }
+}
 
 .season-picker { display: block; margin-bottom: 12px; }
 .season-picker select { font-size: 1rem; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); }
