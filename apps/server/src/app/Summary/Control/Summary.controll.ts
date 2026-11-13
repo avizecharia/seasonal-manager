@@ -11,4 +11,10 @@ export class SummaryController {
   get(@Query(seasonQuery) q: { seasonId: number }) {
     return this.service.get(q.seasonId);
   }
+
+  @Get('breakdown')
+  breakdown(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.breakdown(q.seasonId);
+  }
 }
+
