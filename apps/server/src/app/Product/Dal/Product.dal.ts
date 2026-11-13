@@ -52,12 +52,10 @@ export class ProductDal {
     const userId = currentUserId();
     await this.products.manager.transaction(async (manager) => {
       if (record.basePrice !== undefined && previousBasePrice !== undefined && record.basePrice !== previousBasePrice) {
-        await manager
-          .createQueryBuilder()
-          .update(SaleEntity)
-          .set({ overridePrice: previousBasePrice })
-          .where('"overridePrice" IS NULL AND "userId" = :userId AND "boxId" IN (SELECT id FROM box WHERE "productId" = :id AND "userId" = :userId)', { id, userId })
-          .execute();
+        await manager.query(
+          `UPDATE "sale" SET "overridePrice" = $1 WHERE "overridePrice" IS NULL AND "userId" = $2 AND "boxId" IN (SELECT b."id" FROM "box" b WHERE b."productId" = $3 AND b."userId" = $2)`,
+          [previousBasePrice, userId, id],
+        );
       }
       await manager.update(ProductEntity, { id, userId }, record);
     });
