@@ -55,7 +55,8 @@ describe('כניסה והרשמה', () => {
   it('משתמש מחובר רואה את האפליקציה ויכול להתנתק', async () => {
     respond(200, { status: 204, body: {} });
     render(<MemoryRouter><App /></MemoryRouter>);
-    fireEvent.click(await screen.findByText('התנתק'));
+    fireEvent.click(await screen.findByRole('button', { name: 'התנתק' }));
     expect(await screen.findByRole('heading', { name: 'כניסה' })).toBeTruthy();
   });
 });
+
