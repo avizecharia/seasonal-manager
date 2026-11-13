@@ -7,7 +7,6 @@ export function CustomerForm({ onCreated }: { onCreated: () => void }) {
   const { values, errors, saving, setField, submit } = useCustomerForm(onCreated);
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h3>לקוח חדש</h3>
       <label>שם
         <input value={values.name} onChange={(e) => setField('name', e.target.value)} />
       </label>
@@ -32,4 +31,3 @@ export function CustomerForm({ onCreated }: { onCreated: () => void }) {
     </form>
   );
 }
-
