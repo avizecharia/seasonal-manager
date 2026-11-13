@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { ProductRow, Season } from '@seasonal-manager/shared-types';
-import { EntityCreateFlow, Modal } from '@seasonal-manager/client-utils';
-import { useProductBuyers, useProducts } from '../Control/Product.controll';
-import { ProductBuyersPanel } from './ProductBuyersPanel';
-import { ProductEditForm } from './ProductEditForm';
+import { EntityCreateFlow } from '@seasonal-manager/client-utils';
+import { useProducts } from '../Control/Product.controll';
+import { ProductDetails } from './ProductDetails';
 import { ProductForm } from './ProductForm';
 import { ProductTable } from './ProductTable';
 
 export function ProductsPage({ season }: { season: Season }) {
-  const { products, error, reload } = useProducts(season.id);
-  const [editing, setEditing] = useState<ProductRow | null>(null);
-  const [saved, setSaved] = useState(false);
-  const buyers = useProductBuyers(season.id);
+  const [showArchived, setShowArchived] = useState(false);
+  const { products, error, reload } = useProducts(season.id, showArchived);
+  const [selected, setSelected] = useState<ProductRow | null>(null);
+  const [notice, setNotice] = useState('');
   return (
     <section>
       <EntityCreateFlow
@@ -19,21 +18,29 @@ export function ProductsPage({ season }: { season: Season }) {
         addLabel="+ מוצר חדש"
         modalTitle="מוצר חדש"
         savedNotice="המוצר נשמר בהצלחה ומופיע ברשימה"
-        onCreated={() => { setSaved(false); reload(); }}
+        onCreated={() => { setNotice(''); reload(); }}
         renderForm={(onCreated) => <ProductForm season={season} onCreated={onCreated} />}
       />
-      {saved && <div className="notice" role="status">המוצר עודכן בהצלחה</div>}
+      {notice && <div className="notice" role="status">{notice}</div>}
       {error && <div className="status error">שגיאה בטעינת המוצרים</div>}
       {!error && products === null && <div className="status">טוען...</div>}
-      {products && <ProductTable products={products} onEdit={(p) => { setSaved(false); setEditing(p); }} onBuyers={buyers.open} />}
-      {editing && (
-        <Modal title={`עריכת מוצר - ${editing.name}`} onClose={() => setEditing(null)}>
-          <ProductEditForm product={editing} onSaved={() => { setEditing(null); setSaved(true); reload(); }} />
-        </Modal>
+      {products && (
+        <label className="archive-toggle">
+          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+          הצג גם מוצרים בארכיון
+        </label>
       )}
-      {buyers.isOpen && buyers.error && <div className="status error">שגיאה בטעינת הקונים</div>}
-      {buyers.buyers && <ProductBuyersPanel data={buyers.buyers} onClose={buyers.close} />}
+      {products && <ProductTable products={products} onSelect={(p) => { setNotice(''); setSelected(p); }} />}
+      {selected && (
+        <ProductDetails
+          product={selected}
+          seasonId={season.id}
+          onClose={() => setSelected(null)}
+          onChanged={reload}
+          onDeleted={(result) => setNotice(result.archived ? 'המוצר הועבר לארכיון' : 'המוצר נמחק')}
+          onEdited={() => setNotice('המוצר עודכן בהצלחה')}
+        />
+      )}
     </section>
   );
 }
-
