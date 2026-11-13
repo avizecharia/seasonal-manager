@@ -49,6 +49,9 @@ export function quantityErrors(lines: SaleLineState[], groups: StockGroup[]): st
   });
 }
 
+export const lastCostOf = (line: SaleLineState, groups: StockGroup[]): number | null =>
+  groups.find((g) => g.key === line.groupKey)?.row.lastPurchaseCost ?? null;
+
 export function saleFormToInput({ seasonId, customerId, mode, lines }: SaleFormState, groups: StockGroup[]): CreateSaleInput {
   return {
     seasonId,
