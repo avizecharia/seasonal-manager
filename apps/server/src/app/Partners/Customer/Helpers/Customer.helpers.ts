@@ -1,5 +1,5 @@
 import { CustomerSeasonReport, CustomerWithBalance, SaleRow } from '@seasonal-manager/shared-types';
-import { CustomerEntity } from '../../entities/entities';
+import { CustomerEntity } from '../../../entities/entities';
 
 export interface CustomerTotals {
   customerId: number;
