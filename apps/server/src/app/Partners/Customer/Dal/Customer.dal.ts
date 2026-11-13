@@ -1,8 +1,8 @@
 import { LINE_AMOUNT_SQL } from '../../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
-import { CreateCustomerInput, CustomerType } from '@seasonal-manager/shared-types';
+import { IsNull, Not, Repository } from 'typeorm';
+import { CreateCustomerInput, DeletePreview, DeleteResult } from '@seasonal-manager/shared-types';
 import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../../entities/entities';
 import { CustomerTotals } from '../Helpers/Customer.helpers';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
@@ -16,8 +16,11 @@ export class CustomerDal {
     @InjectRepository(PaymentEntity) private readonly payments: Repository<PaymentEntity>,
   ) {}
 
-  findAll() {
-    return this.customers.find({ where: { userId: currentUserId() }, order: { name: 'ASC' } });
+  findAll(includeArchived = false) {
+    return this.customers.find({
+      where: { userId: currentUserId(), ...(includeArchived ? {} : { archivedAt: IsNull() }) },
+      order: { name: 'ASC' },
+    });
   }
 
   findById(id: number) {
@@ -25,7 +28,7 @@ export class CustomerDal {
   }
 
   findByName(name: string) {
-    return this.customers.findOneBy({ name, userId: currentUserId() });
+    return this.customers.findOneBy({ name, userId: currentUserId(), archivedAt: IsNull() });
   }
 
   findSeason(id: number) {
@@ -37,8 +40,44 @@ export class CustomerDal {
     return current ? this.seasons.findOneBy({ categoryId: current.categoryId, year: current.year - 1, userId: currentUserId() }) : null;
   }
 
-  update(id: number, type: CustomerType) {
-    return this.customers.update({ id, userId: currentUserId() }, { type });
+  update(id: number, record: Partial<CustomerEntity>) {
+    return this.customers.update({ id, userId: currentUserId() }, record);
+  }
+
+  restore(id: number) {
+    return this.customers.update({ id, userId: currentUserId() }, { archivedAt: null });
+  }
+
+  /** Computes what deleting would do, so the user sees the real outcome before confirming. */
+  async deletePreview(id: number): Promise<DeletePreview> {
+    const [sales, payments] = await Promise.all([
+      this.sales.countBy({ customerId: id, userId: currentUserId() }),
+      this.payments.countBy({ customerId: id, userId: currentUserId() }),
+    ]);
+    const info: string[] = [];
+    if (sales > 0) info.push(`מקושרות ${sales} מכירות`);
+    if (payments > 0) info.push(`מקושרים ${payments} תשלומים`);
+    return info.length
+      ? { action: 'archive', info: [...info, 'ההיסטוריה תישמר והלקוח יוסתר מרשימות ובחירות חדשות'] }
+      : { action: 'delete', info: ['אין מכירות או תשלומים מקושרים - הלקוח יימחק לצמיתות'] };
+  }
+
+  /** Re-evaluates the preview under a row lock so a concurrent new sale/payment switches the outcome to archive. */
+  async deleteOrArchive(id: number): Promise<DeleteResult | null> {
+    return this.customers.manager.transaction(async (m) => {
+      const customer = await m.findOne(CustomerEntity, { where: { id, userId: currentUserId() }, lock: { mode: 'pessimistic_write' } });
+      if (!customer) return null;
+      const [sales, payments] = await Promise.all([
+        m.count(SaleEntity, { where: { customerId: id, userId: currentUserId() } }),
+        m.count(PaymentEntity, { where: { customerId: id, userId: currentUserId() } }),
+      ]);
+      if (sales > 0 || payments > 0) {
+        await m.update(CustomerEntity, { id, userId: currentUserId() }, { archivedAt: new Date() });
+        return { archived: true };
+      }
+      await m.delete(CustomerEntity, { id, userId: currentUserId() });
+      return { archived: false };
+    });
   }
 
   findSales(customerId: number, seasonId: number) {
