@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApproveCarryOverInput, CreateExpenseInput, UpdateExpenseInput, UpdateGoodsCostInput, approveCarryOverSchema, createExpenseSchema, updateExpenseSchema, updateGoodsCostSchema } from '@seasonal-manager/shared-types';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApproveCarryOverInput, CreateExpenseInput, UpdateExpenseInput, UpdateGoodsCostInput, UpdateNotesInput, approveCarryOverSchema, createExpenseSchema, updateExpenseSchema, updateGoodsCostSchema, updateNotesSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
+import { normalizeNotes } from '../../Shared/Helpers/Notes.helpers';
 import { idParam, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
 import { EXPENSE_ROUTE } from '../Route/Expense.route';
 import { ExpenseService } from '../Service/Expense.servise';
@@ -38,6 +39,29 @@ export class ExpenseController {
   @Patch('goods/:id')
   updateGoods(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updateGoodsCostSchema)) body: UpdateGoodsCostInput) {
     return this.service.updateGoodsCost(p.id, body);
+  }
+
+  @Patch('goods/:id/notes')
+  @HttpCode(204)
+  setGoodsNotes(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updateNotesSchema)) body: UpdateNotesInput) {
+    return this.service.setGoodsNotes(p.id, normalizeNotes(body.notes));
+  }
+
+  @Get(':id/delete-preview')
+  deletePreview(@Param(idParam) p: { id: number }) {
+    return this.service.deletePreview(p.id);
+  }
+
+  @Patch(':id/notes')
+  @HttpCode(204)
+  setNotes(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updateNotesSchema)) body: UpdateNotesInput) {
+    return this.service.setNotes(p.id, normalizeNotes(body.notes));
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Param(idParam) p: { id: number }) {
+    return this.service.remove(p.id);
   }
 
   @Post('carry-over')
