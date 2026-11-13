@@ -1,4 +1,4 @@
-import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
+import { ensureOwned } from '../../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateSaleInput, CreatedSale, groupSaleRows, OrderStatus, SaleGroupRow, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
 import { SaleDal } from '../Dal/Sale.dal';
@@ -72,3 +72,4 @@ export class SaleService {
     });
   }
 }
+
