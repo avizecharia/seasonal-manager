@@ -43,6 +43,19 @@ export async function post(url: string, body?: unknown): Promise<void> {
   if (!res.ok) await throwApiError(res);
 }
 
+/** PATCH with a JSON body where the response has no content (204). */
+export async function patchBody(url: string, body: unknown): Promise<void> {
+  const res = await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) await throwApiError(res);
+}
+
+/** DELETE that returns a JSON result body. */
+export async function deleteJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { method: 'DELETE' });
+  if (!res.ok) await throwApiError(res);
+  return res.json();
+}
+
 export async function patchJson<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) return throwApiError(res);
