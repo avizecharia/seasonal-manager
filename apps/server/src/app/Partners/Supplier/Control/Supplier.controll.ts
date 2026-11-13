@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { CreateSupplierInput, createSupplierSchema } from '@seasonal-manager/shared-types';
-import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
+import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
 import { SUPPLIER_ROUTE } from '../Route/Supplier.route';
 import { SupplierService } from '../Service/Supplier.servise';
 
