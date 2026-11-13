@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BoxClosure, GoodsType } from '@seasonal-manager/shared-types';
 import { BoxEntity, ExpenseEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
-import { owedToSupplierSql } from '../../Supplier/Helpers/Supplier.helpers';
+import { owedToSupplierSql } from '../../Partners/Supplier/Helpers/Supplier.helpers';
 import { SummaryTotals } from '../Helpers/Summary.helpers';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
@@ -49,3 +49,4 @@ export class SummaryDal {
     return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
   }
 }
+
