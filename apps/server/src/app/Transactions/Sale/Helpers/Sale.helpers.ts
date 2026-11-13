@@ -1,5 +1,5 @@
 import { CreateSaleInput, CreatedSale, gradeLabel, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
-import { BoxEntity, SaleEntity } from '../../entities/entities';
+import { BoxEntity, SaleEntity } from '../../../entities/entities';
 
 export const unitPriceOf = (box: BoxEntity, overridePrice?: number) => overridePrice ?? box.product.basePrice;
 
