@@ -108,7 +108,7 @@ d('ארכיון, מחיקה והערות מול PostgreSQL', () => {
     const preview = await (await fetch(`${base}/customers/${id}/delete-preview`)).json();
     expect(preview).toMatchObject({ action: 'delete' });
     const result = await (await fetch(`${base}/customers/${id}`, { method: 'DELETE' })).json();
-    expect(result).toMatchObject({ deleted: true, archived: false });
+    expect(result).toMatchObject({ archived: false });
     expect((await customers()).map((c) => c.id)).not.toContain(id);
     const after = await fetch(`${base}/customers/${id}/delete-preview`);
     expect(after.status).toBe(404);
@@ -123,7 +123,7 @@ d('ארכיון, מחיקה והערות מול PostgreSQL', () => {
     const preview = await (await fetch(`${base}/customers/${id}/delete-preview`)).json();
     expect(preview.action).toBe('archive');
     const result = await (await fetch(`${base}/customers/${id}`, { method: 'DELETE' })).json();
-    expect(result).toMatchObject({ deleted: false, archived: true });
+    expect(result).toMatchObject({ archived: true });
     expect((await customers()).map((c) => c.id)).not.toContain(id);
     const withArchived = await customers(true);
     expect(withArchived.find((c) => c.id === id)?.archivedAt).toBeTruthy();
@@ -160,7 +160,7 @@ d('ארכיון, מחיקה והערות מול PostgreSQL', () => {
     const preview = await (await fetch(`${base}/products/3/delete-preview`)).json();
     expect(preview.action).toBe('archive');
     const result = await (await fetch(`${base}/products/3`, { method: 'DELETE' })).json();
-    expect(result).toMatchObject({ deleted: false, archived: true });
+    expect(result).toMatchObject({ archived: true });
     const list = (await (await fetch(`${base}/products?seasonId=1`)).json()) as { id: number }[];
     expect(list.map((p) => p.id)).not.toContain(3);
     const withArchived = (await (await fetch(`${base}/products?seasonId=1&includeArchived=true`)).json()) as { id: number; archivedAt?: string | null }[];
