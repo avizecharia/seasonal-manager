@@ -8,7 +8,7 @@ export interface SummaryTotals {
   spoilageLoss: number;
 }
 
-const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
+export const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 
 export const toSeasonSummary = (seasonId: number, t: SummaryTotals): SeasonSummary => ({
   seasonId,
@@ -19,3 +19,4 @@ export const toSeasonSummary = (seasonId: number, t: SummaryTotals): SeasonSumma
   profit: roundToAgorot(t.revenue - t.goodsCost - t.consignmentOwed - t.expenses),
   spoilageLoss: roundToAgorot(t.spoilageLoss),
 });
+
