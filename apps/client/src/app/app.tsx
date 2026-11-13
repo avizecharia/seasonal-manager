@@ -23,7 +23,7 @@ import { downloadBackup } from './Export/Helpers/Export.helpers';
 const iconProps = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return <button type="button" className="icon-btn" aria-label={label} title={label} onClick={onClick}>{children}</button>;
+  return <button type="button" className="icon-btn" aria-label={label} data-label={label} onClick={onClick}>{children}</button>;
 }
 
 export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
