@@ -1,6 +1,6 @@
 import { CreateSaleInput } from '@seasonal-manager/shared-types';
 import { SaleMode } from '@seasonal-manager/shared-types';
-import { deleteSale, getSaleGroups, getSales, patchActivate, patchPickup, postSale } from '../Dal/Sale.dal';
+import { deleteSale, getSaleGroups, getSales, patchActivate, patchPickup, patchSaleNotes, postSale } from '../Dal/Sale.dal';
 
 export const createSale = (input: CreateSaleInput) => postSale(input);
 
@@ -16,4 +16,6 @@ export const markOrderPickedUp = (saleId: number) => patchPickup(saleId);
 export const activateOrder = (saleId: number) => patchActivate(saleId);
 
 export const cancelOrder = (saleId: number) => deleteSale(saleId);
+
+export const saveSaleNotes = (saleId: number, notes: string | null) => patchSaleNotes(saleId, notes);
 
