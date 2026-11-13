@@ -23,7 +23,7 @@ export function usePurchases(seasonId: number) {
     arriveLine: (purchaseId: number, lineId: number, boxCount: number) =>
       runAndReload(() => arrivePurchaseLine(purchaseId, lineId, { boxCount })),
     markNotArriving: (purchaseId: number, lineId: number) => runAndReload(() => markPurchaseLineNotArriving(purchaseId, lineId)),
-    addLine: (purchaseId: number, line: { productId: number; boxCount: number; itemsPerBox: number }) =>
+    addLine: (purchaseId: number, line: { productId: number; boxCount: number; itemsPerBox: number; unitCost?: number }) =>
       runAndReload(() => addPurchaseLine(purchaseId, line)),
     removeLine: (purchaseId: number, lineId: number) => runAndReload(() => removePurchaseLine(purchaseId, lineId)),
   };
