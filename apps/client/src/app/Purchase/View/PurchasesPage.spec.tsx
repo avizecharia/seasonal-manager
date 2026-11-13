@@ -10,7 +10,7 @@ it('shows the list first, opens a modal, closes it on save and announces success
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     if (init?.method === 'POST') { saved = true; return new Response('{"id":9}', { status: 201 }); }
     const u = String(url);
-    const data = u.includes('suppliers') ? [{ id: 1, name: 'ספק בדיקה' }] : u.includes('products') ? [{ id: 3, name: 'אתרוג', supplierId: 1, basePrice: 10 }] : saved ? [{ id: 9, supplierName: 'ספק בדיקה', type: 'regular', unitCost: 2, status: 'active', lines: [] }] : [];
+    const data = u.includes('suppliers') ? [{ id: 1, name: 'ספק בדיקה' }] : u.includes('products') ? [{ id: 3, name: 'אתרוג', supplierId: 1, basePrice: 10 }] : saved ? [{ id: 9, supplierName: 'ספק בדיקה', type: 'regular', status: 'active', lines: [] }] : [];
     return new Response(JSON.stringify(data));
   });
   render(<MemoryRouter><PurchasesPage season={season} /></MemoryRouter>);
@@ -26,7 +26,7 @@ it('shows the list first, opens a modal, closes it on save and announces success
   fireEvent.mouseDown(await screen.findByRole('option', { name: 'אתרוג' }));
   fireEvent.change(screen.getByLabelText('מספר קרטונים בשורה 1'), { target: { value: '1' } });
   fireEvent.change(screen.getByLabelText('יחידות בקרטון בשורה 1'), { target: { value: '5' } });
-  fireEvent.change(screen.getByLabelText('עלות יחידה (₪)'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('עלות יחידה בשורה 1'), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: 'שמור רכישה' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('status').textContent).toContain('הרכישה נשמרה בהצלחה');

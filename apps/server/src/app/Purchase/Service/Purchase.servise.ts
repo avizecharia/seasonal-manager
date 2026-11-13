@@ -33,11 +33,14 @@ export class PurchaseService {
         supplierId: input.supplierId,
         type: input.type,
         consignmentPercent: input.type === GoodsType.Consignment ? input.consignmentPercent : null,
-        unitCost: input.type === GoodsType.Regular ? input.unitCost ?? null : null,
         status: active ? PurchaseStatus.Active : PurchaseStatus.Draft,
         activatedAt: active ? new Date() : null,
       } as PurchaseEntity);
-      for (const line of input.lines) await tx.saveLine({ purchaseId: purchase.id, productId: line.productId, boxCount: line.boxCount, itemsPerBox: line.itemsPerBox });
+      for (const line of input.lines)
+        await tx.saveLine({
+          purchaseId: purchase.id, productId: line.productId, boxCount: line.boxCount, itemsPerBox: line.itemsPerBox,
+          unitCost: input.type === GoodsType.Regular ? line.unitCost ?? null : null,
+        });
       return purchase;
     });
     return toPurchaseRecord((await this.dal.findById(saved.id))!);
@@ -56,9 +59,14 @@ export class PurchaseService {
     const purchase = await this.requirePurchase(id);
     if (purchase.status === PurchaseStatus.Fulfilled) throw new BadRequestException('אי אפשר להוסיף שורה לרכישה שהושלמה');
     if (purchase.lines?.some((l) => l.productId === input.productId)) throw new BadRequestException('המוצר כבר נמצא בשורה אחרת ברכישה');
+    if (purchase.type === GoodsType.Consignment && input.unitCost != null) throw new BadRequestException('בקונסיגנציה אין מחיר קנייה');
+    if (purchase.type === GoodsType.Regular && input.unitCost == null) throw new BadRequestException('חובה להזין מחיר קנייה ליחידה');
     const season = await this.seasons.findOneBy({ id: purchase.seasonId, userId: currentUserId() });
     await this.ensureProducts(season!.categoryId, purchase.supplierId, [input.productId]);
-    await this.dal.createLine({ purchaseId: purchase.id, productId: input.productId, boxCount: input.boxCount, itemsPerBox: input.itemsPerBox });
+    await this.dal.createLine({
+      purchaseId: purchase.id, productId: input.productId, boxCount: input.boxCount, itemsPerBox: input.itemsPerBox,
+      unitCost: purchase.type === GoodsType.Regular ? input.unitCost ?? null : null,
+    });
   }
 
   async removeLine(id: number, lineId: number): Promise<void> {
@@ -81,7 +89,7 @@ export class PurchaseService {
         supplierId: purchase.supplierId,
         type: purchase.type,
         consignmentPercent: purchase.type === GoodsType.Consignment ? purchase.consignmentPercent ?? null : null,
-        unitCost: purchase.type === GoodsType.Regular ? purchase.unitCost ?? null : null,
+        unitCost: purchase.type === GoodsType.Regular ? line.unitCost ?? null : null,
         receivedAt: today(),
         purchaseId: purchase.id,
       });
@@ -135,4 +143,4 @@ export class PurchaseService {
       if (product.supplierId !== supplierId) throw new BadRequestException(`המוצר "${product.name}" שייך לספק אחר`);
     }
   }
-        }
+}

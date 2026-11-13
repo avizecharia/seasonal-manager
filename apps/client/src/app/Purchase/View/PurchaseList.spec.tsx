@@ -11,12 +11,12 @@ vi.mock('../../Product/Service/Product.servise', () => ({
 }));
 
 const line = (over: object = {}) => ({
-  id: 11, productId: 3, productName: 'אתרוג', gradeLabel: 'א', boxCount: 10, itemsPerBox: 5,
+  id: 11, productId: 3, productName: 'אתרוג', gradeLabel: 'א', boxCount: 10, itemsPerBox: 5, unitCost: 12,
   arrivedBoxCount: 0, status: PurchaseLineStatus.Pending, arrivedAt: null, ...over,
 });
 const purchase = (over: object = {}, lines = [line()]) => ({
   id: 7, seasonId: 1, supplierId: 1, supplierName: 'ספק א', type: GoodsType.Regular, status: PurchaseStatus.Draft,
-  unitCost: 12, consignmentPercent: null, createdAt: '2026-09-01', activatedAt: null, fulfilledAt: null, lines, ...over,
+  consignmentPercent: null, createdAt: '2026-09-01', activatedAt: null, fulfilledAt: null, lines, ...over,
 });
 
 function render_list(actions: object) {

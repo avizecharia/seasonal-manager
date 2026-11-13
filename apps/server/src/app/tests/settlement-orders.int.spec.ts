@@ -1,0 +1,345 @@
+import { Test } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Client } from 'pg';
+import { DataSource } from 'typeorm';
+import { buildDataSourceOptions } from '../database/data-source';
+import { CategoryController } from '../Category/Control/Category.controll';
+import { CategoryDal } from '../Category/Dal/Category.dal';
+import { CategoryService } from '../Category/Service/Category.servise';
+import { AuthController } from '../Auth/Control/Auth.controll';
+import { AuthDal } from '../Auth/Dal/Auth.dal';
+import { AuthMiddleware } from '../Auth/Helpers/Auth.middleware';
+import { signSession } from '../Auth/Helpers/Auth.helpers';
+import { AuthService } from '../Auth/Service/Auth.servise';
+import { seedFixtures } from './fixtures';
+import { ALL_ENTITIES } from '../entities/entities';
+import { CustomerController } from '../Customer/Control/Customer.controll';
+import { CustomerDal } from '../Customer/Dal/Customer.dal';
+import { CustomerService } from '../Customer/Service/Customer.servise';
+import { ExpenseController } from '../Expense/Control/Expense.controll';
+import { ExpenseDal } from '../Expense/Dal/Expense.dal';
+import { ExpenseService } from '../Expense/Service/Expense.servise';
+import { PaymentController } from '../Payment/Control/Payment.controll';
+import { PaymentDal } from '../Payment/Dal/Payment.dal';
+import { PaymentService } from '../Payment/Service/Payment.servise';
+import { SaleController } from '../Sale/Control/Sale.controll';
+import { SaleDal } from '../Sale/Dal/Sale.dal';
+import { SaleService } from '../Sale/Service/Sale.servise';
+import { PurchaseController } from '../Purchase/Control/Purchase.controll';
+import { PurchaseService } from '../Purchase/Service/Purchase.servise';
+import { PurchaseDal } from '../Purchase/Dal/Purchase.dal';
+import { InventoryController } from '../Inventory/Control/Inventory.controll';
+import { InventoryDal } from '../Inventory/Dal/Inventory.dal';
+import { InventoryService } from '../Inventory/Service/Inventory.servise';
+import { ProductController } from '../Product/Control/Product.controll';
+import { ProductDal } from '../Product/Dal/Product.dal';
+import { ProductService } from '../Product/Service/Product.servise';
+import { SeasonController } from '../Season/Control/Season.controll';
+import { SeasonDal } from '../Season/Dal/Season.dal';
+import { SeasonService } from '../Season/Service/Season.servise';
+import { ClosingController } from '../Closing/Control/Closing.controll';
+import { ClosingDal } from '../Closing/Dal/Closing.dal';
+import { ClosingService } from '../Closing/Service/Closing.servise';
+import { SummaryController } from '../Summary/Control/Summary.controll';
+import { SummaryDal } from '../Summary/Dal/Summary.dal';
+import { SummaryService } from '../Summary/Service/Summary.servise';
+import { SupplierController } from '../Supplier/Control/Supplier.controll';
+import { SupplierDal } from '../Supplier/Dal/Supplier.dal';
+import { SupplierService } from '../Supplier/Service/Supplier.servise';
+
+const url = process.env['DATABASE_URL'];
+const d = url ? describe : describe.skip;
+
+d('API מול PostgreSQL', () => {
+  const schema = `test_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  let app: INestApplication;
+  let base: string;
+
+  const jsonHeaders = { 'content-type': 'application/json' };
+  const createPurchase = (body: unknown) =>
+    fetch(`${base}/purchases`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) });
+  const activate = (id: number) => fetch(`${base}/purchases/${id}/activate`, { method: 'PATCH', headers: jsonHeaders });
+  const arrive = (purchaseId: number, lineId: number, boxCount: number) =>
+    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount }) });
+  const listPurchases = async (seasonId: number) => (await fetch(`${base}/purchases?seasonId=${seasonId}`)).json();
+  type LineInput = { productId: number; boxCount: number; itemsPerBox: number };
+  const mkArrived = async (seasonId: number, supplierId: number, type: string, terms: Record<string, unknown>, line: LineInput) => {
+    const { unitCost, ...rest } = terms;
+    const body = { seasonId, supplierId, type, ...rest };
+    const res = await createPurchase({ ...body, lines: [{ ...line, ...(type === 'regular' ? { unitCost: unitCost ?? 10 } : {}) }] });
+    const purchase = await res.json();
+    await activate(purchase.id);
+    const arriveRes = await arrive(purchase.id, purchase.lines[0].id, line.boxCount);
+    return { purchase, arriveRes, result: await arriveRes.json() };
+  };
+  const inventory = async (seasonId: number) => (await fetch(`${base}/inventory?seasonId=${seasonId}`)).json();
+
+  const realFetch = globalThis.fetch;
+
+  beforeAll(async () => {
+    process.env['AUTH_SECRET'] = 'test-secret-test-secret-test-secret-12';
+    const c = new Client({ connectionString: url });
+    await c.connect();
+    await c.query(`CREATE SCHEMA "${schema}"`);
+    await c.end();
+    const mod = await Test.createTestingModule({
+      imports: [
+        TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })),
+        TypeOrmModule.forFeature(ALL_ENTITIES),
+      ],
+      controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController],
+      providers: [
+        AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
+        SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
+        InventoryService, InventoryDal, PurchaseService, PurchaseDal,
+      ],
+    }).compile();
+    app = mod.createNestApplication();
+    const guard = new AuthMiddleware();
+    app.use((req: never, res: never, next: never) => guard.use(req, res, next));
+    await app.init();
+    await seedFixtures(mod.get(DataSource), 1);
+    globalThis.fetch = ((url: RequestInfo | URL, init?: RequestInit) =>
+      realFetch(url, { ...init, headers: { cookie: `sid=${signSession(1)}`, ...(init?.headers as Record<string, string>) } })) as typeof fetch;
+    await app.listen(0);
+    base = await app.getUrl();
+  }, 60000);
+
+  afterAll(async () => {
+    globalThis.fetch = realFetch;
+    await app?.get(DataSource).destroy();
+    await app?.close();
+    const c = new Client({ connectionString: url });
+    await c.connect();
+    await c.query(`DROP SCHEMA "${schema}" CASCADE`);
+    await c.end();
+  });
+
+
+  describe('לקוחות וספקים - שם ייחודי ומייל', () => {
+    const json = { 'content-type': 'application/json' };
+    const postJson = (path: string, body: unknown) => fetch(`${base}${path}`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+
+    it('שם לקוח כפול נדחה, ומייל תקין נשמר', async () => {
+      const first = await postJson('/customers', { name: 'לקוח ייחודי', email: 'uni@test.local' });
+      expect(first.status).toBe(201);
+      expect((await first.json()).email).toBe('uni@test.local');
+      const dup = await postJson('/customers', { name: 'לקוח ייחודי' });
+      expect(dup.status).toBe(400);
+      expect((await dup.json()).message).toBe('לקוח בשם זה כבר קיים');
+      expect((await postJson('/customers', { name: 'לקוח מייל לא תקין', email: 'not-an-email' })).status).toBe(400);
+    });
+
+    it('שם ספק כפול נדחה, ומייל תקין נשמר', async () => {
+      const first = await postJson('/suppliers', { name: 'ספק ייחודי נטו', email: 'sup@test.local' });
+      expect(first.status).toBe(201);
+      expect((await first.json()).email).toBe('sup@test.local');
+      const dup = await postJson('/suppliers', { name: 'ספק ייחודי נטו' });
+      expect(dup.status).toBe(400);
+      expect((await dup.json()).message).toBe('ספק בשם זה כבר קיים');
+    });
+  });
+
+  describe('התחשבנות קונסיגנציה עם הספק', () => {
+    const json = { 'content-type': 'application/json' };
+    const settlement = async (name: string) => { const r = await fetch(`${base}/suppliers/settlements`); if (!r.ok) throw new Error(await r.text()); return (await r.json()).find((s: { supplierName: string }) => s.supplierName === name); };
+    const newCustomer = async () =>
+      (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: `לקוח קונסיגנציה ${Math.random()}` }) })).json()).id as number;
+    const sell = (customerId: number, boxId: number, mode: string, overridePrice?: number) =>
+      fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode, lines: [{ boxId, overridePrice }] }) });
+    const receive = async (supplierId: number, productId: number, consignmentPercent?: number) => {
+      const { arriveRes } = consignmentPercent
+        ? await mkArrived(1, supplierId, 'consignment', { consignmentPercent }, { productId, boxCount: 1, itemsPerBox: 50 })
+        : await mkArrived(1, supplierId, 'regular', { unitCost: 10 }, { productId, boxCount: 1, itemsPerBox: 50 });
+      expect(arriveRes.status).toBe(201);
+      const rows = await inventory(1);
+      return rows.reduce((latest: { boxId: number }, r: { boxId: number }) => (r.boxId > latest.boxId ? r : latest));
+    };
+
+    it('מכירה של סחורת קונסיגנציה יוצרת חוב לספק לפי האחוז, וההפרש הוא הרווח', async () => {
+      const before = await settlement('מטעי הגליל');
+      const box = await receive(2, 3, 20);
+      const sold = box.itemCount * 40;
+      expect((await sell(await newCustomer(), box.boxId, 'on_spot', 40)).status).toBe(201);
+      const after = await settlement('מטעי הגליל');
+      expect(after.soldAmount - before.soldAmount).toBeCloseTo(sold);
+      expect(after.owedAmount - before.owedAmount).toBeCloseTo(sold * 0.2);
+      expect(after.profit - before.profit).toBeCloseTo(sold * 0.8);
+      expect(after.balance - before.balance).toBeCloseTo(sold * 0.2);
+    });
+
+    it('קנייה רגילה יוצרת חוב רק על מה שהגיע, והמכירה אינה מחייבת שוב', async () => {
+      const before = await settlement('משה כהן - מושב');
+      const box = await receive(1, 1);
+      const arrived = await settlement('משה כהן - מושב');
+      expect(arrived.owedAmount - before.owedAmount).toBe(500);
+      expect(arrived.balance - before.balance).toBe(500);
+      expect(arrived.regularPurchaseAmount - before.regularPurchaseAmount).toBe(500);
+      expect(arrived.consignmentOwedAmount).toBe(before.consignmentOwedAmount);
+      expect((await sell(await newCustomer(), box.boxId, 'on_spot')).status).toBe(201);
+      expect(await settlement('משה כהן - מושב')).toEqual(arrived);
+    });
+
+    it('רכישה חלקית מחייבת רק על הקרטונים שהגיעו ושורה שלא תגיע אינה מחייבת', async () => {
+      const before = await settlement('משה כהן - מושב');
+      const purchase = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 3 }, { productId: 2, boxCount: 2, itemsPerBox: 5, unitCost: 3 }] });
+      expect(purchase.status).toBe(201);
+      const created = await purchase.json();
+      await activate(created.id);
+      expect((await settlement('משה כהן - מושב')).owedAmount).toBe(before.owedAmount);
+      const result = await fetch(`${base}/purchases?seasonId=1`);
+      const record = (await result.json()).find((p: { id: number }) => p.id === created.id);
+      const first = record.lines.find((l: { productId: number }) => l.productId === 1);
+      const second = record.lines.find((l: { productId: number }) => l.productId === 2);
+      expect((await fetch(`${base}/purchases/${created.id}/lines/${first.id}/arrive`, { method: 'POST', headers: json, body: JSON.stringify({ boxCount: 6 }) })).status).toBe(201);
+      expect((await fetch(`${base}/purchases/${created.id}/lines/${second.id}/not-arriving`, { method: 'POST' })).status).toBe(204);
+      const after = await settlement('משה כהן - מושב');
+      expect(after.owedAmount - before.owedAmount).toBe(90);
+      expect(after.balance - before.balance).toBe(90);
+    });
+
+    it('ביטול הזמנה מבטל גם את החוב לספק, ותשלום לספק מקטין את היתרה', async () => {
+      const box = await receive(2, 4, 20);
+      const before = await settlement('מטעי הגליל');
+      expect((await sell(await newCustomer(), box.boxId, 'pre_order')).status).toBe(201);
+      expect((await settlement('מטעי הגליל')).balance).toBeGreaterThan(before.balance);
+      const order = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+      expect((await fetch(`${base}/sales/${order.id}`, { method: 'DELETE' })).status).toBe(204);
+      expect(await settlement('מטעי הגליל')).toEqual(before);
+
+      const supplierId = before.supplierId;
+      const paid = await fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify({ supplierId, amount: 100, paidAt: '2026-11-12' }) });
+      expect(paid.status).toBe(201);
+      const afterPayment = await settlement('מטעי הגליל');
+      expect(afterPayment.paidAmount - before.paidAmount).toBe(100);
+      expect(afterPayment.balance - before.balance).toBeCloseTo(-100);
+    });
+
+    it('תשלום לספק לא קיים או בסכום לא תקין נדחה', async () => {
+      const post = (body: unknown) => fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      expect((await post({ supplierId: 999999, amount: 10, paidAt: '2026-11-12' })).status).toBe(404);
+      expect((await post({ supplierId: 1, amount: 0, paidAt: '2026-11-12' })).status).toBe(400);
+      expect((await post({ amount: 10, paidAt: '2026-11-12' })).status).toBe(400);
+    });
+  });
+
+  describe('מלאי לפי מוצר עם מלאי שמור', () => {
+    const json = { 'content-type': 'application/json' };
+    const availability = async () => (await fetch(`${base}/inventory/availability?seasonId=1`)).json();
+
+    it('פיזי כולל שמור, תפוס רק מהזמנות שלא נאספו, זמין יורד אחרי הזמנה וחוזר אחרי ביטול או איסוף', async () => {
+      const supplierId = 1;
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'אתרוג זמינות', carryOver: false, grade: 'a', basePrice: 80 }) })).json()).id;
+      await mkArrived(1, supplierId, 'regular', { unitCost: 40 }, { productId, boxCount: 3, itemsPerBox: 10 });
+      const row = () => availability().then((rows: { productName: string }[]) => rows.find((r) => r.productName === 'אתרוג זמינות'));
+      expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 30, reserved: 0, available: 30 });
+
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח זמינות' }) })).json()).id;
+      const box = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).find((r: { productName: string }) => r.productName === 'אתרוג זמינות');
+      const sale = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: box.boxId }] }) });
+      expect(sale.status).toBe(201);
+      expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 30, reserved: 10, available: 20 });
+
+      const order = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+      expect((await fetch(`${base}/sales/${order.id}`, { method: 'DELETE' })).status).toBe(204);
+      expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 30, reserved: 0, available: 30 });
+
+      await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: box.boxId }] }) });
+      const order2 = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+      expect((await fetch(`${base}/sales/${order2.id}/pickup`, { method: 'PATCH' })).status).toBe(204);
+      expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 20, reserved: 0, available: 20 });
+    });
+  });
+
+  describe('איחוד שורות עסקה ומוצרים בקבלה', () => {
+    const json = { 'content-type': 'application/json' };
+
+    it('אותו מוצר במחירים שונים באותה עסקה נדחה ב-400', async () => {
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId: 1, name: 'הדס כפילות', carryOver: false, grade: 'b', basePrice: 25 }) })).json()).id;
+      await mkArrived(1, 1, 'regular', { unitCost: 10 }, { productId, boxCount: 2, itemsPerBox: 10 });
+      const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'הדס כפילות');
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח כפילות מחיר' }) })).json()).id;
+      const conflict = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }, { boxId: boxes[1].boxId, overridePrice: 30 }] }) });
+      expect(conflict.status).toBe(400);
+      expect((await conflict.json()).message).toContain('אותו מוצר לא יכול להופיע במחירים שונים');
+      const dupBox = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }, { boxId: boxes[0].boxId }] }) });
+      expect(dupBox.status).toBe(400);
+    });
+
+    it('מכירה של כמה קרטונים מאוחדת לשורה אחת עם מוצרים ממוזגים, וקבלה מציגה את המוצרים שלה', async () => {
+      const supplierId = 1;
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'הדס איחוד', carryOver: false, grade: 'b', basePrice: 25 }) })).json()).id;
+      const { purchase, arriveRes } = await mkArrived(1, supplierId, 'regular', { unitCost: 10 }, { productId, boxCount: 2, itemsPerBox: 10 });
+      expect(arriveRes.status).toBe(201);
+
+      const rows = await listPurchases(1);
+      const row = rows.find((p: { id: number }) => p.id === purchase.id);
+      expect(row.lines[0]).toMatchObject({ productName: 'הדס איחוד', gradeLabel: 'ב', boxCount: 2, itemsPerBox: 10, arrivedBoxCount: 2, status: 'arrived' });
+
+      const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'הדס איחוד');
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח איחוד' }) })).json()).id;
+      const sale = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }, { boxId: boxes[1].boxId }] }) });
+      expect(sale.status).toBe(201);
+
+      const groups = await (await fetch(`${base}/sales/groups?seasonId=1`)).json();
+      const group = groups.find((g: { customerName: string }) => g.customerName === 'לקוח איחוד');
+      expect(group.mode).toBe('on_spot');
+      expect(group.quantity).toBe(20);
+      expect(group.total).toBeCloseTo(10 * 25 * 2, 2);
+      expect(group.items).toHaveLength(1);
+      expect(group.items[0]).toMatchObject({ productName: 'הדס איחוד', gradeLabel: 'ב', quantity: 20, unitPrice: 25, lineTotal: 500 });
+    });
+
+  });
+
+  describe('מחזור חיים של הזמנה - טיוטה, פעילה, בוצעה', () => {
+    const json = { 'content-type': 'application/json' };
+    const availability = async () => (await fetch(`${base}/inventory/availability?seasonId=1`)).json();
+    const row = () => availability().then((rows: { productName: string }[]) => rows.find((r) => r.productName === 'לולב מחזור'));
+    const sales = async () => (await fetch(`${base}/sales?seasonId=1`)).json();
+    const lastOrder = async () => (await sales()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+
+    it('טיוטה לא תופסת מלאי, לא נראית במכירות, ועוברת טיוטה → פעילה → בוצעה', async () => {
+      const supplierId = 1;
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'לולב מחזור', carryOver: false, grade: 'a', basePrice: 50 }) })).json()).id;
+      await mkArrived(1, supplierId, 'regular', { unitCost: 20 }, { productId, boxCount: 2, itemsPerBox: 10 });
+      expect(await row()).toEqual({ productName: 'לולב מחזור', physical: 20, reserved: 0, available: 20 });
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח מחזור' }) })).json()).id;
+      const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'לולב מחזור');
+
+      const draft = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', status: 'draft', lines: [{ boxId: boxes[0].boxId }] }) });
+      expect(draft.status).toBe(201);
+      expect(await row()).toEqual({ productName: 'לולב מחזור', physical: 20, reserved: 0, available: 20 });
+      const draftRow = (await sales()).find((s: { customerName: string }) => s.customerName === 'לקוח מחזור');
+      expect(draftRow).toMatchObject({ mode: 'pre_order', status: 'draft' });
+      const groups = await (await fetch(`${base}/sales/groups?seasonId=1`)).json();
+      expect(groups.find((g: { customerName: string }) => g.customerName === 'לקוח מחזור')).toBeUndefined();
+
+      expect((await fetch(`${base}/sales/${draftRow.id}/pickup`, { method: 'PATCH' })).status).toBe(400);
+
+      const onSpot = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }] }) });
+      expect(onSpot.status).toBe(201);
+      expect((await fetch(`${base}/sales/${draftRow.id}/activate`, { method: 'PATCH' })).status).toBe(400);
+
+      const draft2 = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', status: 'draft', lines: [{ boxId: boxes[1].boxId }] }) });
+      expect(draft2.status).toBe(201);
+      const draft2Row = await lastOrder();
+      expect((await fetch(`${base}/sales/${draft2Row.id}/activate`, { method: 'PATCH' })).status).toBe(204);
+      expect(await row()).toEqual({ productName: 'לולב מחזור', physical: 10, reserved: 10, available: 0 });
+      expect((await fetch(`${base}/sales/${draft2Row.id}/pickup`, { method: 'PATCH' })).status).toBe(204);
+      expect(await row()).toBeUndefined();
+    });
+
+    it('ביטול טיוטה מצליח ומכירה רגילה דוחה שדה סטטוס', async () => {
+      const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'אתרוג זמינות');
+      const customer = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח ביטול טיוטה' }) })).json()).id;
+      const draft = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId: customer, mode: 'pre_order', status: 'draft', lines: [{ boxId: boxes[0].boxId }] }) });
+      expect(draft.status).toBe(201);
+      const draftRow = await lastOrder();
+      expect((await fetch(`${base}/sales/${draftRow.id}`, { method: 'DELETE' })).status).toBe(204);
+      const bad = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId: customer, mode: 'on_spot', status: 'draft', lines: [{ boxId: boxes[0].boxId }] }) });
+      expect(bad.status).toBe(400);
+    });
+  });
+});

@@ -395,6 +395,7 @@ export interface PurchaseLineRecord {
   gradeLabel?: string;
   boxCount: number;
   itemsPerBox: number;
+  unitCost: number | null;
   arrivedBoxCount: number;
   status: PurchaseLineStatus;
   arrivedAt: string | null;
@@ -415,6 +416,7 @@ export interface PurchaseLineInput {
   productId: number;
   boxCount: number;
   itemsPerBox: number;
+  unitCost?: number;
 }
 
 export interface ArriveLineInput {
@@ -425,7 +427,6 @@ export interface CreatePurchaseInput {
   seasonId: number;
   supplierId: number;
   type: GoodsType;
-  unitCost?: number;
   consignmentPercent?: number;
   status?: PurchaseStatus;
   lines: PurchaseLineInput[];
@@ -438,7 +439,6 @@ export interface PurchaseRecord {
   supplierName: string;
   type: GoodsType;
   status: PurchaseStatus;
-  unitCost: number | null;
   consignmentPercent: number | null;
   createdAt: string;
   activatedAt: string | null;

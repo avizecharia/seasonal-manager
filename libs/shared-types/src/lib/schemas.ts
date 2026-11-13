@@ -17,6 +17,7 @@ export const purchaseLineSchema = Joi.object<PurchaseLineInput>({
   productId: id(),
   boxCount: Joi.number().integer().min(1).max(MAX_BOXES_PER_LINE).required(),
   itemsPerBox: Joi.number().integer().min(1).max(MAX_ITEMS_PER_BOX).required(),
+  unitCost: Joi.number().min(0).max(1_000_000),
 });
 
 export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
@@ -28,13 +29,16 @@ export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
     then: Joi.number().greater(0).max(100).required(),
     otherwise: Joi.forbidden(),
   }),
-  unitCost: Joi.when('type', {
-    is: GoodsType.Consignment,
-    then: Joi.forbidden(),
-    otherwise: Joi.number().min(0).max(1_000_000).required(),
-  }),
   status: Joi.string().valid(PurchaseStatus.Draft, PurchaseStatus.Active),
   lines: Joi.array().items(purchaseLineSchema).min(1).max(MAX_LINES).unique('productId').required(),
+}).custom((value, helpers) => {
+  const regular = value.type === GoodsType.Regular;
+  for (let i = 0; i < value.lines.length; i++) {
+    const hasCost = value.lines[i].unitCost !== undefined;
+    if (regular && !hasCost) return helpers.message({ custom: `שורה ${i + 1}: חובה להזין מחיר קנייה ליחידה` });
+    if (!regular && hasCost) return helpers.message({ custom: `שורה ${i + 1}: בקונסיגנציה אין מחיר קנייה` });
+  }
+  return value;
 });
 
 export const arriveLineSchema = Joi.object<ArriveLineInput>({
@@ -180,14 +184,15 @@ const FIELD_MESSAGES: Record<string, string> = {
   overridePrice: 'מחיר לא תקין',
   boxCount: `מספר קרטונים חייב להיות 1-${MAX_BOXES_PER_LINE}`,
   itemsPerBox: `כמות בקרטון חייבת להיות 1-${MAX_ITEMS_PER_BOX}`,
+  unitCost: 'מחיר קנייה לא תקין (0-1,000,000)',
 };
 
 function hebrewMessage(d: Joi.ValidationErrorItem): string {
   const [first, second] = d.path;
   const forbidden = d.type === 'any.unknown';
+  if (d.type === 'custom') return d.message;
   if (d.path.length === 0) return 'גוף הבקשה חייב להיות אובייקט';
   if (first === 'consignmentPercent') return forbidden ? 'בקנייה רגילה אין אחוז קונסיגנציה' : 'בקונסיגנציה חובה אחוז בין 0 ל-100';
-  if (first === 'unitCost') return forbidden ? 'בקונסיגנציה אין מחיר קנייה' : d.type === 'any.required' ? 'חובה להזין מחיר קנייה ליחידה' : 'מחיר קנייה לא תקין';
   if (first === 'lines') {
     if (d.type === 'array.unique') return 'אותו מוצר לא יכול להופיע בשתי שורות באותה רכישה';
     if (typeof second === 'number') return `שורה ${second + 1}: ${FIELD_MESSAGES[String(d.path[2])] ?? 'שורה לא תקינה'}`;
@@ -251,4 +256,3 @@ export const createSeasonSchema = Joi.object({
   startDate: isoDate().required(),
   endDate: isoDate().required(),
 }).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך הסיום חייב להיות אחרי ההתחלה' });
-
