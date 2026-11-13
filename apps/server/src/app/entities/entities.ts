@@ -59,6 +59,7 @@ export class ProductEntity {
   @Column({ type: 'varchar', default: Moisture.Wet }) moisture!: Moisture;
   @Column({ type: 'boolean', default: true }) carryOver!: boolean;
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) basePrice!: number;
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) purchaseCost?: number | null;
 }
 
 @Entity('purchase')
@@ -185,4 +186,3 @@ export const ALL_ENTITIES = [
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];
-
