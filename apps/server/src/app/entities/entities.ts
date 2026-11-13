@@ -185,3 +185,4 @@ export const ALL_ENTITIES = [
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];
+
