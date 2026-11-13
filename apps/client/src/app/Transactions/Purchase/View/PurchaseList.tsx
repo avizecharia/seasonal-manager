@@ -3,7 +3,7 @@ import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { ComboBox, Modal } from '@seasonal-manager/client-utils';
+import { ComboBox, EntityDetailsFlow } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../../Product/Helpers/Product.helpers';
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
@@ -12,6 +12,7 @@ import { PURCHASE_DOC_PATH } from '../Route/Purchase.route';
 import { Link } from 'react-router-dom';
 import { Product } from '@seasonal-manager/shared-types';
 import { fetchProducts } from '../../../Product/Service/Product.servise';
+import { savePurchaseNotes } from '../Service/Purchase.servise';
 
 function LinesPanel({ purchase, actions, products, onError, onDone }: {
   purchase: PurchaseRecord;
@@ -173,28 +174,41 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
       </table>
       <div className="cards purchase-cards">
         {purchases.map((p) => (
-          <article className="card" key={p.id}>
+          <article className="card" key={p.id} onClick={() => toggle(p)}>
             <div className="top"><strong>{p.supplierName}</strong><span className="badge">{PURCHASE_STATUS_LABELS[p.status]}</span></div>
             <div className="row"><span>סוג</span><span>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
             <div className="row"><span>עלות</span><span>{purchaseCostLabel(p)}</span></div>
             <div className="row"><span>מוצרים שטופלו</span><span>{p.lines.filter((l) => l.status !== PurchaseLineStatus.Pending).length}/{p.lines.length}</span></div>
-            <button type="button" className="secondary" aria-haspopup="dialog" onClick={() => toggle(p)}>פרטים ומעקב הגעה</button>
-            {p.status === PurchaseStatus.Draft && <button type="button" className="secondary" onClick={() => actions.activate(p.id).catch((err) => setMessage((err as Error).message))}>הפעל</button>}
-            {p.status === PurchaseStatus.Fulfilled && <Link to={PURCHASE_DOC_PATH(seasonId, p.id)} className="purchase-doc-link">הפק קבלה</Link>}
+            <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); toggle(p); }}>פרטים ומעקב הגעה</button>
+            {p.status === PurchaseStatus.Draft && <button type="button" className="secondary" onClick={(e) => { e.stopPropagation(); actions.activate(p.id).catch((err) => setMessage((err as Error).message)); }}>הפעל</button>}
+            {p.status === PurchaseStatus.Fulfilled && <Link to={PURCHASE_DOC_PATH(seasonId, p.id)} className="purchase-doc-link" onClick={(e) => e.stopPropagation()}>הפק קבלה</Link>}
           </article>
         ))}
         {purchases.length === 0 && <div className="status">אין רכישות בעונה הזו</div>}
       </div>
       {open && (
-        <Modal title={`פרטים ומעקב הגעה - ${open.supplierName}`} onClose={close}>
-          <div className="purchase-details">
-            {message && <div className="notice" role="status">{message}</div>}
-            <div className="row"><span>סוג</span><span>{open.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
-            <div className="row"><span>עלות</span><span>{purchaseCostLabel(open)}</span></div>
-            <div className="row"><span>סטטוס</span><span>{PURCHASE_STATUS_LABELS[open.status]}</span></div>
-            <LinesPanel purchase={open} actions={actions} products={products} onError={setMessage} onDone={setMessage} />
-          </div>
-        </Modal>
+        <EntityDetailsFlow
+          title={`פרטים ומעקב הגעה - ${open.supplierName}`}
+          onClose={close}
+          view={
+            <div className="purchase-details">
+              {message && <div className="notice" role="status">{message}</div>}
+              <div className="row"><span>סוג</span><span>{open.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
+              <div className="row"><span>עלות</span><span>{purchaseCostLabel(open)}</span></div>
+              <div className="row"><span>סטטוס</span><span>{PURCHASE_STATUS_LABELS[open.status]}</span></div>
+              <LinesPanel purchase={open} actions={actions} products={products} onError={setMessage} onDone={setMessage} />
+            </div>
+          }
+          notes={{ value: open.notes, save: (notes) => savePurchaseNotes(open.id, notes), onSaved: reload }}
+          actions={
+            <>
+              {open.status === PurchaseStatus.Draft && (
+                <button type="button" className="secondary" onClick={() => actions.activate(open.id).catch((err) => setMessage((err as Error).message))}>הפעל</button>
+              )}
+              {open.status === PurchaseStatus.Fulfilled && <Link to={PURCHASE_DOC_PATH(seasonId, open.id)} className="secondary" onClick={close}>הפק קבלה</Link>}
+            </>
+          }
+        />
       )}
     </>
   );
