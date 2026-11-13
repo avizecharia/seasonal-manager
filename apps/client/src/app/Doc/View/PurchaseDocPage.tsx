@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { GoodsType, PurchaseLineStatus, Season } from '@seasonal-manager/shared-types';
 import { useAsync } from '@seasonal-manager/client-utils';
-import { fetchPurchaseRecords } from '../../Purchase/Service/Purchase.servise';
+import { fetchPurchaseRecords } from '../../Transactions/Purchase/Service/Purchase.servise';
 import { formatDate } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
 import { ReceiptDocument } from './ReceiptDocument';
