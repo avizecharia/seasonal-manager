@@ -1,11 +1,11 @@
-import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
+import { LINE_AMOUNT_SQL } from '../../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
 import { CreateCustomerInput, CustomerType } from '@seasonal-manager/shared-types';
-import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
+import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../../entities/entities';
 import { CustomerTotals } from '../Helpers/Customer.helpers';
-import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
+import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
 @Injectable()
 export class CustomerDal {
@@ -78,3 +78,4 @@ export class CustomerDal {
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
   }
 }
+
