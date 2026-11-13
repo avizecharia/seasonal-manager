@@ -1,9 +1,21 @@
-import { CreateCustomerInput } from '@seasonal-manager/shared-types';
-import { getCustomers, getSeasonPurchases, getLastSeasonReport, postCustomer } from '../Dal/Customer.dal';
+import { CreateCustomerInput, UpdateCustomerInput } from '@seasonal-manager/shared-types';
+import {
+  deleteCustomer, getCustomerDeletePreview, getCustomers, getSeasonPurchases, getLastSeasonReport, patchCustomer, patchCustomerNotes, postCustomer, restoreCustomer,
+} from '../Dal/Customer.dal';
 
-export const fetchCustomers = () => getCustomers();
+export const fetchCustomers = (includeArchived = false) => getCustomers(includeArchived);
 
 export const createCustomer = (input: CreateCustomerInput) => postCustomer(input);
+
+export const updateCustomer = (id: number, input: UpdateCustomerInput) => patchCustomer(id, input);
+
+export const fetchCustomerDeletePreview = (id: number) => getCustomerDeletePreview(id);
+
+export const removeCustomer = (id: number) => deleteCustomer(id);
+
+export const restoreArchivedCustomer = (id: number) => restoreCustomer(id);
+
+export const saveCustomerNotes = (id: number, notes: string | null) => patchCustomerNotes(id, notes);
 
 export const fetchLastSeasonReport = (customerId: number, seasonId: number) => getLastSeasonReport(customerId, seasonId);
 
