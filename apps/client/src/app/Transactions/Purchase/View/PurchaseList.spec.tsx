@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { PurchaseLineStatus, PurchaseStatus, GoodsType } from '@seasonal-manager/shared-types';
 import { PurchaseList } from './PurchaseList';
 
-vi.mock('../../Product/Service/Product.servise', () => ({
+vi.mock('../../../Product/Service/Product.servise', () => ({
   fetchProducts: vi.fn(async () => [
     { id: 3, name: 'אתרוג', grade: 'a', supplierId: 1, basePrice: 50 },
     { id: 4, name: 'לולב', grade: null, supplierId: 1, basePrice: 30 },
