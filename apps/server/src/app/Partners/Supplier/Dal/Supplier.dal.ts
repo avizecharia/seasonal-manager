@@ -1,11 +1,11 @@
-import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
+import { LINE_AMOUNT_SQL } from '../../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateSupplierInput, GoodsType, PaymentDirection } from '@seasonal-manager/shared-types';
-import { BoxEntity, PaymentEntity, SaleEntity, SupplierEntity } from '../../entities/entities';
+import { BoxEntity, PaymentEntity, SaleEntity, SupplierEntity } from '../../../entities/entities';
 import { ConsignmentTotals, SupplierTotals, owedToSupplierSql } from '../Helpers/Supplier.helpers';
-import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
+import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
 @Injectable()
 export class SupplierDal {
@@ -64,3 +64,4 @@ export class SupplierDal {
     return rows.map((r) => ({ supplierId: Number(r.supplierId), total: Number(r.total) }));
   }
 }
+
