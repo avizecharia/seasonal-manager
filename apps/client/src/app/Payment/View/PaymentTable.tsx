@@ -53,4 +53,4 @@ export function PaymentTable({ payments, onRedeem, onChanged }: { payments: Paym
       )}
     </>
   );
-                                                                                                }
+                                     }
