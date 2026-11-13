@@ -20,7 +20,16 @@ export function SuppliersPage() {
       {error && <div className="status error">שגיאה בטעינת הספקים</div>}
       {!error && settlements === null && <div className="status">טוען...</div>}
       {settlements && <SettlementTable settlements={settlements} />}
-      {settlements && <SupplierPaymentForm suppliers={settlements} onCreated={reload} />}
+      {settlements && (
+        <EntityCreateFlow
+          heading="תשלום לספק"
+          addLabel="+ תשלום חדש"
+          modalTitle="תשלום לספק"
+          savedNotice="התשלום נשמר בהצלחה והיתרה עודכנה"
+          onCreated={reload}
+          renderForm={(onCreated) => <SupplierPaymentForm suppliers={settlements} onCreated={onCreated} />}
+        />
+      )}
     </section>
   );
 }
