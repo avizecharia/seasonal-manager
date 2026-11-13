@@ -36,7 +36,7 @@ describe('ProductsPage', () => {
     mockFetch(post);
     render(<ProductsPage season={season} />);
     fireEvent.change(await screen.findByLabelText('שם המוצר'), { target: { value: 'מוצר חדש' } });
-    fireEvent.change(screen.getByLabelText(/מחיר ליחידה/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/מחיר מכירה/), { target: { value: '10' } });
     fireEvent.click(screen.getByText('הוסף מוצר'));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
@@ -49,9 +49,9 @@ describe('ProductsPage', () => {
     fireEvent.focus(await screen.findByLabelText(/ספק \(/));
     fireEvent.mouseDown(await screen.findByRole('option', { name: 'ספק בדיקה' }));
     fireEvent.change(screen.getByLabelText('שם המוצר'), { target: { value: 'מוצר חדש' } });
-    fireEvent.change(screen.getByLabelText(/מחיר ליחידה/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/מחיר מכירה/), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/עלות קנייה/), { target: { value: '7' } });
     fireEvent.click(screen.getByText('הוסף מוצר'));
-    await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', carryOver: true, basePrice: 10 }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', carryOver: true, basePrice: 10, purchaseCost: 7 }));
   });
 });
-
