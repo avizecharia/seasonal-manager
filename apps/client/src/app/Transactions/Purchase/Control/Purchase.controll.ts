@@ -3,8 +3,8 @@ import { useEntityForm, useLinesState } from '@seasonal-manager/client-utils';
 import { PurchaseStatus, Season, validatePurchaseInput } from '@seasonal-manager/shared-types';
 
 import { useAsync, useReloadable } from '@seasonal-manager/client-utils';
-import { fetchSuppliers } from '../../Supplier/Service/Supplier.servise';
-import { fetchProducts } from '../../Product/Service/Product.servise';
+import { fetchSuppliers } from '../../../Partners/Supplier/Service/Supplier.servise';
+import { fetchProducts } from '../../../Product/Service/Product.servise';
 import {
   activatePurchase, addPurchaseLine, arrivePurchaseLine, createPurchase, fetchPurchaseRecords,
   markPurchaseLineNotArriving, removePurchaseLine,
