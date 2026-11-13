@@ -71,7 +71,6 @@ export class PurchaseEntity {
   @ManyToOne(() => SupplierEntity) @JoinColumn({ name: 'supplierId' }) supplier!: SupplierEntity;
   @Column({ type: 'varchar' }) type!: GoodsType;
   @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
-  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
   @Column({ type: 'varchar', default: PurchaseStatus.Draft }) status!: PurchaseStatus;
   @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt!: Date;
   @Column({ type: 'timestamptz', nullable: true }) activatedAt?: Date | null;
@@ -89,6 +88,7 @@ export class PurchaseLineEntity {
   @ManyToOne(() => ProductEntity) @JoinColumn({ name: 'productId' }) product!: ProductEntity;
   @Column() boxCount!: number;
   @Column() itemsPerBox!: number;
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
   @Column({ default: 0 }) arrivedBoxCount!: number;
   @Column({ type: 'varchar', default: PurchaseLineStatus.Pending }) status!: PurchaseLineStatus;
   @Column({ type: 'date', nullable: true }) arrivedAt?: string | null;
@@ -185,4 +185,3 @@ export const ALL_ENTITIES = [
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];
-
