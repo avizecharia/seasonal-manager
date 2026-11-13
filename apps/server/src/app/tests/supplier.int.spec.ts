@@ -12,9 +12,9 @@ import { signSession } from '../Auth/Helpers/Auth.helpers';
 import { AuthService } from '../Auth/Service/Auth.servise';
 import { seedFixtures } from './fixtures';
 import { ALL_ENTITIES } from '../entities/entities';
-import { SupplierController } from '../Supplier/Control/Supplier.controll';
-import { SupplierDal } from '../Supplier/Dal/Supplier.dal';
-import { SupplierService } from '../Supplier/Service/Supplier.servise';
+import { SupplierController } from '../Partners/Supplier/Control/Supplier.controll';
+import { SupplierDal } from '../Partners/Supplier/Dal/Supplier.dal';
+import { SupplierService } from '../Partners/Supplier/Service/Supplier.servise';
 
 const url = process.env['DATABASE_URL'];
 const d = url ? describe : describe.skip;
