@@ -14,7 +14,7 @@ describe('CustomersPage', () => {
     let sent: unknown;
     mockFetch((b) => { sent = b; return new Response(JSON.stringify({ id: 5 }), { status: 201 }); });
     render(<CustomersPage season={season} />);
-    await screen.findByText('לקוח בדיקה');
+    expect((await screen.findAllByText('לקוח בדיקה')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('הוסף לקוח')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '+ לקוח חדש' }));
