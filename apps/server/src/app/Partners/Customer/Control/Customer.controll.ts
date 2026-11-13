@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CreateCustomerInput, UpdateCustomerInput, createCustomerSchema, updateCustomerSchema } from '@seasonal-manager/shared-types';
-import { idParam, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
-import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
+import { idParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
+import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
 import { CUSTOMER_ROUTE } from '../Route/Customer.route';
 import { CustomerService } from '../Service/Customer.servise';
 
@@ -35,3 +35,4 @@ export class CustomerController {
     return this.service.create(body);
   }
 }
+
