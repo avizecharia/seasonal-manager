@@ -1,9 +1,9 @@
-import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
+import { ensureOwned } from '../../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateCustomerInput, UpdateCustomerInput, CustomerSeasonReport, CustomerWithBalance } from '@seasonal-manager/shared-types';
 import { CustomerDal } from '../Dal/Customer.dal';
-import { todayInIsrael } from '../../Payment/Helpers/Payment.helpers';
-import { toSaleRow } from '../../Sale/Helpers/Sale.helpers';
+import { todayInIsrael } from '../../../Payment/Helpers/Payment.helpers';
+import { toSaleRow } from '../../../Transactions/Sale/Helpers/Sale.helpers';
 import { toCustomerReport, toCustomerWithBalance } from '../Helpers/Customer.helpers';
 
 @Injectable()
@@ -47,3 +47,4 @@ export class CustomerService {
     return toCustomerWithBalance(customer, [], []);
   }
 }
+
