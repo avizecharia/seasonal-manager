@@ -90,4 +90,4 @@ export function OrderTable({ orders, onPickedUp, onActivate, onCancel, docHref, 
       )}
     </>
   );
-    }
+}
