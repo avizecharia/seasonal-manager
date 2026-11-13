@@ -1,15 +1,25 @@
 import { useReloadable } from '@seasonal-manager/client-utils';
 import { useEntityForm } from '@seasonal-manager/client-utils';
 
-import { validateSupplierInput, validateSupplierPaymentInput } from '@seasonal-manager/shared-types';
+import { Supplier, validateSupplierInput, validateSupplierPaymentInput, validateSupplierUpdate } from '@seasonal-manager/shared-types';
 import { createSupplierPayment } from '../../../Payment/Service/Payment.servise';
 
-import { emptySupplierForm, emptySupplierPaymentForm, supplierFormToInput, supplierPaymentToInput } from '../Helpers/Supplier.helpers';
-import { createSupplier, fetchSettlements } from '../Service/Supplier.servise';
+import { emptySupplierForm, emptySupplierPaymentForm, supplierEditToInput, supplierFormToInput, supplierPaymentToInput } from '../Helpers/Supplier.helpers';
+import { createSupplier, fetchSettlements, updateSupplier } from '../Service/Supplier.servise';
 
-export function useSettlements() {
-  const { data, error, reload } = useReloadable(fetchSettlements, []);
+export function useSettlements(includeArchived = false) {
+  const { data, error, reload } = useReloadable(() => fetchSettlements(includeArchived), [includeArchived]);
   return { settlements: data, error, reload };
+}
+
+export function useSupplierEditForm(supplier: Supplier, onSaved: () => void) {
+  return useEntityForm({
+    initial: () => ({ name: supplier.name, phone: supplier.phone ?? '', email: supplier.email ?? '' }),
+    validate: (values) => validateSupplierUpdate(supplierEditToInput(values)),
+    save: (input) => updateSupplier(supplier.id, input),
+    onSaved,
+    reset: (current) => current,
+  });
 }
 
 export function useSupplierForm(onCreated: () => void) {
