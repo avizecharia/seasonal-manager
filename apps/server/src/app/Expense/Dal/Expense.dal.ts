@@ -20,6 +20,22 @@ export class ExpenseDal {
     return receipts.map((receipt) => ({ receipt, itemCount: boxes.filter((box) => box.goodsReceiptId === receipt.id).reduce((sum, box) => sum + box.itemCount, 0) }));
   }
 
+  goodsReceipt(id: number) {
+    return this.receipts.findOneBy({ id, userId: currentUserId(), type: GoodsType.Regular });
+  }
+
+  /** Updates the receipt cost (read by expenses, summary, supplier debt, closing) and the source purchase line (read by inventory) together. */
+  setGoodsUnitCost(receipt: GoodsReceiptEntity, unitCost: number) {
+    return this.receipts.manager.transaction(async (m) => {
+      await m.update(GoodsReceiptEntity, { id: receipt.id, userId: currentUserId() }, { unitCost });
+      if (receipt.purchaseId != null)
+        await m.query(
+          `UPDATE "purchase_line" SET "unitCost" = $1 WHERE "purchaseId" = $2 AND "productId" IN (SELECT "productId" FROM "box" WHERE "goodsReceiptId" = $3)`,
+          [unitCost, receipt.purchaseId, receipt.id],
+        );
+    });
+  }
+
   findSeason(id: number) {
     return this.seasons.findOneBy({ id, userId: currentUserId() });
   }
