@@ -70,6 +70,7 @@ export function useOrders(seasonId: number) {
 
   return {
     orders: data, error, actionError,
+    reload: () => setReloadKey((k) => k + 1),
     markPickedUp: (saleId: number) => runAndReload(() => markOrderPickedUp(saleId)),
     activate: (saleId: number) => runAndReload(() => activateOrder(saleId)),
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
