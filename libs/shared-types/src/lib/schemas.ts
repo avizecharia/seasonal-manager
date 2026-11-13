@@ -88,6 +88,8 @@ export const approveClosingSchema = Joi.object<ApproveClosingInput>({
 
 export const updateProductSchema = Joi.object<UpdateProductInput>({
   carryOver: Joi.boolean().required(),
+  basePrice: Joi.number().min(0).max(1_000_000),
+  purchaseCost: Joi.number().min(0).max(1_000_000).allow(null),
 });
 
 export const createSupplierSchema = Joi.object<CreateSupplierInput>({
@@ -154,6 +156,7 @@ export const createProductSchema = Joi.object<CreateProductInput>({
   grade: Joi.string().trim().max(100),
   carryOver: Joi.boolean().default(true),
   basePrice: Joi.number().min(0).max(1_000_000).required(),
+  purchaseCost: Joi.number().min(0).max(1_000_000),
 });
 
 export const JOI_OPTIONS: Joi.ValidationOptions = { abortEarly: false, convert: false, stripUnknown: true };
@@ -164,7 +167,8 @@ const FIELD_MESSAGES: Record<string, string> = {
   species: 'קטגוריה חייבת להיות עד 100 תווים',
   grade: 'דרגה חייבת להיות עד 100 תווים',
   carryOver: 'חובה לסמן אם המוצר עובר לעונה הבא',
-  basePrice: 'מחיר בסיס חייב להיות מספר חיובי',
+  basePrice: 'מחיר מכירה חייב להיות מספר חיובי',
+  purchaseCost: 'עלות קנייה חייבת להיות מספר חיובי',
   phone: 'מספר טלפון לא תקין',
   email: 'אימייל לא תקין',
   supplierId: 'חובה לבחור ספק',

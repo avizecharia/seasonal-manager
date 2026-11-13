@@ -103,6 +103,7 @@ export interface Product {
   grade?: string;
   carryOver: boolean;
   basePrice: number;
+  purchaseCost?: number | null;
 }
 
 export interface ProductRow extends Product {
@@ -117,6 +118,7 @@ export interface CreateProductInput {
   grade?: string;
   carryOver?: boolean;
   basePrice: number;
+  purchaseCost?: number | null;
 }
 
 export interface Box {
@@ -336,6 +338,7 @@ export interface InventoryRow {
   gradeLabel?: string;
   itemCount: number;
   unitPrice: number;
+  lastPurchaseCost?: number | null;
   goodsType: GoodsType;
   supplierName: string;
 }
@@ -503,6 +506,8 @@ export interface SeasonSummary {
 
 export interface UpdateProductInput {
   carryOver: boolean;
+  basePrice?: number;
+  purchaseCost?: number | null;
 }
 
 export interface ClosingItem {

@@ -41,7 +41,10 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
         <input type="checkbox" checked={values.carryOver} onChange={(e) => setField('carryOver', e.target.checked)} />
         <span className="help" title="מסמן אם מלאי שנשאר מהמוצר הזה עובר לעונה הבא בסגירת עונה. מוצר שלא מסומן נגרס בסגירה.">?</span>
       </label>
-      <label>מחיר ליחידה (₪)
+      <label>עלות קנייה (₪) (לא חובה)
+        <input inputMode="decimal" value={values.purchaseCost} onChange={(e) => setField('purchaseCost', e.target.value)} />
+      </label>
+      <label>מחיר מכירה (₪)
         <input inputMode="decimal" value={values.basePrice} onChange={(e) => setField('basePrice', e.target.value)} />
       </label>
       {errors.length > 0 && <ul className="errors" role="alert">{errors.map((message) => <li key={message}>{message}</li>)}</ul>}

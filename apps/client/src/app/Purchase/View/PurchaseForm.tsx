@@ -33,7 +33,7 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
             selectedKey={l.productId}
             getKey={(p) => p.id}
             getLabel={productLabel}
-            onSelect={(p) => setLine(i, { productId: String(p.id) })}
+            onSelect={(p) => setLine(i, { productId: String(p.id), unitCost: p.purchaseCost != null ? String(p.purchaseCost) : '' })}
             onClear={() => setLine(i, { productId: '' })}
           />
           <input aria-label={`מספר קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={l.boxCount} onChange={(e) => setLine(i, { boxCount: e.target.value })} />
@@ -70,4 +70,4 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'שמור רכישה'}</button>
     </form>
   );
-}
+      }

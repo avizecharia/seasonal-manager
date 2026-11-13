@@ -11,6 +11,7 @@ export const toProductRow = (product: ProductEntity): ProductRow => ({
   grade: product.grade ?? undefined,
   carryOver: product.carryOver,
   basePrice: product.basePrice,
+  purchaseCost: product.purchaseCost ?? null,
 });
 
 const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
@@ -23,4 +24,3 @@ export const toProductBuyers = (product: ProductEntity, seasonName: string, buye
   totalAmount: roundToAgorot(buyers.reduce((sum, b) => sum + b.amount, 0)),
   buyers: buyers.map((b) => ({ ...b, amount: roundToAgorot(b.amount) })),
 });
-

@@ -1,8 +1,8 @@
 import { gradeLabel, InventoryRow, ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../entities/entities';
 
-export function toInventoryRows(boxes: BoxEntity[], soldBoxIds: Set<number>): InventoryRow[] {
-  return boxes.filter((box) => !soldBoxIds.has(box.id) && !box.closedAs).map(toInventoryRow);
+export function toInventoryRows(boxes: BoxEntity[], soldBoxIds: Set<number>, costByProduct?: Map<number, number>): InventoryRow[] {
+  return boxes.filter((box) => !soldBoxIds.has(box.id) && !box.closedAs).map((box) => toInventoryRow(box, costByProduct));
 }
 
 export function toAvailabilityRows(boxes: BoxEntity[], soldBoxIds: Set<number>, reserved: SaleEntity[]): ProductAvailabilityRow[] {
@@ -26,15 +26,15 @@ export function toAvailabilityRows(boxes: BoxEntity[], soldBoxIds: Set<number>, 
   }));
 }
 
-function toInventoryRow(box: BoxEntity): InventoryRow {
+function toInventoryRow(box: BoxEntity, costByProduct?: Map<number, number>): InventoryRow {
   return {
     boxId: box.id,
     productName: box.product.name,
     gradeLabel: box.product.grade ? gradeLabel(box.product.grade) : undefined,
     itemCount: box.itemCount,
     unitPrice: box.product.basePrice,
+    lastPurchaseCost: costByProduct?.get(box.productId) ?? null,
     goodsType: box.goodsReceipt.type,
     supplierName: box.goodsReceipt.supplier.name,
   };
 }
-

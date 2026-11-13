@@ -4,7 +4,7 @@ import { PurchaseForm } from './PurchaseForm';
 const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
 const suppliers = [{ id: 1, name: 'ספק א' }];
 const products = [
-  { id: 3, name: 'אתרוג', grade: 'a', supplierId: 1, basePrice: 50 },
+  { id: 3, name: 'אתרוג', grade: 'a', supplierId: 1, basePrice: 50, purchaseCost: 17.5 },
   { id: 4, name: 'לולב', grade: null, supplierId: 1, basePrice: 30 },
 ];
 
@@ -41,6 +41,28 @@ describe('PurchaseForm', () => {
       lines: [{ productId: 3, boxCount: 2, itemsPerBox: 10, unitCost: 12 }],
     });
     expect((sent as Record<string, unknown>)['unitCost']).toBeUndefined();
+  });
+
+  it('בחירת מוצר עם עלות קנייה ממלאת את עלות היחידה והיא ניתנת לעריכה', async () => {
+    mockFetch(vi.fn(() => new Response('{}')));
+    render(<PurchaseForm season={season} onCreated={() => undefined} />);
+    await pick('ספק', 'ספק א');
+    await pick('מוצר בשורה 1', /אתרוג/);
+    const cost = screen.getByLabelText('עלות יחידה בשורה 1') as HTMLInputElement;
+    expect(cost.value).toBe('17.5');
+    fireEvent.change(cost, { target: { value: '20' } });
+    expect(cost.value).toBe('20');
+  });
+
+  it('מוצר בלי עלות קנייה מנקה את שדה העלות', async () => {
+    mockFetch(vi.fn(() => new Response('{}')));
+    render(<PurchaseForm season={season} onCreated={() => undefined} />);
+    await pick('ספק', 'ספק א');
+    await pick('מוצר בשורה 1', /אתרוג/);
+    expect((screen.getByLabelText('עלות יחידה בשורה 1') as HTMLInputElement).value).toBe('17.5');
+    fireEvent.change(screen.getByLabelText('מוצר בשורה 1'), { target: { value: '' } });
+    await pick('מוצר בשורה 1', /לולב/);
+    expect((screen.getByLabelText('עלות יחידה בשורה 1') as HTMLInputElement).value).toBe('');
   });
 
   it('בחירה חוזרת באותו מוצר בשורה אחרת נחסמת עם הודעה', async () => {

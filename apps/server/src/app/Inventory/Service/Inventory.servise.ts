@@ -17,8 +17,11 @@ export class InventoryService {
   }
 
   async list(seasonId: number): Promise<InventoryRow[]> {
-    const [boxes, soldBoxIds] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.soldBoxIds(seasonId)]);
-    return toInventoryRows(boxes, soldBoxIds);
+    const [boxes, soldBoxIds, costByProduct] = await Promise.all([
+      this.dal.findBySeason(seasonId),
+      this.dal.soldBoxIds(seasonId),
+      this.dal.latestPurchaseCosts(seasonId),
+    ]);
+    return toInventoryRows(boxes, soldBoxIds, costByProduct);
   }
 }
-
