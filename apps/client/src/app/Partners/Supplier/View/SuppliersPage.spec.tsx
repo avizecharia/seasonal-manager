@@ -10,6 +10,11 @@ function mockFetch(post: (body: unknown) => Response) {
     init?.method === 'POST' ? post(JSON.parse(String(init.body))) : new Response(JSON.stringify(settlements))) as unknown as typeof fetch;
 }
 
+async function openPaymentModal() {
+  fireEvent.click(await screen.findByRole('button', { name: '+ תשלום לספק' }));
+  await screen.findByRole('dialog', { name: 'תשלום לספק' });
+}
+
 describe('SuppliersPage', () => {
   it('מציג חוב, יתרה ורווח לכל ספק', async () => {
     mockFetch(() => new Response('{}'));
@@ -19,10 +24,21 @@ describe('SuppliersPage', () => {
     expect(screen.getAllByText(/1,500/).length).toBeGreaterThan(0);
   });
 
+  it('טופס התשלום לספק סגור כברירת מחדל ונפתח בלחיצה על כפתור', async () => {
+    mockFetch(() => new Response('{}'));
+    render(<SuppliersPage />);
+    await screen.findAllByText('מטעי הגליל');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('שמור תשלום לספק')).toBeNull();
+    await openPaymentModal();
+    expect(screen.getByText('שמור תשלום לספק')).toBeTruthy();
+  });
+
   it('תשלום בלי ספק נדחה בלקוח', async () => {
     const post = vi.fn((_: unknown) => new Response('{}'));
     mockFetch(post);
     render(<SuppliersPage />);
+    await openPaymentModal();
     fireEvent.click(await screen.findByText('שמור תשלום לספק'));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
@@ -59,6 +75,7 @@ describe('SuppliersPage', () => {
     let sent: unknown;
     mockFetch((b) => { sent = b; return new Response(JSON.stringify({ id: 1 }), { status: 201 }); });
     render(<SuppliersPage />);
+    await openPaymentModal();
     fireEvent.focus(await screen.findByLabelText('ספק'));
     fireEvent.mouseDown(await screen.findByRole('option', { name: 'מטעי הגליל' }));
     fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '250' } });

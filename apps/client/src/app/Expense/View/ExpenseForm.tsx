@@ -4,7 +4,6 @@ export function ExpenseForm({ seasonId, onCreated }: { seasonId: number; onCreat
   const { values, errors, saving, setField, submit } = useExpenseForm(seasonId, onCreated);
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h3>הוצאה חדשה</h3>
       <label>תיאור
         <input value={values.description} onChange={(e) => setField('description', e.target.value)} />
       </label>

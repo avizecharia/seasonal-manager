@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CUSTOMER_TYPE_LABELS, CustomerType, Season } from '@seasonal-manager/shared-types';
-import { ComboBox } from '@seasonal-manager/client-utils';
+import { ComboBox, EntityCreateFlow } from '@seasonal-manager/client-utils';
 import { useCustomerPurchases, useCustomerReport, useCustomers } from '../Control/Customer.controll';
 import { CUSTOMER_TYPES, filterByType } from '../Helpers/Customer.helpers';
 import { CustomerForm } from './CustomerForm';
@@ -14,7 +14,14 @@ export function CustomersPage({ season }: { season: Season }) {
   const [typeFilter, setTypeFilter] = useState<CustomerType | ''>('');
   return (
     <section>
-      <h2>לקוחות</h2>
+      <EntityCreateFlow
+        heading="לקוחות"
+        addLabel="+ לקוח חדש"
+        modalTitle="לקוח חדש"
+        savedNotice="הלקוח נשמר בהצלחה ומופיע ברשימה"
+        onCreated={reload}
+        renderForm={(onCreated) => <CustomerForm onCreated={onCreated} />}
+      />
       <ComboBox
         label="סינון לפי סוג"
         placeholder="כל הסוגים"
@@ -32,8 +39,6 @@ export function CustomersPage({ season }: { season: Season }) {
       {purchases.report && <CustomerReportPanel report={purchases.report} onClose={purchases.close} />}
       {customerReport.isOpen && customerReport.error && <div className="status error">שגיאה בטעינת הדו"ח</div>}
       {customerReport.report && <CustomerReportPanel report={customerReport.report} onClose={customerReport.close} />}
-      <CustomerForm onCreated={reload} />
     </section>
   );
 }
-

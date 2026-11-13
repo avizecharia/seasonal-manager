@@ -15,6 +15,11 @@ function mockFetch(post: (body: unknown) => Response) {
   }) as unknown as typeof fetch;
 }
 
+async function openForm() {
+  fireEvent.click(await screen.findByRole('button', { name: '+ תשלום חדש' }));
+  await screen.findByRole('dialog', { name: 'תשלום חדש' });
+}
+
 async function pickCustomer() {
   fireEvent.focus(await screen.findByLabelText('לקוח'));
   fireEvent.mouseDown(await screen.findByRole('option', { name: 'לקוח בדיקה' }));
@@ -31,8 +36,19 @@ describe('PaymentsPage', () => {
   it('מציג הנחיה להוספת לקוח כשאין לקוחות', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
     render(<MemoryRouter><PaymentsPage /></MemoryRouter>);
+    await openForm();
     expect(await screen.findByText(/עוד אין לקוחות/)).toBeTruthy();
     expect(screen.getByText('הוסף לקוח ראשון')).toBeTruthy();
+  });
+
+  it('טופס התשלום סגור כברירת מחדל ונפתח בלחיצה על כפתור', async () => {
+    mockFetch(() => new Response('{}'));
+    render(<PaymentsPage />);
+    await screen.findAllByText('מזומן');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('שמור תשלום')).toBeNull();
+    await openForm();
+    expect(screen.getByText('שמור תשלום')).toBeTruthy();
   });
 
   it('מציג צ׳ק דחוי שטרם נפרע ותשלום רגיל', async () => {
@@ -60,6 +76,7 @@ describe('PaymentsPage', () => {
     const post = vi.fn((_: unknown) => new Response('{}'));
     mockFetch(post);
     render(<PaymentsPage />);
+    await openForm();
     fireEvent.click(await screen.findByText('שמור תשלום'));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
@@ -69,12 +86,16 @@ describe('PaymentsPage', () => {
     const sent: unknown[] = [];
     mockFetch((b) => { sent.push(b); return new Response(JSON.stringify(existing[0]), { status: 201 }); });
     render(<PaymentsPage />);
+    await openForm();
     await pickCustomer();
     fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '300' } });
     fireEvent.change(screen.getByLabelText('תאריך קבלה'), { target: { value: '2026-11-11' } });
     fireEvent.click(screen.getByText('שמור תשלום'));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({ customerId: 4, method: 'cash', amount: 300, paidAt: '2026-11-11' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openForm();
+    await pickCustomer();
     fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '120' } });
     await pickMethod("צ'ק");
     fireEvent.click(screen.getByLabelText(/צ'ק דחוי \(עם/));
@@ -88,6 +109,7 @@ describe('PaymentsPage', () => {
     const sent: unknown[] = [];
     mockFetch((b) => { sent.push(b); return new Response(JSON.stringify(existing[1]), { status: 201 }); });
     render(<PaymentsPage />);
+    await openForm();
     await pickCustomer();
     expect(screen.queryByLabelText(/צ'ק דחוי \(עם/)).toBeNull();
     await pickMethod('העברה בנקאית');
@@ -105,4 +127,3 @@ describe('PaymentsPage', () => {
     expect((await screen.findAllByText('מזומן')).length).toBeGreaterThan(0);
   });
 });
-

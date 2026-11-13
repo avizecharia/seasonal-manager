@@ -14,7 +14,6 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
 
   return (
     <form className="form" onSubmit={submit} noValidate>
-      <h3>מוצר חדש</h3>
       <ComboBox
         label="ספק (המוצר שייך לספק אחד בלבד)"
         placeholder="הקלד שם או בחר ספק..."

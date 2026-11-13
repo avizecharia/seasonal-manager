@@ -12,6 +12,11 @@ function mockFetch(post: (body: unknown) => Response) {
   }) as unknown as typeof fetch;
 }
 
+async function openForm() {
+  fireEvent.click(await screen.findByRole('button', { name: '+ מוצר חדש' }));
+  await screen.findByRole('dialog', { name: 'מוצר חדש' });
+}
+
 describe('ProductsPage', () => {
   it('מציג מוצרים עם הספק שלהם', async () => {
     mockFetch(() => new Response('{}'));
@@ -31,10 +36,21 @@ describe('ProductsPage', () => {
     await waitFor(() => expect(calls).toEqual([{ url: '/api/products/3', body: { carryOver: true } }]));
   });
 
+  it('טופס המוצר סגור כברירת מחדל ונפתח בלחיצה על כפתור', async () => {
+    mockFetch(() => new Response('{}'));
+    render(<ProductsPage season={season} />);
+    await screen.findAllByText('לולב');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('הוסף מוצר')).toBeNull();
+    await openForm();
+    expect(screen.getByText('הוסף מוצר')).toBeTruthy();
+  });
+
   it('מוצר בלי ספק נדחה בלקוח ולא נשלח', async () => {
     const post = vi.fn(() => new Response('{}'));
     mockFetch(post);
     render(<ProductsPage season={season} />);
+    await openForm();
     fireEvent.change(await screen.findByLabelText('שם המוצר'), { target: { value: 'מוצר חדש' } });
     fireEvent.change(screen.getByLabelText(/מחיר מכירה/), { target: { value: '10' } });
     fireEvent.click(screen.getByText('הוסף מוצר'));
@@ -46,6 +62,7 @@ describe('ProductsPage', () => {
     const post = vi.fn(() => new Response(JSON.stringify(products[0]), { status: 201 }));
     mockFetch(post);
     render(<ProductsPage season={season} />);
+    await openForm();
     fireEvent.focus(await screen.findByLabelText(/ספק \(/));
     fireEvent.mouseDown(await screen.findByRole('option', { name: 'ספק בדיקה' }));
     fireEvent.change(screen.getByLabelText('שם המוצר'), { target: { value: 'מוצר חדש' } });
