@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { ExpensesPage } from './ExpensesPage';
 import { AlertsBanner } from '../../Shared/Components/AlertsBanner';
 
@@ -68,6 +69,41 @@ describe('ExpensesPage', () => {
   });
 });
 
+describe('ExpensesPage - עריכה', () => {
+  it('לחיצה על הוצאה ידנית פותחת פופאפ עריכה ושמירה שולחת PATCH', async () => {
+    const calls: { url: string; method?: string; body: unknown }[] = [];
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (init?.method === 'PATCH') { calls.push({ url: u, method: 'PATCH', body: JSON.parse(String(init.body)) }); return new Response('{}'); }
+      if (u.includes('carry-over')) return new Response(JSON.stringify({ items: [] }));
+      if (u.includes('reminders')) return new Response('[]');
+      return new Response(JSON.stringify([{ id: 5, seasonId: 2, description: 'חשמל', amount: 80, spentAt: '2026-03-02' }]));
+    }) as unknown as typeof fetch;
+    render(<MemoryRouter><ExpensesPage season={season} /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByText('חשמל'))[0]);
+    expect(await screen.findByRole('dialog', { name: 'עריכת הוצאה' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '95' } });
+    fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));
+    await waitFor(() => expect(calls).toEqual([{ url: '/api/expenses/5', method: 'PATCH', body: { description: 'חשמל', amount: 95, spentAt: '2026-03-02' } }]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('status').textContent).toContain('ההוצאה עודכנה בהצלחה');
+  });
+
+  it('הוצאת סחורה נפתחת לקריאה בלבד עם קישור לרכישות', async () => {
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      const u = String(url);
+      if (u.includes('carry-over')) return new Response(JSON.stringify({ items: [] }));
+      if (u.includes('reminders')) return new Response('[]');
+      return new Response(JSON.stringify([{ id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 200, spentAt: '2026-11-12', kind: 'goods', purchaseId: 9 }]));
+    }) as unknown as typeof fetch;
+    render(<MemoryRouter><ExpensesPage season={season} /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByText('סחורה מספק Test'))[0]);
+    expect(await screen.findByRole('dialog', { name: 'פרטי הוצאת סחורה' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'שמור שינויים' })).toBeNull();
+    expect(screen.getByText('לרכישות').closest('a')?.getAttribute('href')).toBe('/season/2/purchases');
+  });
+});
+
 describe('AlertsBanner', () => {
   it('מציג התראה על צ׳ק שמגיע זמן פירעונו ועל הוצאה חוזרת קרובה', async () => {
     mockFetch(() => new Response('{}'));
@@ -83,3 +119,4 @@ describe('AlertsBanner', () => {
     expect(container.querySelector('.alerts')).toBeNull();
   });
 });
+
