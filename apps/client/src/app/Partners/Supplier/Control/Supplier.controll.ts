@@ -2,7 +2,7 @@ import { useReloadable } from '@seasonal-manager/client-utils';
 import { useEntityForm } from '@seasonal-manager/client-utils';
 
 import { validateSupplierInput, validateSupplierPaymentInput } from '@seasonal-manager/shared-types';
-import { createSupplierPayment } from '../../Payment/Service/Payment.servise';
+import { createSupplierPayment } from '../../../Payment/Service/Payment.servise';
 
 import { emptySupplierForm, emptySupplierPaymentForm, supplierFormToInput, supplierPaymentToInput } from '../Helpers/Supplier.helpers';
 import { createSupplier, fetchSettlements } from '../Service/Supplier.servise';
@@ -34,3 +34,4 @@ export function useSupplierPaymentForm(onCreated: () => void) {
 
   return { values, errors, saving, setField, submit };
 }
+
