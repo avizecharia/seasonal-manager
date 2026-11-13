@@ -460,6 +460,12 @@ export interface ExpenseRow {
   carriedFromId?: number;
   kind?: 'goods';
   purchaseId?: number;
+  unitCost?: number;
+  itemCount?: number;
+}
+
+export interface UpdateGoodsCostInput {
+  unitCost: number;
 }
 
 export interface UpdateExpenseInput {
