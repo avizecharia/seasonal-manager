@@ -4,7 +4,7 @@ import { formatMoney } from '@seasonal-manager/client-utils';
 import { useSaleForm } from '../Control/Sale.controll';
 import { lastCostOf, saleTotal, stockGroupLabel } from '../Helpers/Sale.helpers';
 import { MissingPrereq } from '@seasonal-manager/client-utils';
-import { CUSTOMERS_PATH } from '../../Customer/Route/Customer.route';
+import { CUSTOMERS_PATH } from '../../../Partners/Customer/Route/Customer.route';
 import { PURCHASES_PATH } from '../../Purchase/Route/Purchase.route';
 
 export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: CreatedSale) => void }) {
@@ -77,3 +77,4 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
     </form>
   );
 }
+
