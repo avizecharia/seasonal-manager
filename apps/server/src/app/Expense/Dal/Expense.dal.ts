@@ -65,6 +65,14 @@ export class ExpenseDal {
     return this.expenses.findOneByOrFail({ id, userId: currentUserId() });
   }
 
+  deleteById(id: number) {
+    return this.expenses.delete({ id, userId: currentUserId() });
+  }
+
+  setReceiptNotes(id: number, notes: string | null) {
+    return this.receipts.update({ id, userId: currentUserId() }, { notes });
+  }
+
   update(id: number, record: Partial<ExpenseEntity>) {
     return this.expenses.update({ id, userId: currentUserId() }, record);
   }
