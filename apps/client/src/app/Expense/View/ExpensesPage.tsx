@@ -28,9 +28,9 @@ export function ExpensesPage({ season }: { season: Season }) {
       {proposal && <CarryOverPanel key={proposal.items.length} seasonId={season.id} proposal={proposal} onApproved={reload} />}
       {expenses && <ExpenseTable expenses={expenses} onSelect={(e) => { setSaved(false); setSelected(e); }} />}
       {selected && (
-        <Modal title={selected.kind === 'goods' ? 'פרטי הוצאת סחורה' : 'עריכת הוצאה'} onClose={() => setSelected(null)}>
+        <Modal title={selected.kind === 'goods' ? 'עריכת הוצאת סחורה' : 'עריכת הוצאה'} onClose={() => setSelected(null)}>
           {selected.kind === 'goods'
-            ? <GoodsExpenseDetails expense={selected} seasonId={season.id} />
+            ? <GoodsExpenseDetails expense={selected} seasonId={season.id} onSaved={() => { setSelected(null); setSaved(true); reload(); }} />
             : <ExpenseEditForm expense={selected} onSaved={() => { setSelected(null); setSaved(true); reload(); }} />}
         </Modal>
       )}
