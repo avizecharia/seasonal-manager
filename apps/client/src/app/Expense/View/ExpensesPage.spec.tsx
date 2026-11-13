@@ -22,6 +22,11 @@ function mockFetch(post: (url: string, body: unknown) => Response) {
   }) as unknown as typeof fetch;
 }
 
+async function openForm() {
+  fireEvent.click(await screen.findByRole('button', { name: '+ הוצאה חדשה' }));
+  await screen.findByRole('dialog', { name: 'הוצאה חדשה' });
+}
+
 describe('ExpensesPage', () => {
   it('מציע העברה, ושום דבר לא נשלח עד אישור; נשלחות רק ההוצאות שסומנו', async () => {
     const sent: { url: string; body: unknown }[] = [];
@@ -36,10 +41,21 @@ describe('ExpensesPage', () => {
     expect(sent[0]).toEqual({ url: '/api/expenses/carry-over', body: { seasonId: 2, sourceIds: [7] } });
   });
 
+  it('טופס ההוצאה סגור כברירת מחדל ונפתח בלחיצה על כפתור', async () => {
+    mockFetch(() => new Response('{}'));
+    render(<ExpensesPage season={season} />);
+    await screen.findByText(/אשר והעבר/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('הוסף הוצאה')).toBeNull();
+    await openForm();
+    expect(screen.getByText('הוסף הוצאה')).toBeTruthy();
+  });
+
   it('הוצאה בלי תיאור נדחית בלקוח, ותקינה נשלחת', async () => {
     const sent: unknown[] = [];
     mockFetch((_u, body) => { sent.push(body); return new Response('{}', { status: 201 }); });
     render(<ExpensesPage season={season} />);
+    await openForm();
     fireEvent.click(await screen.findByText('הוסף הוצאה'));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(sent).toEqual([]);
