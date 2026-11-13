@@ -21,6 +21,8 @@ export function toCustomerWithBalance(
     phone: customer.phone ?? undefined,
     email: customer.email ?? undefined,
     type: customer.type ?? undefined,
+    notes: customer.notes ?? null,
+    archivedAt: customer.archivedAt ? customer.archivedAt.toISOString() : null,
     balance: roundToAgorot(totalOf(salesTotals) - totalOf(paymentsTotals)),
     pendingChecks: roundToAgorot(totalOf(pendingChecksTotals)),
   };
