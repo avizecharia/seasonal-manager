@@ -74,4 +74,4 @@ export function ExpensesPage({ season }: { season: Season }) {
       )}
     </section>
   );
-              }
+}
