@@ -1,5 +1,5 @@
-import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow } from '@seasonal-manager/shared-types';
-import { getJson, postJson } from '@seasonal-manager/client-utils';
+import { ApproveCarryOverInput, CreateExpenseInput, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput } from '@seasonal-manager/shared-types';
+import { getJson, patchJson, postJson } from '@seasonal-manager/client-utils';
 
 export const getExpenses = (seasonId: number) => getJson<ExpenseRow[]>(`/api/expenses?seasonId=${seasonId}`);
 
@@ -9,5 +9,8 @@ export const getExpenseReminders = (seasonId: number) => getJson<ExpenseReminder
 
 export const postExpense = (input: CreateExpenseInput) => postJson<ExpenseRow>('/api/expenses', input);
 
+export const patchExpense = (id: number, input: UpdateExpenseInput) => patchJson<ExpenseRow>(`/api/expenses/${id}`, input);
+
 export const postCarryOver = (input: ApproveCarryOverInput) => postJson<ExpenseRow[]>('/api/expenses/carry-over', input);
+
 
