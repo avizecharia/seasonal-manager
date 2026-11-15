@@ -79,6 +79,7 @@ export function ComboBox<T>({ label, ariaLabel, selectedKey, onClear, placeholde
         placeholder={placeholder}
         value={text}
         onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onChange={(e) => {
           userEdited.current = true;
