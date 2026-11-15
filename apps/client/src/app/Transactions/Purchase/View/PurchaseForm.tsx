@@ -1,5 +1,5 @@
 import { GoodsType, PurchaseStatus, Season } from '@seasonal-manager/shared-types';
-import { ComboBox } from '@seasonal-manager/client-utils';
+import { ComboBox, TrashIcon } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../../Product/Helpers/Product.helpers';
 import { usePurchaseForm } from '../Control/Purchase.controll';
 
@@ -44,7 +44,7 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
               <input aria-label={`עלות יחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="עלות יחידה (₪)" value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} />
             </label>
           )}
-          {values.lines.length > 1 && <button type="button" className="link" onClick={() => removeLine(i)}>הסר</button>}
+          {values.lines.length > 1 && <button type="button" className="link icon-action" aria-label="הסר" title="הסר" onClick={() => removeLine(i)}><TrashIcon /></button>}
         </div>
       ))}
       <button type="button" className="secondary" onClick={() => addLine()}>+ הוסף שורה</button>
