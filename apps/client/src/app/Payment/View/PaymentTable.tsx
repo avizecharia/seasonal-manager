@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PAYMENT_METHOD_LABELS, PaymentDirection, PaymentMethod, PaymentRow } from '@seasonal-manager/shared-types';
 import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { ActionButton } from '@seasonal-manager/client-utils';
 import { EntityDetailsFlow } from '@seasonal-manager/client-utils';
 import { formatDate } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
@@ -25,7 +26,7 @@ const paymentColumns = (onRedeem: (id: number) => void): Column<PaymentRow>[] =>
   {
     key: 'redeem',
     header: 'פעולה',
-    render: (p) => (p.pending ? <button type="button" className="secondary" onClick={(e) => { e.stopPropagation(); onRedeem(p.id); }}>סמן כנפרע</button> : '-'),
+    render: (p) => (p.pending ? <ActionButton className="secondary" stopPropagation action={() => onRedeem(p.id)} successMessage="הצ'ק סומן כנפרע">סמן כנפרע</ActionButton> : '-'),
   },
 ];
 
@@ -52,7 +53,7 @@ export function PaymentTable({ payments, onRedeem, onChanged }: { payments: Paym
           }
           notes={{ value: selected.notes, save: (notes) => savePaymentNotes(selected.id, notes), onSaved: onChanged }}
           actions={
-            selected.pending ? <button type="button" className="secondary" onClick={() => { onRedeem(selected.id); close(); }}>סמן כנפרע</button> : undefined
+            selected.pending ? <ActionButton className="secondary" action={async () => { await onRedeem(selected.id); close(); }} successMessage="הצ'ק סומן כנפרע">סמן כנפרע</ActionButton> : undefined
           }
         />
       )}

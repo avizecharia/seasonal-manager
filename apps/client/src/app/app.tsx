@@ -1,3 +1,4 @@
+import { NoticeHost } from '@seasonal-manager/client-utils';
 import { ReactNode, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { AuthUser, Season } from '@seasonal-manager/shared-types';
@@ -38,6 +39,7 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
 
   return (
     <>
+      <NoticeHost />
       <header className="app-header">
         <span>ניהול עסק</span>
         <span className="current-season">
