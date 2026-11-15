@@ -10,6 +10,7 @@ export const toPaymentRow = (payment: PaymentEntity, today: string): PaymentRow 
   customerId: (payment.customerId ?? 0) as number,
   customerName: payment.customer?.name ?? '',
   direction: payment.direction,
+  partyId: ((payment.direction === PaymentDirection.ToSupplier ? payment.supplierId : payment.customerId) ?? 0) as number,
   partyName: (payment.direction === PaymentDirection.ToSupplier ? payment.supplier?.name : payment.customer?.name) ?? '',
   method: payment.method,
   amount: payment.amount,
