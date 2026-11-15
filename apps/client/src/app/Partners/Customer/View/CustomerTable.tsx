@@ -1,5 +1,5 @@
 import { CUSTOMER_TYPE_LABELS, CustomerWithBalance } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { Column, DataTable, PencilIcon } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
 
 const customerColumns = (onSelect: (customer: CustomerWithBalance) => void): Column<CustomerWithBalance>[] => [
@@ -25,7 +25,7 @@ const customerColumns = (onSelect: (customer: CustomerWithBalance) => void): Col
     header: 'פרטים',
     badge: true,
     render: (c) => (
-      <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSelect(c); }}>פרטים ועריכה</button>
+      <button type="button" className="secondary icon-action" aria-label="פרטים ועריכה" title="פרטים ועריכה" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSelect(c); }}><PencilIcon /></button>
     ),
   },
 ];
