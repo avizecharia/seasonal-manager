@@ -7,7 +7,7 @@ import { CustomerEditForm } from './CustomerEditForm';
  * Unified customer popup: all details, related actions (season purchases / last-season report),
  * edit inside the same popup, notes, and a separate confirmed delete-or-archive flow.
  */
-export function CustomerDetails({ customer, onClose, onChanged, onDeleted, onEdited, onReport, onPurchases }: {
+export function CustomerDetails({ customer, onClose, onChanged, onDeleted, onEdited, onReport, onPurchases, onPay }: {
   customer: CustomerWithBalance;
   onClose: () => void;
   onChanged: () => void;
@@ -15,6 +15,7 @@ export function CustomerDetails({ customer, onClose, onChanged, onDeleted, onEdi
   onEdited?: () => void;
   onReport: (customerId: number) => void;
   onPurchases: (customerId: number) => void;
+  onPay?: (customerId: number) => void;
 }) {
   const archived = !!customer.archivedAt;
   const restore = async () => {
@@ -51,6 +52,7 @@ export function CustomerDetails({ customer, onClose, onChanged, onDeleted, onEdi
       notes={{ value: customer.notes, save: (notes) => saveCustomerNotes(customer.id, notes), onSaved: onChanged }}
       actions={
         <>
+          {onPay && !archived && <button type="button" className="secondary" onClick={() => { onClose(); onPay(customer.id); }}>קבלת תשלום</button>}
           <button type="button" className="secondary" onClick={() => { onClose(); onPurchases(customer.id); }}>רכישות העונה</button>
           <button type="button" className="secondary" onClick={() => { onClose(); onReport(customer.id); }}>דו״ח עונה קודמת</button>
           {archived && <button type="button" className="secondary" onClick={restore}>שחזר מהארכיון</button>}
