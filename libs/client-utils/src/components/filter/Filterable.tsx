@@ -14,13 +14,17 @@ export function Filterable<T>({ rows, fields, children }: {
 }) {
   const [values, setValues] = useState<FilterValues>({});
   const active = hasActiveFilters(values);
+  const resolved = useMemo(
+    () => fields.map((f) => (f.kind === 'select' && typeof f.options === 'function' ? { ...f, options: f.options(rows) } : f)),
+    [fields, rows],
+  );
   const filtered = useMemo(() => filterRows(rows, fields, values), [rows, fields, values]);
   const reset = () => setValues({});
   return (
     <>
       {rows.length > 0 && (
         <FilterBar
-          fields={fields}
+          fields={resolved}
           values={values}
           onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
           onReset={reset}
