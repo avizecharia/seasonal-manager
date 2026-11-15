@@ -46,6 +46,12 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
         <span>ניהול עסק</span>
         <span className="current-season">
           <span className="user-email">{user.email}</span>
+          {season && <span className="season-name">{season.name}</span>}
+          {season && (
+            <IconButton label="החלף עונה" onClick={() => pick(null)}>
+              <svg {...iconProps}><path d="M17 3l4 4-4 4" /><path d="M3 7h18" /><path d="M7 21l-4-4 4-4" /><path d="M21 17H3" /></svg>
+            </IconButton>
+          )}
           {season && (
             <IconButton label="גיבוי" onClick={() => downloadBackup().catch(() => setNotice('שגיאה בהורדת הגיבוי'))}>
               <svg {...iconProps}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg>
@@ -55,14 +61,6 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
             <svg {...iconProps}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>
           </IconButton>
         </span>
-        {season && (
-          <span className="current-season">
-            <span className="season-name">{season.name}</span>
-            <IconButton label="החלף עונה" onClick={() => pick(null)}>
-              <svg {...iconProps}><path d="M17 3l4 4-4 4" /><path d="M3 7h18" /><path d="M7 21l-4-4 4-4" /><path d="M21 17H3" /></svg>
-            </IconButton>
-          </span>
-        )}
       </header>
       {season && (
         <nav className="tabs">
