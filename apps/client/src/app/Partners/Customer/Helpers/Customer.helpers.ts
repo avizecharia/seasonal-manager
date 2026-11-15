@@ -1,4 +1,5 @@
 import { CUSTOMER_TYPE_LABELS, CreateCustomerInput, CustomerType, UpdateCustomerInput } from '@seasonal-manager/shared-types';
+import { formatMoney } from '@seasonal-manager/client-utils';
 
 export interface CustomerFormState {
   name: string;
@@ -34,3 +35,7 @@ export function customerEditToInput({ name, phone, email, type }: CustomerFormSt
   };
 }
 
+
+/** Positive balance = charges minus payments still owed by the customer; negative = the customer paid more. */
+export const formatCustomerBalance = (balance: number): string =>
+  balance > 0 ? `נותר לתשלום: ${formatMoney(balance)}` : balance < 0 ? `יתרת זכות: ${formatMoney(-balance)}` : formatMoney(0);
