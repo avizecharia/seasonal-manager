@@ -22,9 +22,6 @@ export function customerFormToInput({ name, phone, email, type }: CustomerFormSt
   };
 }
 
-export const filterByType = <T extends { type?: CustomerType }>(rows: T[], type: CustomerType | '') =>
-  type ? rows.filter((row) => row.type === type) : rows;
-
 /** Edit form sends explicit nulls so cleared fields are actually cleared server-side. */
 export function customerEditToInput({ name, phone, email, type }: CustomerFormState): UpdateCustomerInput {
   const trimmedPhone = phone.trim();
