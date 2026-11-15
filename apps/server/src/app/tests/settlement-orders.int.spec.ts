@@ -342,4 +342,43 @@ d('API מול PostgreSQL', () => {
       expect(bad.status).toBe(400);
     });
   });
+  describe('תיקון טעויות כספיות - ביטול מכירה שסומנה בוצעה', () => {
+    const json = { 'content-type': 'application/json' };
+    const productsStock = async (name: string) => (await inventory(1)).filter((r: { productName: string }) => r.productName === name);
+
+    it('ביטול מכירה שבוצעה מחזיר מלאי, ורק אז אפשר לבטל הגעה; הזמנה שנאספה לא מתבטלת', async () => {
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId: 1, name: 'תיקון כספי', carryOver: false, grade: 'a', basePrice: 50 }) })).json()).id;
+      const { purchase, arriveRes } = await mkArrived(1, 1, 'regular', { unitCost: 20 }, { productId, boxCount: 2, itemsPerBox: 10 });
+      expect(arriveRes.status).toBe(201);
+      const lineId = purchase.lines[0].id;
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח תיקון' }) })).json()).id;
+      const boxes = await productsStock('תיקון כספי');
+      expect(boxes).toHaveLength(2);
+
+      expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[0].boxId }] }) })).status).toBe(201);
+      expect(await productsStock('תיקון כספי')).toHaveLength(1);
+
+      const blocked = await fetch(`${base}/purchases/${purchase.id}/lines/${lineId}/undo-arrival`, { method: 'POST' });
+      expect(blocked.status).toBe(400);
+
+      const sale = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+      expect((await fetch(`${base}/sales/${sale.id}/group`, { method: 'DELETE' })).status).toBe(204);
+      expect(await productsStock('תיקון כספי')).toHaveLength(2);
+
+      const undone = await fetch(`${base}/purchases/${purchase.id}/lines/${lineId}/undo-arrival`, { method: 'POST' });
+      expect(undone.status).toBe(204);
+      expect(await productsStock('תיקון כספי')).toHaveLength(0);
+    });
+
+    it('הזמנה מראש שנאספה אי אפשר לבטל', async () => {
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId: 1, name: 'תיקון נאסף', carryOver: false, grade: 'a', basePrice: 50 }) })).json()).id;
+      await mkArrived(1, 1, 'regular', { unitCost: 20 }, { productId, boxCount: 1, itemsPerBox: 10 });
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח נאסף' }) })).json()).id;
+      const boxes = await productsStock('תיקון נאסף');
+      await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: boxes[0].boxId }] }) });
+      const sale = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+      expect((await fetch(`${base}/sales/${sale.id}/group/pickup`, { method: 'PATCH' })).status).toBe(204);
+      expect((await fetch(`${base}/sales/${sale.id}/group`, { method: 'DELETE' })).status).toBe(400);
+    });
+  });
 });
