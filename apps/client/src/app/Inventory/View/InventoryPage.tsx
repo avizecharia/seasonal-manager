@@ -1,8 +1,17 @@
 import { useState } from 'react';
-import { Season } from '@seasonal-manager/shared-types';
+import { Filterable, FilterField } from '@seasonal-manager/client-utils';
+import { InventoryRow, ProductAvailabilityRow, Season } from '@seasonal-manager/shared-types';
 import { InventoryView } from './InventoryTable';
 import { AvailabilityView } from './AvailabilityTable';
 import { useAvailability, useInventory } from '../Control/Inventory.controll';
+
+const inventoryFilters: FilterField<InventoryRow>[] = [
+  { kind: 'text', key: 'product', label: 'מוצר', placeholder: 'שם מוצר או ספק...', text: (r) => `${r.productName} ${r.supplierName}` },
+];
+
+const availabilityFilters: FilterField<ProductAvailabilityRow>[] = [
+  { kind: 'text', key: 'product', label: 'מוצר', placeholder: 'שם מוצר...', text: (r) => r.productName },
+];
 
 export function InventoryPage({ season }: { season: Season }) {
   const [byProduct, setByProduct] = useState(false);
@@ -19,8 +28,16 @@ export function InventoryPage({ season }: { season: Season }) {
       </div>
       {activeError && <div className="status error">שגיאה בטעינת המלאי</div>}
       {!activeError && activeRows === null && <div className="status">טוען...</div>}
-      {!byProduct && rows && <InventoryView rows={rows} />}
-      {byProduct && availability && <AvailabilityView rows={availability} />}
+      {!byProduct && rows && (
+        <Filterable rows={rows} fields={inventoryFilters}>
+          {(filtered) => <InventoryView rows={filtered} />}
+        </Filterable>
+      )}
+      {byProduct && availability && (
+        <Filterable rows={availability} fields={availabilityFilters}>
+          {(filtered) => <AvailabilityView rows={filtered} />}
+        </Filterable>
+      )}
     </section>
   );
 }
