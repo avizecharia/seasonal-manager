@@ -30,7 +30,7 @@ describe('SaleForm', () => {
     expect(await screen.findAllByRole('option')).toHaveLength(1);
     fireEvent.mouseDown(screen.getByRole('option', { name: /3 קרטונים במלאי/ }));
     fireEvent.change(screen.getByLabelText('כמות קרטונים בשורה 1'), { target: { value: '2' } });
-    fireEvent.click(screen.getByText('שמור מכירה'));
+    fireEvent.click(screen.getByText('שמור הזמנה'));
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(sent).toMatchObject({ customerId: 4, mode: 'on_spot', lines: [{ boxId: 1 }, { boxId: 2 }] });
   });
@@ -55,7 +55,7 @@ describe('SaleForm', () => {
     await pick('לקוח', 'לקוח בדיקה');
     await pick('פריט בשורה 1', /קרטונים במלאי/);
     fireEvent.change(screen.getByLabelText('כמות קרטונים בשורה 1'), { target: { value: '5' } });
-    fireEvent.click(screen.getByText('שמור מכירה'));
+    fireEvent.click(screen.getByText('שמור הזמנה'));
     expect(await screen.findByText(/במלאי רק 3 קרטונים/)).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
   });
