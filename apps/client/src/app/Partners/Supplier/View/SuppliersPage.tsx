@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { SupplierSettlement } from '@seasonal-manager/shared-types';
-import { EntityCreateFlow, Modal } from '@seasonal-manager/client-utils';
+import { EntityCreateFlow, Filterable, FilterField, Modal } from '@seasonal-manager/client-utils';
 import { useSettlements } from '../Control/Supplier.controll';
 import { SettlementTable } from './SettlementTable';
 import { SupplierDetails } from './SupplierDetails';
 import { SupplierForm } from './SupplierForm';
 import { SupplierPaymentFlow } from './SupplierPaymentFlow';
 import { SupplierPaymentForm } from './SupplierPaymentForm';
+
+const supplierFilters: FilterField<SupplierSettlement>[] = [
+  { kind: 'text', key: 'name', label: 'שם ספק', placeholder: 'שם ספק...', text: (s) => s.supplierName },
+];
 
 export function SuppliersPage() {
   const [showArchived, setShowArchived] = useState(false);
@@ -32,7 +36,11 @@ export function SuppliersPage() {
       {notice && <div className="notice" role="status">{notice}</div>}
       {error && <div className="status error">שגיאה בטעינת הספקים</div>}
       {!error && settlements === null && <div className="status">טוען...</div>}
-      {settlements && <SettlementTable settlements={settlements} onSelect={(s) => { setNotice(''); setSelected(s); }} />}
+      {settlements && (
+        <Filterable rows={settlements} fields={supplierFilters}>
+          {(rows) => <SettlementTable settlements={rows} onSelect={(s) => { setNotice(''); setSelected(s); }} />}
+        </Filterable>
+      )}
       {selected && (
         <SupplierDetails
           settlement={selected}
