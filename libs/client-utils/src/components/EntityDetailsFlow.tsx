@@ -43,7 +43,7 @@ export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onCo
           <div className="actions">
             <button type="button" className="secondary" onClick={onCancel}>ביטול</button>
             <button type="button" className="danger" disabled={busy} onClick={onConfirm}>
-              {busy ? (archiving ? 'מעביר...' : 'מוחק...') : confirmLabel ? confirmLabel : archiving ? 'אישור - העברה לארכיון' : 'אישור מחיקה'}
+              {busy ? (archiving ? 'מעביר...' : confirmLabel ? 'מבצע...' : 'מוחק...') : confirmLabel ? confirmLabel : archiving ? 'אישור - העברה לארכיון' : 'אישור מחיקה'}
             </button>
           </div>
         </>
