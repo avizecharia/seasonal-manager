@@ -1,5 +1,5 @@
 import { ProductRow, gradeLabel } from '@seasonal-manager/shared-types';
-import { Column, DataTable } from '@seasonal-manager/client-utils';
+import { Column, DataTable, PencilIcon } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
 
 const carryOverHelp = 'מסמן אם מלאי שנשאר מהמוצר הזה עובר לעונה הבא בסגירת עונה. מוצר שלא מסומן נגרס בסגירה.';
@@ -33,7 +33,7 @@ const productColumns = (onSelect: (product: ProductRow) => void): Column<Product
     key: 'details',
     header: 'פרטים',
     render: (p) => (
-      <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSelect(p); }}>פרטים ועריכה</button>
+      <button type="button" className="secondary icon-action" aria-label="פרטים ועריכה" title="פרטים ועריכה" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); onSelect(p); }}><PencilIcon /></button>
     ),
   },
   { key: 'supplier', header: 'ספק', sortValue: (p) => p.supplierName, render: (p) => p.supplierName },
