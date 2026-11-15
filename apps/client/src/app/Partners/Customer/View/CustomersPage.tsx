@@ -70,9 +70,17 @@ export function CustomersPage({ season }: { season: Season }) {
         </Modal>
       )}
       {purchases.isOpen && purchases.error && <div className="status error">שגיאה בטעינת הרכישות</div>}
-      {purchases.report && <CustomerReportPanel report={purchases.report} onClose={purchases.close} />}
+      {purchases.report && (
+        <Modal title="רכישות העונה" onClose={purchases.close}>
+          <CustomerReportPanel report={purchases.report} onClose={purchases.close} />
+        </Modal>
+      )}
       {customerReport.isOpen && customerReport.error && <div className="status error">שגיאה בטעינת הדו"ח</div>}
-      {customerReport.report && <CustomerReportPanel report={customerReport.report} onClose={customerReport.close} />}
+      {customerReport.report && (
+        <Modal title="דו״ח עונה קודמת" onClose={customerReport.close}>
+          <CustomerReportPanel report={customerReport.report} onClose={customerReport.close} />
+        </Modal>
+      )}
     </section>
   );
 }
