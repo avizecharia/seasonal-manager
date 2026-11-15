@@ -69,10 +69,15 @@ export class SaleService {
   }
 
   async cancelGroup(id: number): Promise<void> {
-    const sale = await this.ensureOrder(id, 'אפשר לבטל רק הזמנה מראש');
+    const sale = ensureOwned(await this.dal.findById(id), 'ההזמנה לא נמצאה');
+    const immediate = sale.mode !== SaleMode.PreOrder;
     await this.dal.transaction(async (tx) => {
       const rows = await tx.findGroup(sale);
-      if (rows.some((row) => row.pickedUp)) throw new BadRequestException('אי אפשר לבטל הזמנה שכבר נאספה');
+      if (immediate) {
+        // A sale marked completed by mistake while the goods were not delivered: stock returns, payments stay untouched.
+        const boxes = await tx.lockBoxes(rows.map((row) => row.boxId));
+        if (boxes.some((box) => box.closedAs)) throw new BadRequestException('הקרטונים נסגרו בסגירת עונה, אי אפשר לבטל את המכירה');
+      } else if (rows.some((row) => row.pickedUp)) throw new BadRequestException('אי אפשר לבטל הזמנה שכבר נאספה');
       await tx.deleteMany(rows.map((row) => row.id));
     });
   }
