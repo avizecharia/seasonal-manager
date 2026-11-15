@@ -37,8 +37,11 @@ export function ComboBox<T>({ label, ariaLabel, selectedKey, onClear, placeholde
 
   const filtered = useMemo(() => {
     const q = text.trim().toLowerCase();
+    // The text of an already-selected item is not a search: show the whole list so another item can be picked.
+    const selectedItem = selectedKey === undefined || selectedKey === '' ? undefined : items.find((i) => String(getKey(i)) === String(selectedKey));
+    if (selectedItem && getLabel(selectedItem).trim().toLowerCase() === q) return items;
     return q ? items.filter((i) => getLabel(i).toLowerCase().includes(q)) : items;
-  }, [items, text, getLabel]);
+  }, [items, text, getLabel, getKey, selectedKey]);
 
   const choose = (item: T) => {
     setText(getLabel(item));
