@@ -4,13 +4,12 @@ import { fetchSupplierDeletePreview, removeSupplier, restoreArchivedSupplier, sa
 import { SupplierEditForm } from './SupplierEditForm';
 
 /** Unified supplier popup: settlement details, edit in the same popup, notes, and a confirmed delete-or-archive flow. */
-export function SupplierDetails({ settlement, onClose, onChanged, onDeleted, onEdited, onPay }: {
+export function SupplierDetails({ settlement, onClose, onChanged, onDeleted, onEdited }: {
   settlement: SupplierSettlement;
   onClose: () => void;
   onChanged: () => void;
   onDeleted: (result: DeleteResult) => void;
   onEdited?: () => void;
-  onPay?: (supplierId: number) => void;
 }) {
   const archived = !!settlement.archivedAt;
   const supplier = { id: settlement.supplierId, name: settlement.supplierName, phone: settlement.phone ?? undefined, email: settlement.email ?? undefined };
@@ -47,9 +46,7 @@ export function SupplierDetails({ settlement, onClose, onChanged, onDeleted, onE
             }
       }
       notes={{ value: settlement.notes, save: (notes) => saveSupplierNotes(settlement.supplierId, notes), onSaved: onChanged }}
-      actions={archived
-        ? <button type="button" className="secondary" onClick={restore}>שחזר מהארכיון</button>
-        : onPay ? <button type="button" className="secondary" onClick={() => { onClose(); onPay(settlement.supplierId); }}>תשלום לספק</button> : undefined}
+      actions={archived ? <button type="button" className="secondary" onClick={restore}>שחזר מהארכיון</button> : undefined}
     />
   );
 }
