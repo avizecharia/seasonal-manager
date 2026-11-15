@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
-import { BoxEntity, GoodsReceiptEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity } from '../../../entities/entities';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { BoxEntity, GoodsReceiptEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, SaleEntity } from '../../../entities/entities';
 import { chunk } from '../Helpers/Purchase.helpers';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
@@ -20,6 +20,26 @@ export class PurchaseTx {
 
   savePurchase(purchase: PurchaseEntity) {
     return this.m.save(PurchaseEntity, purchase);
+  }
+
+  /** Boxes created by the arrival of one purchase line (a purchase has at most one line per product). */
+  findArrivalBoxes(purchaseId: number, productId: number) {
+    return this.m.find(BoxEntity, { where: { productId, userId: currentUserId(), goodsReceipt: { purchaseId } }, relations: { goodsReceipt: true } });
+  }
+
+  /** Sale/order rows (any status) that point at these boxes, with their customer. */
+  findSalesOfBoxes(boxIds: number[]) {
+    return boxIds.length ? this.m.find(SaleEntity, { where: { boxId: In(boxIds), userId: currentUserId() }, relations: { customer: true } }) : Promise.resolve([]);
+  }
+
+  async deleteArrival(boxes: BoxEntity[]) {
+    const receiptIds = [...new Set(boxes.map((b) => b.goodsReceiptId))];
+    if (boxes.length) await this.m.delete(BoxEntity, { id: In(boxes.map((b) => b.id)), userId: currentUserId() });
+    if (receiptIds.length) await this.m.delete(GoodsReceiptEntity, { id: In(receiptIds), userId: currentUserId() });
+  }
+
+  deletePurchase(purchase: PurchaseEntity) {
+    return this.m.remove(PurchaseEntity, purchase);
   }
 
   async insertBoxes(boxes: Partial<BoxEntity>[]) {
