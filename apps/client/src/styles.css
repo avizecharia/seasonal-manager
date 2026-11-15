@@ -139,8 +139,8 @@ tr.clickable, .cards .card { cursor: pointer; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .page-heading h2 { margin: 0; }
 .page-heading button.primary { width: auto; margin: 0; }
-.purchases-page .modal { max-width: 760px; }
-.purchases-page .modal .form { border: 0; padding: 0; max-width: none; }
+.purchases-page .modal, .sales-page .modal { max-width: 760px; }
+.purchases-page .modal .form, .sales-page .modal .form { border: 0; padding: 0; max-width: none; }
 .field-label { display: block; font-weight: 600; margin: 16px 0 8px; }
 .type-picker { display: flex; gap: 8px; margin-bottom: 16px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
 .type-picker button { flex: 1; min-height: 44px; padding: 10px 14px; border: 2px solid transparent; border-radius: 7px; background: #fff; color: #34423a; font: inherit; font-weight: 600; cursor: pointer; transition: background .12s, color .12s, box-shadow .12s; }
@@ -151,7 +151,7 @@ tr.clickable, .cards .card { cursor: pointer; }
 .purchase-doc-link { display: inline-block; padding: 8px; color: var(--green); }
 .purchase-cards .secondary { margin: 10px 0 0 8px; }
 @media (max-width: 640px) {
-  .purchases-page .modal { width: calc(100% - 20px); padding: 16px; max-height: 90dvh; }
+  .purchases-page .modal, .sales-page .modal { width: calc(100% - 20px); padding: 16px; max-height: 90dvh; }
   .purchase-cards .line-items { overflow-x: auto; margin-top: 14px; }
   .purchase-cards .purchase-lines-table { display: table; min-width: 480px; }
   .purchase-cards .line { min-width: 0; }
@@ -188,3 +188,4 @@ button.danger:disabled { opacity: .6; }
 .notes-section textarea { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; box-sizing: border-box; }
 .notes-text { white-space: pre-wrap; color: #333; margin: 4px 0 0; }
 .archive-toggle { display: flex; align-items: center; gap: 6px; margin: 8px 0; font-weight: 400; }
+.tabs + table, .tabs + table + .cards { margin-top: 12px; }
