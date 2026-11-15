@@ -46,9 +46,11 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
         <span>ניהול עסק</span>
         <span className="current-season">
           <span className="user-email">{user.email}</span>
-          <IconButton label="גיבוי" onClick={() => downloadBackup().catch(() => setNotice('שגיאה בהורדת הגיבוי'))}>
-            <svg {...iconProps}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg>
-          </IconButton>
+          {season && (
+            <IconButton label="גיבוי" onClick={() => downloadBackup().catch(() => setNotice('שגיאה בהורדת הגיבוי'))}>
+              <svg {...iconProps}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg>
+            </IconButton>
+          )}
           <IconButton label="התנתק" onClick={onSignOut}>
             <svg {...iconProps}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>
           </IconButton>
