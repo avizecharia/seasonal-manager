@@ -19,6 +19,17 @@ async function pick(inputName: string, optionText: RegExp | string) {
 }
 
 describe('SaleForm', () => {
+  it('סוג הזמנה: שלוש אפשרויות (פעילה, טיוטה, בוצעה), בלי קרדיט, ובוצעה נבחרת כברירת מחדל', async () => {
+    mockFetch(vi.fn((_: unknown) => new Response('{}')));
+    render(<SaleForm season={season} onSaved={() => undefined} />);
+    await screen.findByLabelText('לקוח');
+    expect(screen.getByText('סוג הזמנה')).toBeTruthy();
+    expect(screen.queryByText(/בקרדיט/)).toBeNull();
+    expect((screen.getByRole('radio', { name: /בוצעה/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /טיוטה/ }));
+    expect(screen.getByText('שמור טיוטה')).toBeTruthy();
+  });
+
   it('שלושה קרטונים זהים מוצגים כפריט אחד עם כמות, ושליחה של 2 יוצרת שורה לכל קרטון', async () => {
     let sent: unknown;
     const post = vi.fn((body: unknown) => { sent = body; return new Response(JSON.stringify({ saleId: 1, total: 900 }), { status: 201 }); });
