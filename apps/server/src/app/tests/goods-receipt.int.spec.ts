@@ -539,4 +539,35 @@ d('API מול PostgreSQL', () => {
       expect((await fetch(`${base}/summary?seasonId=x`)).status).toBe(400);
     });
   });
+  describe('תיקון טעויות ברכישות', () => {
+    const undo = (purchaseId: number, lineId: number) => fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/undo-arrival`, { method: 'POST', headers: jsonHeaders });
+    const removePurchase = (id: number) => fetch(`${base}/purchases/${id}`, { method: 'DELETE' });
+
+    it('ביטול הגעה חסום כשהקרטונים בהזמנה ומותר כשהם פנויים, ומחיקת רכישה דורשת ביטול הגעה קודם', async () => {
+      const ds = app.get(DataSource);
+      const { purchase } = await mkArrived(1, 2, 'regular', { unitCost: 75 }, { productId: 3, boxCount: 2, itemsPerBox: 25 });
+      const lineId = purchase.lines[0].id;
+      expect((await removePurchase(purchase.id)).status).toBe(400);
+
+      const boxes = await ds.query(`SELECT b.id FROM box b JOIN goods_receipt g ON g.id = b."goodsReceiptId" WHERE g."purchaseId" = $1`, [purchase.id]);
+      expect(boxes.length).toBe(2);
+      const [{ id: customerId }] = await ds.query(`INSERT INTO customer (name,"userId") VALUES ('לקוח הזמנה',1) RETURNING id`);
+      const [{ id: saleId }] = await ds.query(`INSERT INTO sale ("userId","seasonId","customerId","boxId","mode",quantity) VALUES (1,1,$1,$2,'pre_order',25) RETURNING id`, [customerId, boxes[0].id]);
+
+      const blocked = await undo(purchase.id, lineId);
+      expect(blocked.status).toBe(400);
+      expect(JSON.stringify(await blocked.json())).toContain('לקוח הזמנה');
+      expect((await ds.query(`SELECT count(*)::int AS n FROM box WHERE id = ANY($1)`, [boxes.map((b: { id: number }) => b.id)]))[0].n).toBe(2);
+
+      await ds.query(`DELETE FROM sale WHERE id = $1`, [saleId]);
+      expect((await undo(purchase.id, lineId)).status).toBe(204);
+      expect((await ds.query(`SELECT count(*)::int AS n FROM box WHERE id = ANY($1)`, [boxes.map((b: { id: number }) => b.id)]))[0].n).toBe(0);
+      const line = (await listPurchases(1)).find((p: { id: number }) => p.id === purchase.id).lines[0];
+      expect(line.status).not.toBe('arrived');
+      expect(line.arrivedBoxCount).toBe(0);
+
+      expect((await removePurchase(purchase.id)).status).toBe(204);
+      expect((await listPurchases(1)).some((p: { id: number }) => p.id === purchase.id)).toBe(false);
+    });
+  });
 });
