@@ -30,7 +30,7 @@ describe('PurchaseList', () => {
     fireEvent.click((await screen.findAllByText('הפעל'))[0]);
     expect(actions.activate).toHaveBeenCalledWith(7);
     fireEvent.click(screen.getAllByText('ספק א')[0]);
-    fireEvent.click((await screen.findAllByText('הסר'))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'הסר' }))[0]);
     expect(actions.removeLine).toHaveBeenCalledWith(7, 11);
     expect(screen.queryByText('הגיע')).toBeNull();
   });
