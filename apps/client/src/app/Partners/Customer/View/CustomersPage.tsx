@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CustomerWithBalance, Season } from '@seasonal-manager/shared-types';
-import { EntityCreateFlow, Filterable, FilterField, LoadingModal, Modal, optionsFromRows } from '@seasonal-manager/client-utils';
+import { EntityCreateFlow, Filterable, FilterField, LoadingModal, Modal } from '@seasonal-manager/client-utils';
 import { useCustomerPurchases, useCustomerReport, useCustomers } from '../Control/Customer.controll';
 import { CUSTOMER_TYPES } from '../Helpers/Customer.helpers';
 import { CustomerDetails } from './CustomerDetails';
@@ -11,7 +11,6 @@ import { PaymentForm } from '../../../Payment/View/PaymentForm';
 import { ALERTS_CHANGED } from '../../../Shared/Helpers/Alerts.helpers';
 
 const customerFilters: FilterField<CustomerWithBalance>[] = [
-  { kind: 'select', key: 'customer', label: 'לקוח', allLabel: 'כל הלקוחות', options: optionsFromRows<CustomerWithBalance>((c) => c.name), value: (c) => c.name },
   { kind: 'text', key: 'name', label: 'חיפוש לפי שם', placeholder: 'שם, טלפון או מייל...', text: (c) => [c.name, c.phone, c.email].filter(Boolean).join(' ') },
   { kind: 'select', key: 'type', label: 'סוג לקוח', allLabel: 'כל הסוגים', options: CUSTOMER_TYPES, value: (c) => c.type ?? '' },
 ];
