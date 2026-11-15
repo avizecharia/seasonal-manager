@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { CUSTOMER_TYPE_LABELS, CustomerType, CustomerWithBalance, Season } from '@seasonal-manager/shared-types';
-import { ComboBox, EntityCreateFlow } from '@seasonal-manager/client-utils';
+import { ComboBox, EntityCreateFlow, Modal } from '@seasonal-manager/client-utils';
 import { useCustomerPurchases, useCustomerReport, useCustomers } from '../Control/Customer.controll';
 import { CUSTOMER_TYPES, filterByType } from '../Helpers/Customer.helpers';
 import { CustomerDetails } from './CustomerDetails';
 import { CustomerForm } from './CustomerForm';
 import { CustomerReportPanel } from './CustomerReportPanel';
 import { CustomerTable } from './CustomerTable';
+import { PaymentForm } from '../../../Payment/View/PaymentForm';
+import { ALERTS_CHANGED } from '../../../Shared/Helpers/Alerts.helpers';
 
 export function CustomersPage({ season }: { season: Season }) {
   const [showArchived, setShowArchived] = useState(false);
@@ -16,6 +18,7 @@ export function CustomersPage({ season }: { season: Season }) {
   const [typeFilter, setTypeFilter] = useState<CustomerType | ''>('');
   const [selected, setSelected] = useState<CustomerWithBalance | null>(null);
   const [notice, setNotice] = useState('');
+  const [payFor, setPayFor] = useState<number | null>(null);
   const open = (customer: CustomerWithBalance) => {
     setNotice('');
     setSelected(customer);
@@ -57,7 +60,16 @@ export function CustomersPage({ season }: { season: Season }) {
           onEdited={() => setNotice('הלקוח עודכן בהצלחה')}
           onReport={customerReport.open}
           onPurchases={purchases.open}
+          onPay={(id) => { setNotice(''); setPayFor(id); }}
         />
+      )}
+      {payFor !== null && (
+        <Modal title="תשלום חדש" onClose={() => setPayFor(null)}>
+          <PaymentForm
+            customerId={payFor}
+            onCreated={() => { setPayFor(null); setNotice('התשלום נשמר בהצלחה והיתרה עודכנה'); reload(); window.dispatchEvent(new Event(ALERTS_CHANGED)); }}
+          />
+        </Modal>
       )}
       {purchases.isOpen && purchases.error && <div className="status error">שגיאה בטעינת הרכישות</div>}
       {purchases.report && <CustomerReportPanel report={purchases.report} onClose={purchases.close} />}

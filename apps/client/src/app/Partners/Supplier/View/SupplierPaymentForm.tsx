@@ -2,8 +2,8 @@ import { SupplierSettlement } from '@seasonal-manager/shared-types';
 import { ComboBox } from '@seasonal-manager/client-utils';
 import { useSupplierPaymentForm } from '../Control/Supplier.controll';
 
-export function SupplierPaymentForm({ suppliers, onCreated }: { suppliers: SupplierSettlement[]; onCreated: () => void }) {
-  const { values, errors, saving, setField, submit } = useSupplierPaymentForm(onCreated);
+export function SupplierPaymentForm({ suppliers, onCreated, supplierId }: { suppliers: SupplierSettlement[]; onCreated: () => void; supplierId?: number }) {
+  const { values, errors, saving, setField, submit } = useSupplierPaymentForm(onCreated, supplierId);
 
   return (
     <form className="form" onSubmit={submit} noValidate>

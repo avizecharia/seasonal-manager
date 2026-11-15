@@ -5,8 +5,8 @@ import { usePaymentForm } from '../Control/Payment.controll';
 import { MissingPrereq } from '@seasonal-manager/client-utils';
 import { CUSTOMERS_PATH } from '../../Partners/Customer/Route/Customer.route';
 
-export function PaymentForm({ onCreated }: { onCreated: () => void }) {
-  const { customers, loadError, values, errors, saving, setField, submit } = usePaymentForm(onCreated);
+export function PaymentForm({ onCreated, customerId }: { onCreated: () => void; customerId?: number }) {
+  const { customers, loadError, values, errors, saving, setField, submit } = usePaymentForm(onCreated, customerId);
 
   if (loadError) return <div className="status error">שגיאה בטעינת הלקוחות</div>;
   if (customers && customers.length === 0)
