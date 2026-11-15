@@ -8,9 +8,9 @@ import { CUSTOMERS_PATH } from '../../../Partners/Customer/Route/Customer.route'
 import { PURCHASES_PATH } from '../../Purchase/Route/Purchase.route';
 
 const ORDER_TYPE_OPTIONS = [
-  { label: 'פעילה (תופסת מלאי, ממתינה לאיסוף)', mode: SaleMode.PreOrder, draft: false },
-  { label: 'טיוטה (לא תופסת מלאי)', mode: SaleMode.PreOrder, draft: true },
-  { label: 'בוצעה (נמסרה ללקוח, גם אם טרם שולם)', mode: SaleMode.OnSpot, draft: false },
+  { key: 'active', label: 'פעילה (תופסת מלאי, ממתינה לאיסוף)', mode: SaleMode.PreOrder, draft: false },
+  { key: 'draft', label: 'טיוטה (לא תופסת מלאי)', mode: SaleMode.PreOrder, draft: true },
+  { key: 'done', label: 'בוצעה (נמסרה ללקוח, גם אם טרם שולם)', mode: SaleMode.OnSpot, draft: false },
 ];
 
 export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: CreatedSale) => void }) {
@@ -36,19 +36,15 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
         onSelect={(c) => form.setCustomerId(String(c.id))}
         onClear={() => form.setCustomerId('')}
       />
-      <fieldset>
-        <legend>סוג הזמנה</legend>
-        {ORDER_TYPE_OPTIONS.map((option) => (
-          <label className="inline" key={option.label}>
-            <input
-              type="radio"
-              name="order-type"
-              checked={form.mode === option.mode && form.draft === option.draft}
-              onChange={() => { form.setMode(option.mode); form.setDraft(option.draft); }}
-            /> {option.label}
-          </label>
-        ))}
-      </fieldset>
+      <ComboBox
+        label="סוג הזמנה"
+        placeholder="בחר סוג הזמנה"
+        items={ORDER_TYPE_OPTIONS}
+        selectedKey={form.mode === SaleMode.OnSpot ? 'done' : form.draft ? 'draft' : 'active'}
+        getKey={(o) => o.key}
+        getLabel={(o) => o.label}
+        onSelect={(o) => { form.setMode(o.mode); form.setDraft(o.draft); }}
+      />
       {lines.map((line, i) => (
         <div className="line" key={i}>
           <ComboBox
