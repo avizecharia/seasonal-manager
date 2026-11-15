@@ -22,3 +22,8 @@ export const postLineNotArriving = (purchaseId: number, lineId: number) =>
 
 export const patchPurchaseNotes = (purchaseId: number, notes: string | null) =>
   patchBody(`${PURCHASES_API}/${purchaseId}/notes`, { notes });
+
+export const postUndoArrival = (purchaseId: number, lineId: number) =>
+  post(`${PURCHASES_API}/${purchaseId}/lines/${lineId}/undo-arrival`);
+
+export const deletePurchase = (purchaseId: number) => remove(`${PURCHASES_API}/${purchaseId}`);
