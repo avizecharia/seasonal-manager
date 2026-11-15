@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import { ComboBox } from '../ComboBox';
 import { FilterField, FilterValues } from './types';
 
@@ -10,8 +11,23 @@ export function FilterBar<T>({ fields, values, onChange, onReset, active, shown,
   shown: number;
   total: number;
 }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const activeCount = fields.reduce((n, f) => n + (f.kind === 'date' ? Number(!!values[`${f.key}From`] || !!values[`${f.key}To`]) : Number(!!values[f.key])), 0);
   return (
-    <div className="filter-bar" role="search" aria-label="סינון">
+    <>
+    <div className="filter-toggle-row">
+      <button type="button" className={`filter-toggle${active ? ' active' : ''}`} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((o) => !o)}>
+        סינון{active && <span className="filter-badge" aria-label={`${activeCount} מסננים פעילים`}>{activeCount}</span>}
+      </button>
+      {active && !open && (
+        <span className="filter-summary-inline">
+          <span role="status">מוצגים {shown} מתוך {total}</span>
+          <button type="button" className="link" onClick={onReset}>נקה סינון</button>
+        </span>
+      )}
+    </div>
+    <div className="filter-bar" id={panelId} role="search" aria-label="סינון" hidden={!open}>
       {fields.map((field) => {
         if (field.kind === 'text') {
           return (
@@ -46,12 +62,13 @@ export function FilterBar<T>({ fields, values, onChange, onReset, active, shown,
           </div>
         );
       })}
-      {active && (
+      {active && open && (
         <div className="filter-summary">
           <span role="status">מוצגים {shown} מתוך {total}</span>
           <button type="button" className="link" onClick={onReset}>נקה סינון</button>
         </div>
       )}
     </div>
+    </>
   );
 }
