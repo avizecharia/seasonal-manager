@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { messageOf } from '../helpers/Errors';
 
 type Checked<T> = { value: T } | { errors: string[] };
@@ -14,13 +14,16 @@ export function useEntityForm<State, Input, Result>(options: {
   const [values, setValues] = useState<State>(options.initial);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false); // blocks double-submit before the disabled state renders
   const setField = <K extends keyof State>(key: K, value: State[K]) => setValues((current) => ({ ...current, [key]: value }));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (inFlight.current) return;
     const checked = options.validate(values);
     if ('errors' in checked) return setErrors(checked.errors);
     setErrors([]);
+    inFlight.current = true;
     setSaving(true);
     try {
       const result = await options.save(checked.value);
@@ -29,6 +32,7 @@ export function useEntityForm<State, Input, Result>(options: {
     } catch (error) {
       setErrors((options.errorsOf ?? messageOf)(error));
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
