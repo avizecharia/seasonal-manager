@@ -72,7 +72,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
           {form.errors.map((message) => <li key={message}>{message}</li>)}
         </ul>
       )}
-      <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.mode === SaleMode.PreOrder ? (form.draft ? 'שמור טיוטה' : 'שמור הזמנה') : 'שמור מכירה'}</button>
+      <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.mode === SaleMode.PreOrder && form.draft ? 'שמור טיוטה' : 'שמור הזמנה'}</button>
     </form>
   );
 }
