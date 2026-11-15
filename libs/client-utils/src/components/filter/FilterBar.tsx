@@ -1,3 +1,4 @@
+import { ComboBox } from '../ComboBox';
 import { FilterField, FilterValues } from './types';
 
 export function FilterBar<T>({ fields, values, onChange, onReset, active, shown, total }: {
@@ -20,13 +21,18 @@ export function FilterBar<T>({ fields, values, onChange, onReset, active, shown,
           );
         }
         if (field.kind === 'select') {
+          const items = [{ value: '', label: field.allLabel }, ...field.options];
           return (
-            <label key={field.key}>{field.label}
-              <select value={values[field.key] ?? ''} onChange={(e) => onChange(field.key, e.target.value)}>
-                <option value="">{field.allLabel}</option>
-                {field.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            </label>
+            <ComboBox
+              key={field.key}
+              label={field.label}
+              placeholder={field.allLabel}
+              items={items}
+              selectedKey={values[field.key] ?? ''}
+              getKey={(o) => o.value}
+              getLabel={(o) => o.label}
+              onSelect={(o) => onChange(field.key, o.value)}
+            />
           );
         }
         return (
