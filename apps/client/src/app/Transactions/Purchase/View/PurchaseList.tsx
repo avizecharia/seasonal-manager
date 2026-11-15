@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
@@ -154,21 +154,33 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
+  const [productsState, setProductsState] = useState<'loading' | 'ready' | 'error'>('ready');
+  const loadToken = useRef(0);
 
   if (error) return <div className="status error">{error}</div>;
   if (!purchases) return <div className="status">טוען...</div>;
 
   const open = purchases.find((p) => p.id === expandedId) ?? null;
-  const close = () => setExpandedId(null);
+  const close = () => { loadToken.current++; setExpandedId(null); };
 
-  const toggle = async (purchase: PurchaseRecord) => {
-    setMessage('');
+  const loadProducts = async (supplierId: number) => {
+    const token = ++loadToken.current;
+    setProductsState('loading');
     try {
-      setProducts(await fetchProducts(seasonId, purchase.supplierId));
+      const list = await fetchProducts(seasonId, supplierId);
+      if (token !== loadToken.current) return;
+      setProducts(list);
+      setProductsState('ready');
     } catch {
-      return setMessage('שגיאה בטעינת המוצרים');
+      if (token === loadToken.current) setProductsState('error');
     }
+  };
+
+  const toggle = (purchase: PurchaseRecord) => {
+    setMessage('');
+    setProducts([]);
     setExpandedId(purchase.id);
+    void loadProducts(purchase.supplierId);
   };
 
   return (
@@ -233,6 +245,10 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
               <div className="row"><span>סוג</span><span>{open.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
               <div className="row"><span>עלות</span><span>{purchaseCostLabel(open)}</span></div>
               <div className="row"><span>סטטוס</span><span>{PURCHASE_STATUS_LABELS[open.status]}</span></div>
+              {productsState === 'loading' && <div className="status" role="status">טוען מוצרים...</div>}
+              {productsState === 'error' && (
+                <div className="errors" role="alert">שגיאה בטעינת המוצרים. <button type="button" className="link" onClick={() => loadProducts(open.supplierId)}>נסה שוב</button></div>
+              )}
               <LinesPanel purchase={open} actions={actions} products={products} onError={setMessage} onDone={setMessage} />
             </div>
           }
