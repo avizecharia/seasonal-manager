@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { ComboBox } from '../ComboBox';
-import { FilterField, FilterValues } from './types';
+import { FilterField, FilterOption, FilterValues } from './types';
 
 export function FilterBar<T>({ fields, values, onChange, onReset, active, shown, total }: {
   fields: FilterField<T>[];
@@ -38,7 +38,7 @@ export function FilterBar<T>({ fields, values, onChange, onReset, active, shown,
           );
         }
         if (field.kind === 'select') {
-          const items = [{ value: '', label: field.allLabel }, ...field.options];
+          const items = [{ value: '', label: field.allLabel }, ...(field.options as FilterOption[])];
           return (
             <ComboBox
               key={field.key}
