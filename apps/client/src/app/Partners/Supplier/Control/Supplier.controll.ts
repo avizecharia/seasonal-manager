@@ -33,9 +33,9 @@ export function useSupplierForm(onCreated: () => void) {
   return { values, errors, saving, setField, submit };
 }
 
-export function useSupplierPaymentForm(onCreated: () => void) {
+export function useSupplierPaymentForm(onCreated: () => void, supplierId?: number) {
   const { values, errors, saving, setField, submit } = useEntityForm({
-    initial: emptySupplierPaymentForm,
+    initial: () => ({ ...emptySupplierPaymentForm(), ...(supplierId ? { supplierId: String(supplierId) } : {}) }),
     validate: (values) => validateSupplierPaymentInput(supplierPaymentToInput(values)),
     save: createSupplierPayment,
     onSaved: onCreated,
