@@ -1,16 +1,18 @@
-import { CreateSupplierInput, CreateSupplierPaymentInput, UpdateSupplierInput } from '@seasonal-manager/shared-types';
+import { CreateSupplierInput, CreateSupplierPaymentInput, PaymentMethod, UpdateSupplierInput } from '@seasonal-manager/shared-types';
 import { todayIso } from '../../../Payment/Helpers/Payment.helpers';
 
 export interface SupplierPaymentFormState {
   supplierId: string;
+  method: PaymentMethod;
   amount: string;
   paidAt: string;
 }
 
-export const emptySupplierPaymentForm = (): SupplierPaymentFormState => ({ supplierId: '', amount: '', paidAt: todayIso() });
+export const emptySupplierPaymentForm = (): SupplierPaymentFormState => ({ supplierId: '', method: PaymentMethod.Cash, amount: '', paidAt: todayIso() });
 
-export const supplierPaymentToInput = ({ supplierId, amount, paidAt }: SupplierPaymentFormState): CreateSupplierPaymentInput => ({
+export const supplierPaymentToInput = ({ supplierId, method, amount, paidAt }: SupplierPaymentFormState): CreateSupplierPaymentInput => ({
   supplierId: Number(supplierId),
+  method,
   amount: amount.trim() === '' ? NaN : Number(amount),
   paidAt,
 });
