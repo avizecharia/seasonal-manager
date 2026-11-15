@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { DeletePreview, DeleteResult } from '@seasonal-manager/shared-types';
 import { messageOf } from '../helpers/Errors';
+import { showNotice } from '../helpers/Notice';
 import { Modal } from './Modal';
 import { NotesSection } from './NotesSection';
 
@@ -39,7 +40,7 @@ export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onCo
           <div className="actions">
             <button type="button" className="secondary" onClick={onCancel}>ביטול</button>
             <button type="button" className="danger" disabled={busy} onClick={onConfirm}>
-              {busy ? 'מבצע...' : archiving ? 'אישור - העברה לארכיון' : 'אישור מחיקה'}
+              {busy ? (archiving ? 'מעביר...' : 'מוחק...') : archiving ? 'אישור - העברה לארכיון' : 'אישור מחיקה'}
             </button>
           </div>
         </>
@@ -86,6 +87,7 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
     try {
       const result = await deleteFlow!.confirm();
       deleteFlow!.onDone(result);
+      showNotice(result.archived ? 'הועבר לארכיון בהצלחה' : 'נמחק בהצלחה');
     } catch (err) {
       setError(messageOf(err).join(' '));
       setBusy(false);
@@ -96,7 +98,7 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
     <>
       <Modal title={mode === 'edit' ? `עריכה - ${title}` : title} onClose={onClose}>
         {mode === 'edit' && edit ? (
-          edit(() => setMode('view'))
+          edit(() => { setMode('view'); showNotice('השינויים נשמרו בהצלחה'); })
         ) : (
           <>
             {view}
