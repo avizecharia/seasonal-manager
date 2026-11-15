@@ -41,6 +41,14 @@ export class PaymentDal {
     });
   }
 
+  findAllPayments() {
+    return this.payments.find({
+      where: { userId: currentUserId() },
+      relations: { customer: true, supplier: true },
+      order: { paidAt: 'DESC', id: 'DESC' },
+    });
+  }
+
   findCustomerPayment(id: number) {
     return this.payments.findOneBy({ id, userId: currentUserId(), direction: PaymentDirection.FromCustomer });
   }
