@@ -21,8 +21,11 @@ export interface NotesConfig {
 }
 
 /** Second, deliberate confirmation for deletion: states exactly what will happen before the user approves. */
-export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onConfirm }: {
+export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onConfirm, title, confirmLabel }: {
   entityName: string;
+  /** Overrides the default "מחיקה - name" title (for non-delete confirmations). */
+  title?: string;
+  confirmLabel?: string;
   preview: DeletePreview | null;
   busy: boolean;
   error: string;
@@ -31,7 +34,7 @@ export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onCo
 }) {
   const archiving = preview?.action === 'archive';
   return (
-    <Modal title={`מחיקה - ${entityName}`} onClose={onCancel}>
+    <Modal title={title ?? `מחיקה - ${entityName}`} onClose={onCancel}>
       {!preview && !error && <div className="status">טוען...</div>}
       {error && <div className="errors" role="alert">{error}</div>}
       {preview && (
@@ -40,7 +43,7 @@ export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onCo
           <div className="actions">
             <button type="button" className="secondary" onClick={onCancel}>ביטול</button>
             <button type="button" className="danger" disabled={busy} onClick={onConfirm}>
-              {busy ? (archiving ? 'מעביר...' : 'מוחק...') : archiving ? 'אישור - העברה לארכיון' : 'אישור מחיקה'}
+              {busy ? (archiving ? 'מעביר...' : 'מוחק...') : confirmLabel ? confirmLabel : archiving ? 'אישור - העברה לארכיון' : 'אישור מחיקה'}
             </button>
           </div>
         </>
