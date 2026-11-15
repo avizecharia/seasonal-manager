@@ -1,4 +1,4 @@
-import { DueCheck, PaymentRow } from '@seasonal-manager/shared-types';
+import { DueCheck, PaymentDirection, PaymentRow } from '@seasonal-manager/shared-types';
 import { PaymentEntity } from '../../entities/entities';
 
 export const todayInIsrael = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
@@ -7,8 +7,10 @@ export const isPendingCheck = (payment: Pick<PaymentEntity, 'dueDate' | 'redeeme
 
 export const toPaymentRow = (payment: PaymentEntity, today: string): PaymentRow => ({
   id: payment.id,
-  customerId: payment.customerId as number,
+  customerId: (payment.customerId ?? 0) as number,
   customerName: payment.customer?.name ?? '',
+  direction: payment.direction,
+  partyName: (payment.direction === PaymentDirection.ToSupplier ? payment.supplier?.name : payment.customer?.name) ?? '',
   method: payment.method,
   amount: payment.amount,
   paidAt: payment.paidAt,
