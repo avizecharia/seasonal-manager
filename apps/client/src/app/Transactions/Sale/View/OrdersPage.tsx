@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DeletePreview, Season, SaleGroupRow } from '@seasonal-manager/shared-types';
-import { ConfirmDialog, EntityCreateFlow, Filterable, FilterField, useAction } from '@seasonal-manager/client-utils';
+import { ConfirmDialog, EntityCreateFlow, Filterable, FilterField, optionsFromRows, useAction } from '@seasonal-manager/client-utils';
 import { useOrders } from '../Control/Sale.controll';
 import { ORDER_STATUS_LABELS, OrderGroupStatus, orderGroupStatus } from '../Helpers/Sale.helpers';
 import { ORDER_DOC_PATH } from '../Route/Sale.route';
@@ -8,7 +8,7 @@ import { OrderTable } from './OrderTable';
 import { SaleForm } from './SaleForm';
 
 const orderFilters: FilterField<SaleGroupRow>[] = [
-  { kind: 'text', key: 'customer', label: 'חיפוש לפי לקוח', placeholder: 'שם לקוח...', text: (o) => o.customerName },
+  { kind: 'select', key: 'customer', label: 'לקוח', allLabel: 'כל הלקוחות', options: optionsFromRows<SaleGroupRow>((o) => o.customerName), value: (o) => o.customerName },
   {
     kind: 'select', key: 'status', label: 'סטטוס', allLabel: 'הכל',
     options: (Object.keys(ORDER_STATUS_LABELS) as OrderGroupStatus[]).map((value) => ({ value, label: ORDER_STATUS_LABELS[value] })),
