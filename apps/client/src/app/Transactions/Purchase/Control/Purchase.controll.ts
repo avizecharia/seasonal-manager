@@ -7,7 +7,7 @@ import { fetchSuppliers } from '../../../Partners/Supplier/Service/Supplier.serv
 import { fetchProducts } from '../../../Product/Service/Product.servise';
 import {
   activatePurchase, addPurchaseLine, arrivePurchaseLine, createPurchase, fetchPurchaseRecords,
-  markPurchaseLineNotArriving, removePurchaseLine,
+  markPurchaseLineNotArriving, removePurchase, removePurchaseLine, undoPurchaseArrival,
 } from '../Service/Purchase.servise';
 import { emptyLine, emptyPurchaseForm, purchaseFormToInput } from '../Helpers/Purchase.helpers';
 
@@ -25,6 +25,8 @@ export function usePurchases(seasonId: number) {
     markNotArriving: (purchaseId: number, lineId: number) => runAndReload(() => markPurchaseLineNotArriving(purchaseId, lineId)),
     addLine: (purchaseId: number, line: { productId: number; boxCount: number; itemsPerBox: number; unitCost?: number }) =>
       runAndReload(() => addPurchaseLine(purchaseId, line)),
+    undoArrival: (purchaseId: number, lineId: number) => runAndReload(() => undoPurchaseArrival(purchaseId, lineId)),
+    removePurchase: (purchaseId: number) => runAndReload(() => removePurchase(purchaseId)),
     removeLine: (purchaseId: number, lineId: number) => runAndReload(() => removePurchaseLine(purchaseId, lineId)),
   };
 }
