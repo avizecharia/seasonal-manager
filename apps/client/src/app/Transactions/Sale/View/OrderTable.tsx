@@ -1,3 +1,4 @@
+import { ActionButton } from '@seasonal-manager/client-utils';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
@@ -28,13 +29,13 @@ const orderColumns = (onPickedUp: (saleId: number) => void, onActivate: (saleId:
       ) : s.status === OrderStatus.Draft ? (
         <>
           <span className="badge">טיוטה</span>
-          <button type="button" className="secondary" onClick={(e) => { e.stopPropagation(); onActivate(s.id); }}>הפעל</button>
-          <button type="button" className="link" onClick={(e) => { e.stopPropagation(); onCancel(s.id); }}>בטל</button>
+          <ActionButton className="secondary" stopPropagation action={() => onActivate(s.id)} successMessage="ההזמנה הופעלה">הפעל</ActionButton>
+          <ActionButton className="link" stopPropagation action={() => onCancel(s.id)} successMessage="ההזמנה בוטלה">בטל</ActionButton>
         </>
       ) : (
         <>
-          <button type="button" className="secondary" onClick={(e) => { e.stopPropagation(); onPickedUp(s.id); }}>סמן כנאסף</button>
-          <button type="button" className="link" onClick={(e) => { e.stopPropagation(); onCancel(s.id); }}>בטל הזמנה</button>
+          <ActionButton className="secondary" stopPropagation action={() => onPickedUp(s.id)} successMessage="ההזמנה סומנה כנאספה">סמן כנאסף</ActionButton>
+          <ActionButton className="link" stopPropagation action={() => onCancel(s.id)} successMessage="ההזמנה בוטלה">בטל הזמנה</ActionButton>
         </>
       ),
   },
@@ -75,13 +76,13 @@ export function OrderTable({ orders, onPickedUp, onActivate, onCancel, docHref, 
           actions={
             <>
               {!selected.pickedUp && selected.status === OrderStatus.Draft && (
-                <button type="button" className="secondary" onClick={() => { onActivate(selected.id); close(); }}>הפעל</button>
+                <ActionButton className="secondary" action={async () => { await onActivate(selected.id); close(); }} successMessage="ההזמנה הופעלה">הפעל</ActionButton>
               )}
               {!selected.pickedUp && selected.status !== OrderStatus.Draft && (
-                <button type="button" className="secondary" onClick={() => { onPickedUp(selected.id); close(); }}>סמן כנאסף</button>
+                <ActionButton className="secondary" action={async () => { await onPickedUp(selected.id); close(); }} successMessage="ההזמנה סומנה כנאספה">סמן כנאסף</ActionButton>
               )}
               {!selected.pickedUp && (
-                <button type="button" className="link" onClick={() => { onCancel(selected.id); close(); }}>בטל הזמנה</button>
+                <ActionButton className="link" action={async () => { await onCancel(selected.id); close(); }} successMessage="ההזמנה בוטלה">בטל הזמנה</ActionButton>
               )}
               {selected.pickedUp && <Link className="secondary" to={docHref(selected)} onClick={close}>הפק קבלה</Link>}
             </>
