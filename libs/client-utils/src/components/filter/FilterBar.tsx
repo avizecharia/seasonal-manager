@@ -17,8 +17,9 @@ export function FilterBar<T>({ fields, values, onChange, onReset, active, shown,
   return (
     <>
     <div className="filter-toggle-row">
-      <button type="button" className={`filter-toggle${active ? ' active' : ''}`} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((o) => !o)}>
-        סינון{active && <span className="filter-badge" aria-label={`${activeCount} מסננים פעילים`}>{activeCount}</span>}
+      <button type="button" className={`filter-toggle${open ? ' open' : ''}${active ? ' has-filters' : ''}`} aria-label="הצגת אפשרויות סינון" title="סינון" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((o) => !o)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z" /></svg>
+        {active && <span className="filter-badge" aria-label={`${activeCount} מסננים פעילים`}>{activeCount}</span>}
       </button>
       {active && !open && (
         <span className="filter-summary-inline">
