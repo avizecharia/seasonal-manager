@@ -1,6 +1,6 @@
 import { NoticeHost } from '@seasonal-manager/client-utils';
-import { ReactNode, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { ReactNode, useEffect, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AuthUser, Season } from '@seasonal-manager/shared-types';
 import { useAuth } from './Auth/Control/Auth.controll';
 import { AuthPage } from './Auth/View/AuthPage';
@@ -30,6 +30,8 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
   const { season, choose } = useSeasonSession();
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => { document.querySelector('.tabs a.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }, [pathname, season]);
 
   const pick = (s: Season | null) => {
     choose(s);
@@ -43,7 +45,7 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
       <header className="app-header">
         <span>ניהול עסק</span>
         <span className="current-season">
-          {user.email}
+          <span className="user-email">{user.email}</span>
           <IconButton label="גיבוי" onClick={() => downloadBackup().catch(() => setNotice('שגיאה בהורדת הגיבוי'))}>
             <svg {...iconProps}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg>
           </IconButton>
@@ -53,7 +55,7 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
         </span>
         {season && (
           <span className="current-season">
-            {season.name}
+            <span className="season-name">{season.name}</span>
             <IconButton label="החלף עונה" onClick={() => pick(null)}>
               <svg {...iconProps}><path d="M17 3l4 4-4 4" /><path d="M3 7h18" /><path d="M7 21l-4-4 4-4" /><path d="M21 17H3" /></svg>
             </IconButton>

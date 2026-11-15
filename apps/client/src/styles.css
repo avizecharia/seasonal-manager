@@ -20,8 +20,11 @@ th { background: #eef2ea; }
   table { display: none; }
   .cards { display: block; }
   .container { padding: 10px; }
-  .app-header { flex-wrap: wrap; font-size: 1.05rem; gap: 6px 12px; padding: 10px 12px; }
-  .app-header .current-season { flex-wrap: wrap; font-size: .85rem; gap: 4px 10px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .app-header { flex-wrap: nowrap; font-size: 1.05rem; gap: 6px; padding: 6px 12px; }
+  .app-header > span:first-child { white-space: nowrap; }
+  .app-header .current-season { flex-wrap: nowrap; font-size: .85rem; gap: 0; min-width: 0; }
+  .app-header .user-email { display: none; }
+  .app-header .season-name { min-width: 0; max-width: 28vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .modal { width: calc(100% - 20px); padding: 16px; }
   .line input, .line .combobox { min-width: 0; }
 }
@@ -200,6 +203,8 @@ section > .tabs + * { margin-top: 16px; }
 
 /* Shared date input: one calendar icon everywhere; the native picker indicator stays clickable but invisible */
 input[type='date'] {
+  appearance: none;
+  -webkit-appearance: none;
   position: relative;
   padding-left: 36px;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23206c47' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4M8 2v4M3 10h18'/></svg>") no-repeat left 10px center / 18px 18px;
