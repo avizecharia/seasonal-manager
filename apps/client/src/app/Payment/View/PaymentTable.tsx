@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PAYMENT_METHOD_LABELS, PaymentMethod, PaymentRow } from '@seasonal-manager/shared-types';
+import { PAYMENT_METHOD_LABELS, PaymentDirection, PaymentMethod, PaymentRow } from '@seasonal-manager/shared-types';
 import { Column, DataTable } from '@seasonal-manager/client-utils';
 import { EntityDetailsFlow } from '@seasonal-manager/client-utils';
 import { formatDate } from '@seasonal-manager/client-utils';
@@ -13,8 +13,12 @@ const kindLabel = (p: PaymentRow) => {
   return p.dueReached ? `צ'ק ממתין לפירעון מאז ${formatDate(p.dueDate)}` : `צ'ק דחוי - פירעון ${formatDate(p.dueDate)}`;
 };
 
+const isSupplier = (p: PaymentRow) => p.direction === PaymentDirection.ToSupplier;
+const directionLabel = (p: PaymentRow) => (isSupplier(p) ? 'שולם לספק' : 'התקבל מלקוח');
+
 const paymentColumns = (onRedeem: (id: number) => void): Column<PaymentRow>[] => [
-  { key: 'customer', header: 'לקוח', primary: true, sortValue: (p) => p.customerName, render: (p) => p.customerName },
+  { key: 'party', header: 'לקוח / ספק', primary: true, sortValue: (p) => p.partyName, render: (p) => p.partyName },
+  { key: 'direction', header: 'סוג', badge: true, sortValue: (p) => p.direction, render: (p) => <span className="badge">{directionLabel(p)}</span> },
   { key: 'paidAt', header: 'תאריך', sortValue: (p) => p.paidAt, render: (p) => formatDate(p.paidAt) },
   { key: 'amount', header: 'סכום', sortValue: (p) => p.amount, render: (p) => formatMoney(p.amount) },
   { key: 'kind', header: 'אמצעי', badge: true, sortValue: (p) => p.dueDate ?? '', render: (p) => (p.dueDate ? <span className="badge">{kindLabel(p)}</span> : kindLabel(p)) },
@@ -33,11 +37,12 @@ export function PaymentTable({ payments, onRedeem, onChanged }: { payments: Paym
       <DataTable columns={paymentColumns(onRedeem)} rows={payments} rowKey={(p) => p.id} emptyText="עדיין אין תשלומים" onRowClick={setSelected} />
       {selected && (
         <EntityDetailsFlow
-          title={`תשלום - ${selected.customerName} - ${formatMoney(selected.amount)}`}
+          title={`${directionLabel(selected)} - ${selected.partyName} - ${formatMoney(selected.amount)}`}
           onClose={close}
           view={
             <div className="details">
-              <div className="row"><span>לקוח</span><span>{selected.customerName}</span></div>
+              <div className="row"><span>סוג</span><span>{directionLabel(selected)}</span></div>
+              <div className="row"><span>{isSupplier(selected) ? 'ספק' : 'לקוח'}</span><span>{selected.partyName}</span></div>
               <div className="row"><span>סכום</span><span>{formatMoney(selected.amount)}</span></div>
               <div className="row"><span>אמצעי</span><span>{kindLabel(selected)}</span></div>
               <div className="row"><span>תאריך תשלום</span><span>{formatDate(selected.paidAt)}</span></div>
