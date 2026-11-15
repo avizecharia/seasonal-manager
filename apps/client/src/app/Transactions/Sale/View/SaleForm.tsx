@@ -1,5 +1,5 @@
 import { CreatedSale, SaleMode, Season } from '@seasonal-manager/shared-types';
-import { ComboBox } from '@seasonal-manager/client-utils';
+import { ComboBox, TrashIcon } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
 import { useSaleForm } from '../Control/Sale.controll';
 import { lastCostOf, saleTotal, stockGroupLabel } from '../Helpers/Sale.helpers';
@@ -68,7 +68,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
           <input aria-label={`כמות קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={line.quantity} onChange={(e) => form.setLine(i, { quantity: e.target.value })} />
           <input aria-label={`מחיר ליחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="מחיר (אם שונה)" value={line.overridePrice} onChange={(e) => form.setLine(i, { overridePrice: e.target.value })} />
           {lastCostOf(line, groups) != null && <span className="line-help">עלות אחרונה: {formatMoney(lastCostOf(line, groups) as number)}</span>}
-          {lines.length > 1 && <button type="button" className="link" onClick={() => form.removeLine(i)}>הסר</button>}
+          {lines.length > 1 && <button type="button" className="link icon-action" aria-label="הסר" title="הסר" onClick={() => form.removeLine(i)}><TrashIcon /></button>}
         </div>
       ))}
       <button type="button" className="secondary" onClick={form.addLine}>+ הוסף שורה</button>
