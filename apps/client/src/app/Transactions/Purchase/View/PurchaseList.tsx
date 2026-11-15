@@ -3,7 +3,7 @@ import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { ComboBox, EntityDetailsFlow } from '@seasonal-manager/client-utils';
+import { ComboBox, ConfirmDialog, EntityDetailsFlow, messageOf } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../../Product/Helpers/Product.helpers';
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
@@ -24,6 +24,28 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
   const [qty, setQty] = useState<Record<number, string>>({});
   const [line, setLine] = useState({ productId: '', boxCount: '', itemsPerBox: '', unitCost: '' });
   const regular = purchase.type === GoodsType.Regular;
+  const [undoing, setUndoing] = useState<PurchaseLineRecord | null>(null);
+  const [undoError, setUndoError] = useState('');
+  const [undoBusy, setUndoBusy] = useState(false);
+
+  const confirmUndo = async () => {
+    if (!undoing) return;
+    setUndoBusy(true);
+    setUndoError('');
+    try {
+      await actions.undoArrival(purchase.id, undoing.id);
+      onDone('ההגעה בוטלה והקרטונים הוצאו מהמלאי');
+      setUndoing(null);
+    } catch (err) {
+      setUndoError(messageOf(err).join(' '));
+    }
+    setUndoBusy(false);
+  };
+  const undoInfo = (l: PurchaseLineRecord) => [
+    `${l.arrivedBoxCount} קרטונים של ${l.productName} יוצאו מהמלאי והשורה תחזור להמתנה להגעה.`,
+    regular ? 'חוב הספק יקטן בהתאם לסחורה שבוטלה.' : 'יתרת הקונסיגנציה מול הספק תקטן בהתאם.',
+    'אם הקרטונים כבר שויכו להזמנה או מכירה, הפעולה תיחסם ותוצג ההזמנה.',
+  ];
 
   const run = async (action: Promise<unknown>, message?: (result: unknown) => string) => {
     try {
@@ -68,6 +90,9 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                     : PURCHASE_LINE_STATUS_LABELS[l.status]}
                 </td>
                 <td>
+                  {l.status === PurchaseLineStatus.Arrived && (
+                    <button type="button" className="link" onClick={() => { setUndoError(''); setUndoing(l); }}>בטל הגעה</button>
+                  )}
                   {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Active && (
                     <span className="line-actions">
                       <input
@@ -89,6 +114,18 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
             ))}
           </tbody>
         </table>
+      )}
+      {undoing && (
+        <ConfirmDialog
+          title={`ביטול הגעה - ${undoing.productName}`}
+          confirmLabel="אישור ביטול הגעה"
+          entityName={undoing.productName}
+          preview={{ action: 'delete', info: undoInfo(undoing) } as never}
+          busy={undoBusy}
+          error={undoError}
+          onCancel={() => setUndoing(null)}
+          onConfirm={confirmUndo}
+        />
       )}
       {purchase.status !== PurchaseStatus.Fulfilled && (
         <div className="line">
@@ -199,6 +236,12 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
               <LinesPanel purchase={open} actions={actions} products={products} onError={setMessage} onDone={setMessage} />
             </div>
           }
+          deleteFlow={{
+            entityName: `הרכישה מ"${open.supplierName}"`,
+            preview: async () => ({ action: 'delete', info: ['הרכישה ושורותיה יימחקו לצמיתות.', 'רכישה שיש בה סחורה שסומנה כמגיעה לא תימחק. יש לבטל קודם את ההגעה בכל שורה.'] } as never),
+            confirm: async () => { await actions.removePurchase(open.id); return { archived: false } as never; },
+            onDone: close,
+          }}
           notes={{ value: open.notes, save: (notes) => savePurchaseNotes(open.id, notes), onSaved: reload }}
           actions={
             <>
