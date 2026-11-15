@@ -5,7 +5,7 @@ import { useSettlements } from '../Control/Supplier.controll';
 import { SettlementTable } from './SettlementTable';
 import { SupplierDetails } from './SupplierDetails';
 import { SupplierForm } from './SupplierForm';
-import { SupplierPaymentForm } from './SupplierPaymentForm';
+import { SupplierPaymentFlow } from './SupplierPaymentFlow';
 
 export function SuppliersPage() {
   const [showArchived, setShowArchived] = useState(false);
@@ -40,16 +40,7 @@ export function SuppliersPage() {
           onEdited={() => setNotice('הספק עודכן בהצלחה')}
         />
       )}
-      {settlements && (
-        <EntityCreateFlow
-          heading="תשלום לספק"
-          addLabel="+ תשלום לספק"
-          modalTitle="תשלום לספק"
-          savedNotice="התשלום נשמר בהצלחה והיתרה עודכנה"
-          onCreated={reload}
-          renderForm={(onCreated) => <SupplierPaymentForm suppliers={settlements.filter((s) => !s.archivedAt)} onCreated={onCreated} />}
-        />
-      )}
+      {settlements && <SupplierPaymentFlow suppliers={settlements} onCreated={reload} />}
     </section>
   );
 }

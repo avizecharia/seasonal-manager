@@ -5,8 +5,7 @@ import { useAuth } from './Auth/Control/Auth.controll';
 import { AuthPage } from './Auth/View/AuthPage';
 import { saveSeason } from './Season/Helpers/Season.helpers';
 import { useSeasonSession } from './Season/Control/Season.controll';
-import { ORDERS_PATH, SALES_PATH, SALE_PATH } from './Transactions/Sale/Route/Sale.route';
-import { formatMoney } from '@seasonal-manager/client-utils';
+import { ORDERS_PATH, SALES_PATH } from './Transactions/Sale/Route/Sale.route';
 import { CUSTOMERS_PATH } from './Partners/Customer/Route/Customer.route';
 import { CLOSING_PATH } from './Closing/Route/Closing.route';
 import { SUMMARY_PATH } from './Summary/Route/Summary.route';
@@ -62,7 +61,6 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
       {season && (
         <nav className="tabs">
           <NavLink to={INVENTORY_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מלאי</NavLink>
-          <NavLink to={SALE_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מכירה</NavLink>
           <NavLink to={ORDERS_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>הזמנות</NavLink>
           <NavLink to={SALES_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מכירות</NavLink>
           <NavLink to={PURCHASES_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>רכישות</NavLink>
@@ -76,12 +74,7 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
         </nav>
       )}
       <main className="container">
-        <AppRoutes
-          season={season}
-          onChoose={pick}
-          notice={notice}
-          onSaleSaved={(total) => setNotice(`נשמר, סה"כ ${formatMoney(total)}`)}
-        />
+        <AppRoutes season={season} onChoose={pick} notice={notice} />
       </main>
     </>
   );

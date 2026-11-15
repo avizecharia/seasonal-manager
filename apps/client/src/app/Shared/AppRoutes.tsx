@@ -2,11 +2,10 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { Season } from '@seasonal-manager/shared-types';
 import { ProductsPage } from '../Product/View/ProductsPage';
 import { PRODUCTS_PATH } from '../Product/Route/Product.route';
-import { SaleForm } from '../Transactions/Sale/View/SaleForm';
 import { OrdersPage } from '../Transactions/Sale/View/OrdersPage';
 import { SalesPage } from '../Transactions/Sale/View/SalesPage';
 import { PurchasesPage } from '../Transactions/Purchase/View/PurchasesPage';
-import { ORDER_DOC_PATH, ORDERS_PATH, SALES_PATH, SALE_PATH } from '../Transactions/Sale/Route/Sale.route';
+import { ORDER_DOC_PATH, ORDERS_PATH, SALES_PATH } from '../Transactions/Sale/Route/Sale.route';
 import { ExpensesPage } from '../Expense/View/ExpensesPage';
 import { EXPENSES_PATH } from '../Expense/Route/Expense.route';
 import { SummaryPage } from '../Summary/View/SummaryPage';
@@ -28,11 +27,10 @@ import { PURCHASE_DOC_PATH, PURCHASES_PATH } from '../Transactions/Purchase/Rout
 import { INVENTORY_PATH } from '../Inventory/Route/Inventory.route';
 import { SEASON_PATH } from '../Season/Route/Season.route';
 
-export function AppRoutes({ season, onChoose, notice, onSaleSaved }: {
+export function AppRoutes({ season, onChoose, notice }: {
   season: Season | null;
   onChoose: (s: Season) => void;
   notice: string;
-  onSaleSaved: (total: number) => void;
 }) {
   const navigate = useNavigate();
   if (!season) {
@@ -49,7 +47,7 @@ export function AppRoutes({ season, onChoose, notice, onSaleSaved }: {
       <Routes>
         <Route path={SEASON_PATH} element={<Navigate to={INVENTORY_PATH(season.id)} replace />} />
         <Route path={INVENTORY_PATH()} element={<InventoryPage season={season} />} />
-        <Route path={SALE_PATH()} element={<SaleForm season={season} onSaved={(sale) => onSaleSaved(sale.total)} />} />
+        <Route path="/season/:id/sale" element={<Navigate to={SALES_PATH(season.id)} replace />} />
         <Route path={ORDERS_PATH()} element={<OrdersPage season={season} />} />
         <Route path={SALES_PATH()} element={<SalesPage season={season} />} />
         <Route path={PURCHASES_PATH()} element={<PurchasesPage season={season} />} />
