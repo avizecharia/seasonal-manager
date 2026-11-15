@@ -189,3 +189,11 @@ button.danger:disabled { opacity: .6; }
 .notes-text { white-space: pre-wrap; color: #333; margin: 4px 0 0; }
 .archive-toggle { display: flex; align-items: center; gap: 6px; margin: 8px 0; font-weight: 400; }
 section > .tabs + * { margin-top: 16px; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.filter-bar label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; flex: 1 1 150px; min-width: 130px; }
+.filter-bar input, .filter-bar select { padding: 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; width: 100%; }
+.filter-dates { display: flex; gap: 8px; flex: 2 1 280px; }
+.filter-dates label { min-width: 0; }
+.filter-summary { display: flex; align-items: center; gap: 12px; flex: 1 1 100%; color: #555; font-size: .85rem; }
+.status button.link { margin-inline-start: 6px; }
+@media (max-width: 640px) { .filter-bar label { flex: 1 1 100%; } .filter-dates { flex: 1 1 100%; } }

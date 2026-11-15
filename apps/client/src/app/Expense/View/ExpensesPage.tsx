@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ExpenseRow, Season } from '@seasonal-manager/shared-types';
-import { EntityCreateFlow, EntityDetailsFlow, formatDate, formatMoney } from '@seasonal-manager/client-utils';
+import { EntityCreateFlow, EntityDetailsFlow, Filterable, FilterField, formatDate, formatMoney } from '@seasonal-manager/client-utils';
 import { useExpenses } from '../Control/Expense.controll';
 import { fetchExpenseDeletePreview, removeExpense, saveExpenseNotes, saveGoodsExpenseNotes } from '../Service/Expense.servise';
 import { CarryOverPanel } from './CarryOverPanel';
@@ -8,6 +8,12 @@ import { ExpenseEditForm } from './ExpenseEditForm';
 import { ExpenseForm } from './ExpenseForm';
 import { GoodsExpenseDetails } from './GoodsExpenseDetails';
 import { ExpenseTable } from './ExpenseTable';
+
+const expenseFilters: FilterField<ExpenseRow>[] = [
+  { kind: 'text', key: 'description', label: 'תיאור', placeholder: 'תיאור ההוצאה...', text: (e) => e.description },
+  { kind: 'select', key: 'kind', label: 'סוג הוצאה', allLabel: 'הכל', options: [{ value: 'goods', label: 'סחורה' }, { value: 'running', label: 'שוטפת' }], value: (e) => (e.kind === 'goods' ? 'goods' : 'running') },
+  { kind: 'date', key: 'spentAt', label: 'תאריך', date: (e) => e.spentAt },
+];
 
 export function ExpensesPage({ season }: { season: Season }) {
   const { expenses, proposal, error, reload } = useExpenses(season.id);
@@ -32,7 +38,11 @@ export function ExpensesPage({ season }: { season: Season }) {
       {error && <div className="status error">שגיאה בטעינת ההוצאות</div>}
       {!error && expenses === null && <div className="status">טוען...</div>}
       {proposal && <CarryOverPanel key={proposal.items.length} seasonId={season.id} proposal={proposal} onApproved={reload} />}
-      {expenses && <ExpenseTable expenses={expenses} onSelect={(e) => { setNotice(''); setSelected(e); }} />}
+      {expenses && (
+        <Filterable rows={expenses} fields={expenseFilters}>
+          {(rows) => <ExpenseTable expenses={rows} onSelect={(e) => { setNotice(''); setSelected(e); }} />}
+        </Filterable>
+      )}
       {selected && (
         <EntityDetailsFlow
           title={selected.kind === 'goods' ? `הוצאת סחורה - ${selected.description}` : `הוצאה - ${selected.description}`}

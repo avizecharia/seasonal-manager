@@ -15,7 +15,7 @@ function NewPaymentForm({ suppliers, onCreated }: { suppliers: SupplierSettlemen
   const [kind, setKind] = useState<PaymentKind>('customer');
   return (
     <>
-      <span className="field-label">תשלום מ / ל</span>
+      <span className="field-label">סוג תשלום</span>
       <div className="type-picker" role="radiogroup" aria-label="סוג תשלום">
         {KINDS.map((k) => (
           <button key={k.value} type="button" role="radio" aria-checked={kind === k.value} className={kind === k.value ? 'active' : ''} onClick={() => setKind(k.value)}>{k.label}</button>

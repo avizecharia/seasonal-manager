@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PaymentsPage } from './PaymentsPage';
 
@@ -29,7 +29,7 @@ async function pickMethod(label: string) {
   const input = await screen.findByLabelText('אמצעי תשלום');
   fireEvent.focus(input);
   fireEvent.change(input, { target: { value: label } });
-  fireEvent.mouseDown(await screen.findByRole('option', { name: label }));
+  fireEvent.mouseDown(await within(screen.getByRole('dialog')).findByRole('option', { name: label }));
 }
 
 describe('PaymentsPage', () => {

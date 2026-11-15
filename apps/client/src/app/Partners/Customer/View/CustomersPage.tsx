@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CUSTOMER_TYPE_LABELS, CustomerType, CustomerWithBalance, Season } from '@seasonal-manager/shared-types';
-import { ComboBox, EntityCreateFlow, Modal } from '@seasonal-manager/client-utils';
+import { CustomerWithBalance, Season } from '@seasonal-manager/shared-types';
+import { EntityCreateFlow, Filterable, FilterField, Modal } from '@seasonal-manager/client-utils';
 import { useCustomerPurchases, useCustomerReport, useCustomers } from '../Control/Customer.controll';
-import { CUSTOMER_TYPES, filterByType } from '../Helpers/Customer.helpers';
+import { CUSTOMER_TYPES } from '../Helpers/Customer.helpers';
 import { CustomerDetails } from './CustomerDetails';
 import { CustomerForm } from './CustomerForm';
 import { CustomerReportPanel } from './CustomerReportPanel';
@@ -10,12 +10,16 @@ import { CustomerTable } from './CustomerTable';
 import { PaymentForm } from '../../../Payment/View/PaymentForm';
 import { ALERTS_CHANGED } from '../../../Shared/Helpers/Alerts.helpers';
 
+const customerFilters: FilterField<CustomerWithBalance>[] = [
+  { kind: 'text', key: 'name', label: 'חיפוש לפי שם', placeholder: 'שם, טלפון או מייל...', text: (c) => [c.name, c.phone, c.email].filter(Boolean).join(' ') },
+  { kind: 'select', key: 'type', label: 'סוג לקוח', allLabel: 'כל הסוגים', options: CUSTOMER_TYPES, value: (c) => c.type ?? '' },
+];
+
 export function CustomersPage({ season }: { season: Season }) {
   const [showArchived, setShowArchived] = useState(false);
   const { customers, error, reload } = useCustomers(showArchived);
   const customerReport = useCustomerReport(season.id);
   const purchases = useCustomerPurchases(season.id);
-  const [typeFilter, setTypeFilter] = useState<CustomerType | ''>('');
   const [selected, setSelected] = useState<CustomerWithBalance | null>(null);
   const [notice, setNotice] = useState('');
   const [payFor, setPayFor] = useState<number | null>(null);
@@ -33,16 +37,6 @@ export function CustomersPage({ season }: { season: Season }) {
         onCreated={reload}
         renderForm={(onCreated) => <CustomerForm onCreated={onCreated} />}
       />
-      <ComboBox
-        label="סינון לפי סוג"
-        placeholder="כל הסוגים"
-        items={CUSTOMER_TYPES}
-        selectedKey={typeFilter}
-        getKey={(t) => t.value}
-        getLabel={(t) => CUSTOMER_TYPE_LABELS[t.value]}
-        onSelect={(t) => setTypeFilter(t.value)}
-        onClear={() => setTypeFilter('')}
-      />
       <label className="archive-toggle">
         <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
         הצג גם לקוחות בארכיון
@@ -50,7 +44,11 @@ export function CustomersPage({ season }: { season: Season }) {
       {notice && <div className="notice" role="status">{notice}</div>}
       {error && <div className="status error">שגיאה בטעינת הלקוחות</div>}
       {!error && customers === null && <div className="status">טוען...</div>}
-      {customers && <CustomerTable customers={filterByType(customers, typeFilter)} onSelect={open} />}
+      {customers && (
+        <Filterable rows={customers} fields={customerFilters}>
+          {(rows) => <CustomerTable customers={rows} onSelect={open} />}
+        </Filterable>
+      )}
       {selected && (
         <CustomerDetails
           customer={selected}
