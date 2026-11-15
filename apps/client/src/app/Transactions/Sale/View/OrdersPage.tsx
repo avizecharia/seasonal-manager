@@ -24,6 +24,7 @@ const cancelCompletedPreview: DeletePreview = {
   info: [
     'המכירה סומנה כבוצעה. הביטול מתאים רק אם הסחורה לא נמסרה בפועל.',
     'הקרטונים יחזרו למלאי והיתרה של הלקוח תקטן בסכום ההזמנה.',
+    'המכירה תוסר מרשימת ההזמנות (אין שמירה של היסטוריית ביטולים).',
     'תשלומים שרשמת ללקוח לא ישתנו.',
   ],
 };
@@ -64,7 +65,7 @@ export function OrdersPage({ season }: { season: Season }) {
         </Filterable>
       )}
       {toCancel && (
-        <ConfirmDialog entityName={`הזמנה של ${toCancel.customerName}`} preview={toCancel.mode === SaleMode.PreOrder ? cancelPreview : cancelCompletedPreview} busy={pending} error="" onCancel={() => setToCancel(null)} onConfirm={confirmCancel} />
+        <ConfirmDialog entityName={`הזמנה של ${toCancel.customerName}`} title={`ביטול הזמנה - ${toCancel.customerName}`} confirmLabel="אישור ביטול" preview={toCancel.mode === SaleMode.PreOrder ? cancelPreview : cancelCompletedPreview} busy={pending} error="" onCancel={() => setToCancel(null)} onConfirm={confirmCancel} />
       )}
     </section>
   );
