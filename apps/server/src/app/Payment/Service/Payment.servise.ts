@@ -10,7 +10,8 @@ export class PaymentService {
 
   async list(customerId?: number): Promise<PaymentRow[]> {
     const today = todayInIsrael();
-    return (await this.dal.findCustomerPayments(customerId)).map((payment) => toPaymentRow(payment, today));
+    const payments = customerId ? await this.dal.findCustomerPayments(customerId) : await this.dal.findAllPayments();
+    return payments.map((payment) => toPaymentRow(payment, today));
   }
 
   async dueChecks(): Promise<DueCheck[]> {
