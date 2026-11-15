@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CustomerWithBalance, Season } from '@seasonal-manager/shared-types';
-import { EntityCreateFlow, Filterable, FilterField, Modal } from '@seasonal-manager/client-utils';
+import { EntityCreateFlow, Filterable, FilterField, LoadingModal, Modal } from '@seasonal-manager/client-utils';
 import { useCustomerPurchases, useCustomerReport, useCustomers } from '../Control/Customer.controll';
 import { CUSTOMER_TYPES } from '../Helpers/Customer.helpers';
 import { CustomerDetails } from './CustomerDetails';
@@ -69,18 +69,14 @@ export function CustomersPage({ season }: { season: Season }) {
           />
         </Modal>
       )}
-      {purchases.isOpen && purchases.error && <div className="status error">שגיאה בטעינת הרכישות</div>}
-      {purchases.report && (
-        <Modal title="רכישות העונה" onClose={purchases.close}>
-          <CustomerReportPanel report={purchases.report} onClose={purchases.close} />
-        </Modal>
-      )}
-      {customerReport.isOpen && customerReport.error && <div className="status error">שגיאה בטעינת הדו"ח</div>}
-      {customerReport.report && (
-        <Modal title="דו״ח עונה קודמת" onClose={customerReport.close}>
-          <CustomerReportPanel report={customerReport.report} onClose={customerReport.close} />
-        </Modal>
-      )}
+      {[
+        { title: 'רכישות העונה', state: purchases },
+        { title: 'דו״ח עונה קודמת', state: customerReport },
+      ].map(({ title, state }) => state.isOpen && (
+        <LoadingModal key={title} title={title} onClose={state.close} loading={state.loading} error={state.error} onRetry={state.retry}>
+          {state.report && <CustomerReportPanel report={state.report} onClose={state.close} />}
+        </LoadingModal>
+      ))}
     </section>
   );
 }
