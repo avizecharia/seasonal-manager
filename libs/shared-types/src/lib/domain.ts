@@ -223,6 +223,7 @@ export interface CreatePaymentInput {
 
 export interface CreateSupplierPaymentInput {
   supplierId: number;
+  method?: PaymentMethod;
   amount: number;
   paidAt: string;
 }
@@ -247,6 +248,8 @@ export interface PaymentRow {
   id: number;
   customerId: number;
   customerName: string;
+  direction: PaymentDirection;
+  partyName: string;
   method: PaymentMethod;
   amount: number;
   paidAt: string;

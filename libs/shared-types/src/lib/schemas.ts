@@ -126,6 +126,7 @@ export const createSupplierSchema = Joi.object<CreateSupplierInput>({
 
 export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({
   supplierId: id(),
+  method: Joi.string().valid(...Object.values(PaymentMethod)).default(PaymentMethod.Cash),
   amount: Joi.number().greater(0).max(10_000_000).required(),
   paidAt: isoDate().required(),
 });

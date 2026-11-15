@@ -1,5 +1,6 @@
 import { SupplierSettlement } from '@seasonal-manager/shared-types';
 import { ComboBox } from '@seasonal-manager/client-utils';
+import { PAYMENT_METHODS } from '../../../Payment/Helpers/Payment.helpers';
 import { useSupplierPaymentForm } from '../Control/Supplier.controll';
 
 export function SupplierPaymentForm({ suppliers, onCreated, supplierId }: { suppliers: SupplierSettlement[]; onCreated: () => void; supplierId?: number }) {
@@ -16,6 +17,15 @@ export function SupplierPaymentForm({ suppliers, onCreated, supplierId }: { supp
         getLabel={(s) => s.supplierName}
         onSelect={(s) => setField('supplierId', String(s.supplierId))}
         onClear={() => setField('supplierId', '')}
+      />
+      <ComboBox
+        label="אמצעי תשלום"
+        placeholder="הקלד או בחר אמצעי תשלום..."
+        items={PAYMENT_METHODS}
+        selectedKey={values.method}
+        getKey={(m) => m.value}
+        getLabel={(m) => m.label}
+        onSelect={(m) => setField('method', m.value)}
       />
       <label>סכום (₪)
         <input inputMode="decimal" value={values.amount} onChange={(e) => setField('amount', e.target.value)} />
