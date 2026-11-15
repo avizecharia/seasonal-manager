@@ -55,25 +55,19 @@ export const useSaleGroups = (seasonId: number) => useAsync(() => fetchSaleGroup
 
 export function useOrders(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
-  const [actionError, setActionError] = useState(false);
   const { data, error } = useAsync(() => fetchOrders(seasonId), [seasonId, reloadKey]);
 
+  // Errors propagate to the shared action lifecycle (ActionButton), which shows them and never reports false success.
   async function runAndReload(action: () => Promise<void>) {
-    setActionError(false);
-    try {
-      await action();
-      setReloadKey((k) => k + 1);
-    } catch {
-      setActionError(true);
-    }
+    await action();
+    setReloadKey((k) => k + 1);
   }
 
   return {
-    orders: data, error, actionError,
+    orders: data, error,
     reload: () => setReloadKey((k) => k + 1),
     markPickedUp: (saleId: number) => runAndReload(() => markOrderPickedUp(saleId)),
     activate: (saleId: number) => runAndReload(() => activateOrder(saleId)),
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
   };
 }
-
