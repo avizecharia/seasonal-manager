@@ -7,10 +7,16 @@ import { MissingPrereq } from '@seasonal-manager/client-utils';
 import { CUSTOMERS_PATH } from '../../../Partners/Customer/Route/Customer.route';
 import { PURCHASES_PATH } from '../../Purchase/Route/Purchase.route';
 
+const ORDER_TYPE_HELP: Record<string, string> = {
+  active: 'תופסת מלאי וממתינה לאיסוף.',
+  draft: 'לא תופסת מלאי עד שתופעל.',
+  done: 'הסחורה נמסרה ללקוח, גם אם טרם שולם. התשלום נרשם בנפרד.',
+};
+
 const ORDER_TYPE_OPTIONS = [
-  { key: 'active', label: 'פעילה (תופסת מלאי, ממתינה לאיסוף)', mode: SaleMode.PreOrder, draft: false },
-  { key: 'draft', label: 'טיוטה (לא תופסת מלאי)', mode: SaleMode.PreOrder, draft: true },
-  { key: 'done', label: 'בוצעה (נמסרה ללקוח, גם אם טרם שולם)', mode: SaleMode.OnSpot, draft: false },
+  { key: 'active', label: 'פעילה', mode: SaleMode.PreOrder, draft: false },
+  { key: 'draft', label: 'טיוטה', mode: SaleMode.PreOrder, draft: true },
+  { key: 'done', label: 'בוצעה', mode: SaleMode.OnSpot, draft: false },
 ];
 
 export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: CreatedSale) => void }) {
@@ -45,6 +51,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
         getLabel={(o) => o.label}
         onSelect={(o) => { form.setMode(o.mode); form.setDraft(o.draft); }}
       />
+      <p className="line-help">{ORDER_TYPE_HELP[form.mode === SaleMode.OnSpot ? 'done' : form.draft ? 'draft' : 'active']}</p>
       {lines.map((line, i) => (
         <div className="line" key={i}>
           <ComboBox
