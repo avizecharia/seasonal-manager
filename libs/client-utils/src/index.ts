@@ -7,6 +7,7 @@ export { NotesSection } from './components/NotesSection';
 export { Filterable } from './components/filter/Filterable';
 export { filterRows, hasActiveFilters } from './components/filter/filter.helpers';
 export type { FilterField, FilterOption } from './components/filter/types';
+export { optionsFromRows } from './components/filter/types';
 export { MissingPrereq } from './components/MissingPrereq';
 export { DataTable } from './components/data-table/DataTable';
 export type { Column } from './components/data-table/types';
