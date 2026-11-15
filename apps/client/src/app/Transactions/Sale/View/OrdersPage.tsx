@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DeletePreview, Season, SaleGroupRow } from '@seasonal-manager/shared-types';
+import { DeletePreview, Season, SaleGroupRow, SaleMode } from '@seasonal-manager/shared-types';
 import { ConfirmDialog, EntityCreateFlow, Filterable, FilterField, optionsFromRows, useAction } from '@seasonal-manager/client-utils';
 import { useOrders } from '../Control/Sale.controll';
 import { ORDER_STATUS_LABELS, OrderGroupStatus, orderGroupStatus } from '../Helpers/Sale.helpers';
@@ -18,6 +18,15 @@ const orderFilters: FilterField<SaleGroupRow>[] = [
 ];
 
 const cancelPreview: DeletePreview = { action: 'delete', info: ['ההזמנה תימחק והקרטונים יחזרו למלאי.', 'תשלומים שרשמת ללקוח לא ישתנו.'] };
+
+const cancelCompletedPreview: DeletePreview = {
+  action: 'delete',
+  info: [
+    'המכירה סומנה כבוצעה. הביטול מתאים רק אם הסחורה לא נמסרה בפועל.',
+    'הקרטונים יחזרו למלאי והיתרה של הלקוח תקטן בסכום ההזמנה.',
+    'תשלומים שרשמת ללקוח לא ישתנו.',
+  ],
+};
 
 export function OrdersPage({ season }: { season: Season }) {
   const { orders, error, reload, markPickedUp, activate, cancel } = useOrders(season.id);
@@ -55,7 +64,7 @@ export function OrdersPage({ season }: { season: Season }) {
         </Filterable>
       )}
       {toCancel && (
-        <ConfirmDialog entityName={`הזמנה של ${toCancel.customerName}`} preview={cancelPreview} busy={pending} error="" onCancel={() => setToCancel(null)} onConfirm={confirmCancel} />
+        <ConfirmDialog entityName={`הזמנה של ${toCancel.customerName}`} preview={toCancel.mode === SaleMode.PreOrder ? cancelPreview : cancelCompletedPreview} busy={pending} error="" onCancel={() => setToCancel(null)} onConfirm={confirmCancel} />
       )}
     </section>
   );
