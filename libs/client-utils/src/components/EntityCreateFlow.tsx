@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Modal } from './Modal';
 
 /**
@@ -17,6 +17,11 @@ export function EntityCreateFlow<T = void>({ heading, addLabel, modalTitle, save
 }) {
   const [creating, setCreating] = useState(false);
   const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 5000);
+    return () => clearTimeout(timer);
+  }, [saved]);
   const done = (created?: T) => {
     setCreating(false);
     setSaved(true);
