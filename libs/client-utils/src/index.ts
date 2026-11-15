@@ -1,7 +1,7 @@
 export { ComboBox } from './components/ComboBox';
 export { LoadingModal, Modal } from './components/Modal';
 export { EntityCreateFlow } from './components/EntityCreateFlow';
-export { EntityDetailsFlow, ConfirmDialog } from './components/EntityDetailsFlow';
+export { EntityDetailsFlow, ConfirmDialog, PencilIcon, TrashIcon } from './components/EntityDetailsFlow';
 export type { DeleteFlow, NotesConfig } from './components/EntityDetailsFlow';
 export { NotesSection } from './components/NotesSection';
 export { Filterable } from './components/filter/Filterable';
