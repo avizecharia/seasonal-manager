@@ -41,6 +41,42 @@ export class SaleService {
     });
   }
 
+  /** Group actions run in one transaction over every row of the order, so a failure never leaves it half changed. */
+  async markGroupPickedUp(id: number): Promise<void> {
+    const sale = await this.ensureOrder(id, 'רק הזמנה מראש אפשר לסמן כנאספה');
+    await this.dal.transaction(async (tx) => {
+      const rows = await tx.findGroup(sale);
+      if (rows.some((row) => row.status === OrderStatus.Draft)) throw new BadRequestException('אי אפשר לאסוף טיוטה - צריך להפעיל אותה קודם');
+      const pending = rows.filter((row) => !row.pickedUp);
+      if (!pending.length) throw new BadRequestException('ההזמנה כבר סומנה כנאספה');
+      await tx.markManyPickedUp(pending.map((row) => row.id));
+    });
+  }
+
+  async activateGroup(id: number): Promise<void> {
+    const sale = await this.ensureOrder(id, 'רק הזמנה מראש יכולה להיות טיוטה');
+    await this.dal.transaction(async (tx) => {
+      const rows = await tx.findGroup(sale);
+      const drafts = rows.filter((row) => row.status === OrderStatus.Draft);
+      if (!drafts.length) throw new BadRequestException('ההזמנה כבר פעילה');
+      const boxIds = drafts.map((row) => row.boxId);
+      await tx.lockBoxes(boxIds);
+      if ((await tx.claimedBoxIdsExcluding(boxIds, drafts.map((row) => row.id))).size) {
+        throw new BadRequestException('קרטון כבר נמכר או הוזמן - אי אפשר להפעיל את הטיוטה');
+      }
+      await tx.activateMany(drafts.map((row) => row.id));
+    });
+  }
+
+  async cancelGroup(id: number): Promise<void> {
+    const sale = await this.ensureOrder(id, 'אפשר לבטל רק הזמנה מראש');
+    await this.dal.transaction(async (tx) => {
+      const rows = await tx.findGroup(sale);
+      if (rows.some((row) => row.pickedUp)) throw new BadRequestException('אי אפשר לבטל הזמנה שכבר נאספה');
+      await tx.deleteMany(rows.map((row) => row.id));
+    });
+  }
+
   async setGroupNotes(id: number, notes: string | null): Promise<void> {
     const sale = ensureOwned(await this.dal.findById(id), 'המכירה לא נמצאה');
     await this.dal.setGroupNotes(sale, notes);
