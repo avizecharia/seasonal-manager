@@ -22,10 +22,10 @@ export function usePayments() {
   return { payments: data, error, reload, redeem };
 }
 
-export function usePaymentForm(onCreated: () => void) {
+export function usePaymentForm(onCreated: () => void, customerId?: number) {
   const customers = useAsync(fetchCustomers, []);
   const { values, errors, saving, setField, submit } = useEntityForm({
-    initial: emptyPaymentForm,
+    initial: () => ({ ...emptyPaymentForm(), ...(customerId ? { customerId: String(customerId) } : {}) }),
     validate: (values) => validatePaymentInput(paymentFormToInput(values)),
     save: createPayment,
     onSaved: onCreated,
