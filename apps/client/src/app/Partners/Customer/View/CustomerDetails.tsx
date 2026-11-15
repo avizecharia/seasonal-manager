@@ -1,6 +1,7 @@
 import { CUSTOMER_TYPE_LABELS, CustomerWithBalance, DeleteResult } from '@seasonal-manager/shared-types';
 import { EntityDetailsFlow, formatMoney } from '@seasonal-manager/client-utils';
 import { fetchCustomerDeletePreview, removeCustomer, restoreArchivedCustomer, saveCustomerNotes } from '../Service/Customer.servise';
+import { formatCustomerBalance } from '../Helpers/Customer.helpers';
 import { CustomerEditForm } from './CustomerEditForm';
 
 /**
@@ -34,7 +35,7 @@ export function CustomerDetails({ customer, onClose, onChanged, onDeleted, onEdi
           <div className="row"><span>טלפון</span><span>{customer.phone || '-'}</span></div>
           <div className="row"><span>מייל</span><span>{customer.email || '-'}</span></div>
           <div className="row"><span>סוג</span><span>{customer.type ? CUSTOMER_TYPE_LABELS[customer.type] : '-'}</span></div>
-          <div className="row"><span>יתרה</span><span>{customer.balance < 0 ? `יתרת זכאי: ${formatMoney(-customer.balance)}` : formatMoney(customer.balance)}</span></div>
+          <div className="row"><span>יתרה</span><span>{formatCustomerBalance(customer.balance)}</span></div>
           {customer.pendingChecks > 0 && <div className="row"><span>צ'קים שטרם נפרעו</span><span>{formatMoney(customer.pendingChecks)}</span></div>}
         </div>
       }
