@@ -188,4 +188,4 @@ button.danger:disabled { opacity: .6; }
 .notes-section textarea { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; box-sizing: border-box; }
 .notes-text { white-space: pre-wrap; color: #333; margin: 4px 0 0; }
 .archive-toggle { display: flex; align-items: center; gap: 6px; margin: 8px 0; font-weight: 400; }
-.tabs + table, .tabs + table + .cards { margin-top: 12px; }
+section > .tabs + * { margin-top: 16px; }
