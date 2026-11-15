@@ -25,8 +25,10 @@ describe('SaleForm', () => {
     await screen.findByLabelText('לקוח');
     expect(screen.getByText('סוג הזמנה')).toBeTruthy();
     expect(screen.queryByText(/בקרדיט/)).toBeNull();
-    expect((screen.getByRole('radio', { name: /בוצעה/ }) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('radio', { name: /טיוטה/ }));
+    await waitFor(() => expect((screen.getByLabelText('סוג הזמנה') as HTMLInputElement).value).toMatch(/בוצעה/));
+    fireEvent.focus(screen.getByLabelText('סוג הזמנה'));
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    fireEvent.mouseDown(screen.getByRole('option', { name: /טיוטה/ }));
     expect(screen.getByText('שמור טיוטה')).toBeTruthy();
   });
 
