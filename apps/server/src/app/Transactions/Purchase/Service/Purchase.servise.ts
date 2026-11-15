@@ -103,6 +103,49 @@ export class PurchaseService {
     });
   }
 
+  /**
+   * Corrects a line marked as arrived by mistake: removes the cartons it created and returns the line to pending.
+   * Blocked, naming the customers, while any sale/order points at those cartons or a carton was already closed out.
+   */
+  async undoArrival(id: number, lineId: number): Promise<void> {
+    await this.dal.transaction(async (tx) => {
+      const purchase = await this.requirePurchase(id);
+      const line = this.requireLine(purchase, lineId);
+      if (line.status !== PurchaseLineStatus.Arrived) throw new BadRequestException('אפשר לבטל הגעה רק לשורה שסומנה כמגיעה');
+      await this.assertArrivalUnused(tx, purchase, line);
+      const boxes = await tx.findArrivalBoxes(purchase.id, line.productId);
+      await tx.deleteArrival(boxes);
+      line.status = PurchaseLineStatus.Pending;
+      line.arrivedBoxCount = 0;
+      line.arrivedAt = null;
+      await tx.saveLine(line);
+      if (purchase.status === PurchaseStatus.Fulfilled) {
+        purchase.status = PurchaseStatus.Active;
+        purchase.fulfilledAt = null;
+        await tx.savePurchase(purchase);
+      }
+    });
+  }
+
+  /** Deletes a mistaken purchase. Arrived lines must have their arrival undone first, so the stock impact is explicit. */
+  async remove(id: number): Promise<void> {
+    await this.dal.transaction(async (tx) => {
+      const purchase = await this.requirePurchase(id);
+      if (purchase.lines?.some((l) => l.status === PurchaseLineStatus.Arrived)) throw new BadRequestException('יש בה סחורה שסומנה כמגיעה. בטל קודם את סימון ההגעה בכל שורה ואז מחק את הרכישה');
+      await tx.deletePurchase(purchase);
+    });
+  }
+
+  private async assertArrivalUnused(tx: PurchaseTx, purchase: PurchaseEntity, line: PurchaseLineEntity): Promise<void> {
+    const boxes = await tx.findArrivalBoxes(purchase.id, line.productId);
+    if (boxes.some((b) => b.closedAs)) throw new BadRequestException('חלק מהקרטונים כבר נסגרו בסגירת עונה, אי אפשר לבטל את ההגעה');
+    const sales = await tx.findSalesOfBoxes(boxes.map((b) => b.id));
+    if (sales.length) {
+      const names = [...new Set(sales.map((s) => s.customer.name))].join(', ');
+      throw new BadRequestException(`הקרטונים כבר משויכים להזמנות או מכירות של: ${names}. יש לתקן או למחוק אותן קודם`);
+    }
+  }
+
   async markLineNotArriving(id: number, lineId: number): Promise<void> {
     await this.dal.transaction(async (tx) => {
       const purchase = await this.requirePurchase(id);
