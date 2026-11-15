@@ -4,8 +4,8 @@ import { PaymentsPage } from './PaymentsPage';
 
 const customers = [{ id: 4, name: 'לקוח בדיקה', balance: 500, pendingChecks: 0 }];
 const existing = [
-  { id: 1, customerId: 4, customerName: 'לקוח בדיקה', method: 'check', amount: 200, paidAt: '2026-11-01', dueDate: '2099-01-01', pending: true, dueReached: false },
-  { id: 2, customerId: 4, customerName: 'לקוח בדיקה', method: 'cash', amount: 50, paidAt: '2026-11-02', pending: false, dueReached: false },
+  { id: 1, customerId: 4, customerName: 'לקוח בדיקה', direction: 'from_customer', partyName: 'לקוח בדיקה', method: 'check', amount: 200, paidAt: '2026-11-01', dueDate: '2099-01-01', pending: true, dueReached: false },
+  { id: 2, customerId: 4, customerName: 'לקוח בדיקה', direction: 'from_customer', partyName: 'לקוח בדיקה', method: 'cash', amount: 50, paidAt: '2026-11-02', pending: false, dueReached: false },
 ];
 
 function mockFetch(post: (body: unknown) => Response) {
@@ -144,9 +144,10 @@ describe('PaymentsPage', () => {
     expect(screen.queryByText('שמור תשלום')).toBeNull();
     fireEvent.focus(await screen.findByLabelText('ספק'));
     fireEvent.mouseDown(await screen.findByRole('option', { name: 'מטעי הגליל' }));
+    await pickMethod('העברה בנקאית');
     fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '250' } });
     fireEvent.click(screen.getByText('שמור תשלום לספק'));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toMatchObject({ body: { supplierId: 2, amount: 250 } });
+    expect(sent[0]).toMatchObject({ body: { supplierId: 2, method: 'bank_transfer', amount: 250 } });
   });
 });
