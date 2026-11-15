@@ -197,3 +197,11 @@ section > .tabs + * { margin-top: 16px; }
 .filter-summary { display: flex; align-items: center; gap: 12px; flex: 1 1 100%; color: #555; font-size: .85rem; }
 .status button.link { margin-inline-start: 6px; }
 @media (max-width: 640px) { .filter-bar label { flex: 1 1 100%; } .filter-dates { flex: 1 1 100%; } }
+
+/* Shared date input: one calendar icon everywhere; the native picker indicator stays clickable but invisible */
+input[type='date'] {
+  position: relative;
+  padding-inline-start: 36px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23206c47' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4M8 2v4M3 10h18'/></svg>") no-repeat left 10px center / 18px 18px;
+}
+input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
