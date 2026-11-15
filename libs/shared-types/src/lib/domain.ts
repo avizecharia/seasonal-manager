@@ -250,6 +250,8 @@ export interface PaymentRow {
   customerName: string;
   direction: PaymentDirection;
   partyName: string;
+  /** Stable id of the other side: the customer's id, or the supplier's id for a supplier payment. */
+  partyId: number;
   method: PaymentMethod;
   amount: number;
   paidAt: string;
