@@ -3,7 +3,7 @@ import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { ComboBox, ConfirmDialog, EntityDetailsFlow, messageOf } from '@seasonal-manager/client-utils';
+import { ComboBox, ConfirmDialog, EntityDetailsFlow, messageOf, TrashIcon } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../../Product/Helpers/Product.helpers';
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
@@ -107,7 +107,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                     </span>
                   )}
                   {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Draft && (
-                    <button type="button" className="link" onClick={() => run(actions.removeLine(purchase.id, l.id))}>הסר</button>
+                    <button type="button" className="link icon-action" aria-label="הסר" title="הסר" onClick={() => run(actions.removeLine(purchase.id, l.id))}><TrashIcon /></button>
                   )}
                 </td>
               </tr>
