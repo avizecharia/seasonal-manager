@@ -51,6 +51,18 @@ export class PurchaseController {
     return this.service.arriveLine(p.id, l.lineId, body);
   }
 
+  @Post(':id/lines/:lineId/undo-arrival')
+  @HttpCode(204)
+  undoArrival(@Param(idParam) p: { id: number }, @Param(lineIdParam) l: { lineId: number }) {
+    return this.service.undoArrival(p.id, l.lineId);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Param(idParam) p: { id: number }) {
+    return this.service.remove(p.id);
+  }
+
   @Post(':id/lines/:lineId/not-arriving')
   @HttpCode(204)
   markLineNotArriving(@Param(idParam) p: { id: number }, @Param(lineIdParam) l: { lineId: number }) {
