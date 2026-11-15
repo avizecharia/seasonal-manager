@@ -1,5 +1,5 @@
 export { ComboBox } from './components/ComboBox';
-export { Modal } from './components/Modal';
+export { LoadingModal, Modal } from './components/Modal';
 export { EntityCreateFlow } from './components/EntityCreateFlow';
 export { EntityDetailsFlow, ConfirmDialog } from './components/EntityDetailsFlow';
 export type { DeleteFlow, NotesConfig } from './components/EntityDetailsFlow';
