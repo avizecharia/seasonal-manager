@@ -31,8 +31,9 @@ export function ComboBox<T>({ label, ariaLabel, selectedKey, onClear, placeholde
       if (selected) setText(getLabel(selected));
     }
     previousKey.current = selectedKey;
+    // items.length: a preselected key must show its label once async items arrive
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedKey]);
+  }, [selectedKey, items.length]);
 
   const filtered = useMemo(() => {
     const q = text.trim().toLowerCase();
