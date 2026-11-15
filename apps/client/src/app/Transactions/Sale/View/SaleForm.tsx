@@ -20,7 +20,6 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
 
   return (
     <form className="form" onSubmit={form.submit} noValidate>
-      <h2>מכירה בחנות - {season.name}</h2>
       <ComboBox
         label="לקוח"
         placeholder="הקלד שם או בחר לקוח..."
