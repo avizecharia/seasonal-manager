@@ -1,4 +1,4 @@
-import { CreatedSale, SALE_MODE_LABELS, SaleMode, Season } from '@seasonal-manager/shared-types';
+import { CreatedSale, SaleMode, Season } from '@seasonal-manager/shared-types';
 import { ComboBox } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
 import { useSaleForm } from '../Control/Sale.controll';
@@ -6,6 +6,12 @@ import { lastCostOf, saleTotal, stockGroupLabel } from '../Helpers/Sale.helpers'
 import { MissingPrereq } from '@seasonal-manager/client-utils';
 import { CUSTOMERS_PATH } from '../../../Partners/Customer/Route/Customer.route';
 import { PURCHASES_PATH } from '../../Purchase/Route/Purchase.route';
+
+const ORDER_TYPE_OPTIONS = [
+  { label: 'פעילה (תופסת מלאי, ממתינה לאיסוף)', mode: SaleMode.PreOrder, draft: false },
+  { label: 'טיוטה (לא תופסת מלאי)', mode: SaleMode.PreOrder, draft: true },
+  { label: 'בוצעה (נמסרה ללקוח, גם אם טרם שולם)', mode: SaleMode.OnSpot, draft: false },
+];
 
 export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: CreatedSale) => void }) {
   const form = useSaleForm(season, onSaved);
@@ -31,20 +37,18 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
         onClear={() => form.setCustomerId('')}
       />
       <fieldset>
-        <legend>סוג מכירה</legend>
-        {[SaleMode.OnSpot, SaleMode.PreOrder, SaleMode.OnCredit].map((option) => (
-          <label className="inline" key={option}>
-            <input type="radio" name="mode" checked={form.mode === option} onChange={() => form.setMode(option)} /> {SALE_MODE_LABELS[option]}
+        <legend>סוג הזמנה</legend>
+        {ORDER_TYPE_OPTIONS.map((option) => (
+          <label className="inline" key={option.label}>
+            <input
+              type="radio"
+              name="order-type"
+              checked={form.mode === option.mode && form.draft === option.draft}
+              onChange={() => { form.setMode(option.mode); form.setDraft(option.draft); }}
+            /> {option.label}
           </label>
         ))}
       </fieldset>
-      {form.mode === SaleMode.PreOrder && (
-        <fieldset>
-          <legend>סטטוס ההזמנה</legend>
-          <label className="inline"><input type="radio" name="order-status" checked={!form.draft} onChange={() => form.setDraft(false)} /> פעילה (תופסת מלאי)</label>
-          <label className="inline"><input type="radio" name="order-status" checked={form.draft} onChange={() => form.setDraft(true)} /> טיוטה (לא תופסת מלאי)</label>
-        </fieldset>
-      )}
       {lines.map((line, i) => (
         <div className="line" key={i}>
           <ComboBox
@@ -72,7 +76,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
           {form.errors.map((message) => <li key={message}>{message}</li>)}
         </ul>
       )}
-      <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.mode === SaleMode.PreOrder && form.draft ? 'שמור טיוטה' : 'שמור הזמנה'}</button>
+      <button type="submit" className="primary" disabled={form.saving}>{form.saving ? 'שומר...' : form.draft ? 'שמור טיוטה' : 'שמור הזמנה'}</button>
     </form>
   );
 }
