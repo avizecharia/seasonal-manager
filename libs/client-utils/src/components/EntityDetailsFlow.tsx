@@ -21,6 +21,10 @@ export interface NotesConfig {
 }
 
 /** Second, deliberate confirmation for deletion: states exactly what will happen before the user approves. */
+const iconProps = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+export const PencilIcon = () => <svg {...iconProps}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>;
+export const TrashIcon = () => <svg {...iconProps}><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>;
+
 export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onConfirm, title, confirmLabel }: {
   entityName: string;
   /** Overrides the default "מחיקה - name" title (for non-delete confirmations). */
@@ -108,8 +112,8 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
             {notes && <NotesSection value={notes.value} save={notes.save} onSaved={notes.onSaved} />}
             <div className="actions">
               {actions}
-              {edit && <button type="button" className="secondary" onClick={() => setMode('edit')}>עריכה</button>}
-              {deleteFlow && <button type="button" className="danger" onClick={askDelete}>מחיקה</button>}
+              {edit && <button type="button" className="secondary icon-action" aria-label="עריכה" title="עריכה" onClick={() => setMode('edit')}><PencilIcon /></button>}
+              {deleteFlow && <button type="button" className="danger icon-action" aria-label="מחיקה" title="מחיקה" onClick={askDelete}><TrashIcon /></button>}
             </div>
           </>
         )}
