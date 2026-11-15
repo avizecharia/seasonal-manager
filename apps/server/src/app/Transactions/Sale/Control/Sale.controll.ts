@@ -32,6 +32,24 @@ export class SaleController {
     return this.service.setGroupNotes(p.id, normalizeNotes(body.notes));
   }
 
+  @Patch(':id/group/activate')
+  @HttpCode(204)
+  activateGroup(@Param(idParam) p: { id: number }) {
+    return this.service.activateGroup(p.id);
+  }
+
+  @Patch(':id/group/pickup')
+  @HttpCode(204)
+  markGroupPickedUp(@Param(idParam) p: { id: number }) {
+    return this.service.markGroupPickedUp(p.id);
+  }
+
+  @Delete(':id/group')
+  @HttpCode(204)
+  cancelGroup(@Param(idParam) p: { id: number }) {
+    return this.service.cancelGroup(p.id);
+  }
+
   @Patch(':id/activate')
   @HttpCode(204)
   activateOrder(@Param(idParam) p: { id: number }) {

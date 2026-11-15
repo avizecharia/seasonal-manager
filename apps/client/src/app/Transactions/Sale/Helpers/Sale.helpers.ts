@@ -1,4 +1,4 @@
-import { CreateSaleInput, InventoryRow, SaleMode, groupRows } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, InventoryRow, OrderStatus, SaleGroupRow, SaleMode, groupRows } from '@seasonal-manager/shared-types';
 
 export interface SaleLineState {
   groupKey: string;
@@ -75,3 +75,13 @@ export function lineTotal(line: SaleLineState, groups: StockGroup[]): number {
 
 export const saleTotal = (lines: SaleLineState[], groups: StockGroup[]) =>
   lines.reduce((sum, line) => sum + lineTotal(line, groups), 0);
+
+export type OrderGroupStatus = 'completed' | 'active' | 'draft';
+
+/** בוצעו = immediate sales and collected orders; פעילות = open orders; טיוטות = unactivated orders. */
+export const orderGroupStatus = (group: Pick<SaleGroupRow, 'mode' | 'status' | 'pickedUp'>): OrderGroupStatus => {
+  if (group.status === OrderStatus.Draft) return 'draft';
+  return group.pickedUp || group.mode === SaleMode.OnSpot ? 'completed' : 'active';
+};
+
+export const ORDER_STATUS_LABELS: Record<OrderGroupStatus, string> = { completed: 'בוצעו', active: 'פעילות', draft: 'טיוטות' };

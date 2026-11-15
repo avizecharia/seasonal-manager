@@ -3,7 +3,6 @@ import { Season } from '@seasonal-manager/shared-types';
 import { ProductsPage } from '../Product/View/ProductsPage';
 import { PRODUCTS_PATH } from '../Product/Route/Product.route';
 import { OrdersPage } from '../Transactions/Sale/View/OrdersPage';
-import { SalesPage } from '../Transactions/Sale/View/SalesPage';
 import { PurchasesPage } from '../Transactions/Purchase/View/PurchasesPage';
 import { ORDER_DOC_PATH, ORDERS_PATH, SALES_PATH } from '../Transactions/Sale/Route/Sale.route';
 import { ExpensesPage } from '../Expense/View/ExpensesPage';
@@ -49,7 +48,7 @@ export function AppRoutes({ season, onChoose, notice }: {
         <Route path={INVENTORY_PATH()} element={<InventoryPage season={season} />} />
         <Route path="/season/:id/sale" element={<Navigate to={SALES_PATH(season.id)} replace />} />
         <Route path={ORDERS_PATH()} element={<OrdersPage season={season} />} />
-        <Route path={SALES_PATH()} element={<SalesPage season={season} />} />
+        <Route path={SALES_PATH()} element={<Navigate to={ORDERS_PATH(season.id)} replace />} />
         <Route path={PURCHASES_PATH()} element={<PurchasesPage season={season} />} />
         <Route path={PURCHASE_DOC_PATH()} element={<PurchaseDocPage season={season} />} />
         <Route path={ORDER_DOC_PATH()} element={<OrderDocPage season={season} />} />

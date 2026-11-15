@@ -34,6 +34,27 @@ export class SaleTx {
     await this.m.update(SaleEntity, { id, userId: currentUserId() }, { status: OrderStatus.Active });
   }
 
+  async claimedBoxIdsExcluding(ids: number[], excludeSaleIds: number[]): Promise<Set<number>> {
+    const claimed = await this.m.find(SaleEntity, { where: { boxId: In(ids), userId: currentUserId(), status: Not(OrderStatus.Draft), id: Not(In(excludeSaleIds)) }, select: { boxId: true } });
+    return new Set(claimed.map((sale) => sale.boxId));
+  }
+
+  async activateMany(ids: number[]) {
+    await this.m.update(SaleEntity, { id: In(ids), userId: currentUserId() }, { status: OrderStatus.Active });
+  }
+
+  async markManyPickedUp(ids: number[]) {
+    await this.m.update(SaleEntity, { id: In(ids), userId: currentUserId() }, { pickedUp: true });
+  }
+
+  async deleteMany(ids: number[]) {
+    await this.m.delete(SaleEntity, { id: In(ids), userId: currentUserId() });
+  }
+
+  findGroup(sale: SaleEntity) {
+    return this.m.find(SaleEntity, { where: { userId: currentUserId(), customerId: sale.customerId, mode: sale.mode, createdAt: sale.createdAt } });
+  }
+
   saveSales(records: Partial<SaleEntity>[]) {
     return this.m.insert(SaleEntity, records.map((record) => ({ ...record, userId: currentUserId() })));
   }

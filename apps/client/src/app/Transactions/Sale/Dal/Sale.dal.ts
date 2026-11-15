@@ -11,6 +11,12 @@ export const patchPickup = (saleId: number) => patch(`/api/sales/${saleId}/picku
 
 export const patchActivate = (saleId: number) => patch(`/api/sales/${saleId}/activate`);
 
+export const patchGroupPickup = (saleId: number) => patch(`/api/sales/${saleId}/group/pickup`);
+
+export const patchGroupActivate = (saleId: number) => patch(`/api/sales/${saleId}/group/activate`);
+
+export const deleteSaleGroup = (saleId: number) => remove(`/api/sales/${saleId}/group`);
+
 export const deleteSale = (saleId: number) => remove(`/api/sales/${saleId}`);
 
 /** Notes apply to the whole transaction group server-side. */

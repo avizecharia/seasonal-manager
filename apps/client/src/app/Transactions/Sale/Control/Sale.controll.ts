@@ -7,7 +7,7 @@ import { fetchInventory } from '../../../Inventory/Service/Inventory.servise';
 
 import { useAsync } from '@seasonal-manager/client-utils';
 import { SaleLineState, emptySaleLine, groupInventory, quantityErrors, saleFormToInput } from '../Helpers/Sale.helpers';
-import { activateOrder, cancelOrder, createSale, fetchOrders, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
+import { activateOrder, cancelOrder, createSale, fetchOrderGroups, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
 
 export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -55,7 +55,7 @@ export const useSaleGroups = (seasonId: number) => useAsync(() => fetchSaleGroup
 
 export function useOrders(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
-  const { data, error } = useAsync(() => fetchOrders(seasonId), [seasonId, reloadKey]);
+  const { data, error } = useAsync(() => fetchOrderGroups(seasonId), [seasonId, reloadKey]);
 
   // Errors propagate to the shared action lifecycle (ActionButton), which shows them and never reports false success.
   async function runAndReload(action: () => Promise<void>) {
