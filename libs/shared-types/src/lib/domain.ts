@@ -237,6 +237,7 @@ export interface CreatePaymentInput {
 }
 
 export interface CreateSupplierPaymentInput {
+  dueDate?: string;
   seasonId: number;
   supplierId: number;
   method?: PaymentMethod;
@@ -579,6 +580,8 @@ export interface ExpenseReminder {
 }
 
 export interface DueCheck {
+  direction?: PaymentDirection;
+  partyName?: string;
   id: number;
   customerName: string;
   amount: number;
@@ -587,6 +590,8 @@ export interface DueCheck {
 }
 
 export interface SeasonSummary {
+  paymentsReceived?: number;
+  paymentsDelivered?: number;
   seasonId: number;
   revenue: number;
   goodsCost: number;
@@ -627,6 +632,7 @@ export interface SummaryExpenseLine {
 }
 
 export interface SummaryBreakdown {
+  payments?: PaymentRow[];
   sales: SummarySaleLine[];
   goods: SummaryGoodsLine[];
   spoilage: SummaryGoodsLine[];

@@ -13,7 +13,14 @@ export function AlertsBanner({ seasonId }: { seasonId: number }) {
   useEffect(() => {
     const onChange = () => setReloadKey((k) => k + 1);
     window.addEventListener(ALERTS_CHANGED, onChange);
-    return () => window.removeEventListener(ALERTS_CHANGED, onChange);
+    let day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+    const onFocus = () => onChange();
+    const timer = window.setInterval(() => {
+      const current = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+      if (current !== day) { day = current; onChange(); }
+    }, 60000);
+    window.addEventListener('focus', onFocus);
+    return () => { window.removeEventListener(ALERTS_CHANGED, onChange); window.removeEventListener('focus', onFocus); window.clearInterval(timer); };
   }, []);
   const checks = useAsync(fetchDueChecks, [reloadKey]).data ?? [];
   if (expenses.length + checks.length === 0) return null;
@@ -21,7 +28,9 @@ export function AlertsBanner({ seasonId }: { seasonId: number }) {
     <div className="alerts" role="region" aria-label="התראות">
       {checks.map((c) => (
         <div className="alert" key={`check-${c.id}`}>
-          {checkAlertText(c.customerName, formatMoney(c.amount), c.daysLeft, formatDate(c.dueDate))}
+          {c.direction === 'to_supplier'
+            ? checkAlertText(`לספק ${c.partyName ?? ''}`, formatMoney(c.amount), c.daysLeft, formatDate(c.dueDate)).replace("צ'ק של לספק", "צ'ק שנמסר לספק")
+            : checkAlertText(c.partyName ?? c.customerName, formatMoney(c.amount), c.daysLeft, formatDate(c.dueDate))}
         </div>
       ))}
       {expenses.map((e) => (
@@ -32,4 +41,3 @@ export function AlertsBanner({ seasonId }: { seasonId: number }) {
     </div>
   );
 }
-

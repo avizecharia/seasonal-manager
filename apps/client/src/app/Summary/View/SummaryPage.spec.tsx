@@ -38,5 +38,11 @@ describe('SummaryPage', () => {
     expect(await screen.findByText('שגיאה בטעינת הסיכום')).toBeTruthy();
   });
 });
-
-
+  it('תשלומי העונה מוצגים בנפרד מהרווח עם פירוט צק עתידי', async () => {
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => new Response(JSON.stringify(String(url).includes('breakdown') ? { ...emptyBreakdown, payments: [{id:9, direction:'from_customer', partyName:'לקוח צק עתידי', customerName:'לקוח צק עתידי', amount:123, paidAt:'2026-11-16',method:'check',dueDate:'2099-01-01'}] } : { seasonId:1,revenue:0,goodsCost:0,consignmentOwed:0,expenses:0,profit:0,spoilageLoss:0,paymentsReceived:123,paymentsDelivered:45 }))) as unknown as typeof fetch;
+    render(<SummaryPage season={season}/>);
+    fireEvent.click(await screen.findByText('תשלומים שהתקבלו'));
+    expect(await screen.findByText('לקוח צק עתידי')).toBeTruthy();
+    expect(screen.getByText(/לפי העונה שאליה שויך התשלום/)).toBeTruthy();
+    expect(screen.getByText('תשלומים שנמסרו')).toBeTruthy();
+  });

@@ -7,16 +7,19 @@ export interface SupplierPaymentFormState {
   method: PaymentMethod;
   amount: string;
   paidAt: string;
+  deferredCheck: boolean;
+  dueDate: string;
 }
 
-export const emptySupplierPaymentForm = (): SupplierPaymentFormState => ({ supplierId: '', seasonId: '', method: PaymentMethod.Cash, amount: '', paidAt: todayIso() });
+export const emptySupplierPaymentForm = (): SupplierPaymentFormState => ({ supplierId: '', seasonId: '', method: PaymentMethod.Cash, amount: '', paidAt: todayIso(), deferredCheck: false, dueDate: '' });
 
-export const supplierPaymentToInput = ({ supplierId, seasonId, method, amount, paidAt }: SupplierPaymentFormState): CreateSupplierPaymentInput => ({
+export const supplierPaymentToInput = ({ supplierId, seasonId, method, amount, paidAt, deferredCheck, dueDate }: SupplierPaymentFormState): CreateSupplierPaymentInput => ({
   supplierId: Number(supplierId),
   seasonId: Number(seasonId),
   method,
   amount: amount.trim() === '' ? NaN : Number(amount),
   paidAt,
+  ...(method === PaymentMethod.Check && deferredCheck ? { dueDate } : {}),
 });
 
 export interface SupplierFormState {

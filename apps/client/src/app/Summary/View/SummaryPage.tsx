@@ -8,7 +8,10 @@ export function SummaryPage({ season }: { season: Season }) {
   const { data, error } = useSummary(season.id);
   const breakdown = useSummaryBreakdown(season.id);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const items = data ? summaryItems(data) : [];
+  const items = data ? [...summaryItems(data),
+    { key: 'paymentsReceived', label: 'תשלומים שהתקבלו', amount: data.paymentsReceived ?? 0, sign: 'info' },
+    { key: 'paymentsDelivered', label: 'תשלומים שנמסרו', amount: data.paymentsDelivered ?? 0, sign: 'info' },
+  ] : [];
   const open = items.find((item) => item.key === openKey);
   const view = data && open && breakdown.data ? breakdownView(open.key, data, breakdown.data) : null;
   return (
@@ -16,6 +19,7 @@ export function SummaryPage({ season }: { season: Season }) {
       <h2>סיכום עונה - {season.name}</h2>
       {error && <div className="status error">שגיאה בטעינת הסיכום</div>}
       {!error && data === null && <div className="status">טוען...</div>}
+      {data && <p className="help-text">תשלומי העונה כוללים צ'קים עתידיים מיד, לפני פירעון. הם מוצגים בנפרד מהרווח ואינם מעידים על כסף שכבר עבר בבנק. צ'ק דחוי עשוי עדיין להופיע כממתין בפירוט חשבון הלקוח.</p>}
       {data && (
         <div className="summary-grid">
           {items.map((item) => (
@@ -59,4 +63,4 @@ export function SummaryPage({ season }: { season: Season }) {
       )}
     </section>
   );
-}
+                  }

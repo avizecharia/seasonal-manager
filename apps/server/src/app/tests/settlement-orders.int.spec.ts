@@ -375,6 +375,34 @@ d('API מול PostgreSQL', () => {
       expect(bad.status).toBe(400);
     });
   });
+  describe('תשלומי עונה והתראות לשני הכיוונים', () => {
+    it('תשלומים נספרים לפי שיוך עונה גם עם תאריך רחוק וצקים עתידיים; פירעון לא סופר פעמיים', async () => {
+      const json = { 'content-type': 'application/json' };
+      const season = await (await fetch(`${base}/seasons`, { method: 'POST', headers: json, body: JSON.stringify({ categoryId: 1, year: 2097, name: 'עונת תשלומים QA', startDate: '2097-01-01', endDate: '2097-12-31' }) })).json();
+      expect(season.id).toBeTruthy();
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח תשלומי עונה' }) })).json()).id;
+      const pay = async (supplier: boolean, amount: number, dueDate?: string) => {
+        const res = await fetch(`${base}/payments${supplier ? '/supplier' : ''}`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: season.id, ...(supplier ? {supplierId:1} : {customerId}), method: dueDate ? 'check' : 'cash', amount, paidAt: dueDate === '2099-01-01' ? '2098-12-01' : '2000-01-01', ...(dueDate ? {dueDate} : {}) }) });
+        expect(res.status).toBe(201); return res.json();
+      };
+      await pay(false, 12); const customerFuture = await pay(false, 34, '2099-01-01');
+      await pay(true, 56); await pay(true, 78, '2099-01-01');
+      const supplierDue = await pay(true, 9, '2000-01-02');
+      const summary = async () => (await fetch(`${base}/summary?seasonId=${season.id}`)).json();
+      expect(await summary()).toMatchObject({ paymentsReceived:46, paymentsDelivered:143, revenue:0, profit:0 });
+      const breakdown = await (await fetch(`${base}/summary/breakdown?seasonId=${season.id}`)).json();
+      expect(breakdown.payments).toHaveLength(5);
+      expect(breakdown.payments.every((p: {seasonId:number})=>p.seasonId===season.id)).toBe(true);
+      const alerts = await (await fetch(`${base}/payments/due-checks`)).json();
+      expect(alerts.find((p: {id:number})=>p.id===supplierDue.id)).toMatchObject({ direction:'to_supplier', partyName:'משה כהן - מושב', amount:9 });
+      expect((await fetch(`${base}/payments/${supplierDue.id}/redeem`, {method:'PATCH'})).status).toBe(204);
+      expect((await (await fetch(`${base}/payments/due-checks`)).json()).some((p: {id:number})=>p.id===supplierDue.id)).toBe(false);
+      expect((await fetch(`${base}/payments/${customerFuture.id}/redeem`, {method:'PATCH'})).status).toBe(204);
+      expect(await summary()).toMatchObject({ paymentsReceived:46, paymentsDelivered:143, revenue:0, profit:0 });
+      expect(await (await fetch(`${base}/summary?seasonId=2`)).json()).toMatchObject({paymentsReceived:0,paymentsDelivered:0});
+    });
+  });
+
   describe('ביטול שומר היסטוריה ללא השפעה על מלאי, חוב ותשלומים', () => {
     it('שומר את כל השורות והמחירים גם אחרי ביטול הגעת הרכישה, ומשאיר תשלום קיים', async () => {
       const json = { 'content-type': 'application/json' };

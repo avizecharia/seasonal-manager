@@ -127,6 +127,7 @@ export const createSupplierSchema = Joi.object<CreateSupplierInput>({
 });
 
 export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({
+  dueDate: Joi.when('method', { is: PaymentMethod.Check, then: isoDate().custom(notBeforePaidAt), otherwise: Joi.forbidden() }),
   seasonId: id(),
   supplierId: id(),
   method: Joi.string().valid(...Object.values(PaymentMethod)).default(PaymentMethod.Cash),
