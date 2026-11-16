@@ -14,13 +14,14 @@ import { Product } from '@seasonal-manager/shared-types';
 import { fetchProducts } from '../../../Product/Service/Product.servise';
 import { savePurchaseNotes } from '../Service/Purchase.servise';
 
-/** Status text for a purchase line. A partly arrived line says what is still waiting; a closed partial says the rest will not arrive. */
+/** Status text for a purchase line. A partly arrived line says what is still waiting. The rest is called "won't arrive" only when the user explicitly closed it; older partial rows never recorded that. */
 export function lineStatusText(l: PurchaseLineRecord): string {
   const arrived = l.arrivedBoxCount;
   if (l.status === PurchaseLineStatus.Pending && arrived > 0) return `הגיעו ${arrived}/${l.boxCount}, ממתינים ${l.boxCount - arrived}`;
   if (l.status === PurchaseLineStatus.Arrived) {
     const base = `${PURCHASE_LINE_STATUS_LABELS[l.status]} (${arrived}/${l.boxCount})`;
-    return arrived < l.boxCount ? `${base} - השאר לא יגיע` : base;
+    if (arrived >= l.boxCount) return base;
+    return l.remainderClosedAt ? `${base} - השאר סומן שלא יגיע` : `${base} - מצב היתרה לא תועד`;
   }
   return PURCHASE_LINE_STATUS_LABELS[l.status];
 }
