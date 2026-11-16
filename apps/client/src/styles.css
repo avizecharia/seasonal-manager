@@ -227,3 +227,11 @@ input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inse
 .filter-bar .combobox label { font-size: .85rem; margin-bottom: 4px; }
 .filter-bar .combobox input { padding: 8px; font-size: 1rem; }
 @media (max-width: 640px) { .filter-bar .combobox { flex: 1 1 100%; } }
+
+/* Purchase lines: stacked cards so product, status and actions stay readable at any width */
+.purchase-line-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.purchase-line-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.purchase-line-card .line-title { font-weight: 700; }
+.purchase-line-card .line-meta { color: #6b7280; font-size: 13px; }
+.purchase-line-card .line-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.purchase-line-card .line-actions-row:empty { display: none; }
