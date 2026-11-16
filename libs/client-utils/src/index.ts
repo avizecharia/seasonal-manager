@@ -24,3 +24,4 @@ export { useAction } from './hooks/UseAction';
 export { ActionButton } from './components/ActionButton';
 export { NoticeHost } from './components/NoticeHost';
 export { showNotice } from './helpers/Notice';
+export { VirtualList } from './components/VirtualList';
