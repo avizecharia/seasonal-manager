@@ -116,6 +116,25 @@ describe('PurchaseList', () => {
     expect((await screen.findAllByText('הגיע (6/10) - השאר סומן שלא יגיע'))[0]).toBeTruthy();
     expect(screen.getAllByText('הגיע (10/10)').length).toBeGreaterThan(0);
   });
+
+  it('לחיצה כפולה על הגיע שולחת בקשה אחת בלבד וחוסמת עד שהיא חוזרת', async () => {
+    let finish: (v: { boxesCreated: number }) => void = () => undefined;
+    const actions = {
+      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' })], error: null, reload: vi.fn(),
+      activate: vi.fn(), arriveLine: vi.fn(() => new Promise((res) => { finish = res as never; })), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn(),
+    };
+    render_list(actions);
+    fireEvent.click(screen.getAllByText('ספק א')[0]);
+    const qty = (await screen.findAllByLabelText('כמות שהגיעה עבור אתרוג'))[0];
+    fireEvent.change(qty, { target: { value: '2' } });
+    const btn = screen.getAllByText('הגיע')[0];
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(actions.arriveLine).toHaveBeenCalledTimes(1);
+    expect((await screen.findAllByText('מבצע...')).length).toBeGreaterThan(0);
+    finish({ boxesCreated: 2 });
+    await waitFor(() => expect(screen.queryByText('מבצע...')).toBeNull());
+  });
 });
 
 
