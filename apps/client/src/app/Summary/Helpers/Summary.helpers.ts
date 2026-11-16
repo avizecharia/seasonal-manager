@@ -43,6 +43,18 @@ export function breakdownView(key: string, s: SeasonSummary, b: SummaryBreakdown
   const goods = b.goods ?? [];
   const spoilage = b.spoilage ?? [];
   const expenses = b.expenses ?? [];
+  if (key === 'paymentsReceived' || key === 'paymentsDelivered') {
+    const direction = key === 'paymentsReceived' ? 'from_customer' : 'to_supplier';
+    return {
+      intro: 'לפי העונה שאליה שויך התשלום, לא לפי תאריך התשלום. כולל צ\'קים עתידיים מיד, גם לפני פירעון. הסכום אינו מעיד על כסף שכבר עבר בבנק.',
+      emptyText: 'אין תשלומים מהסוג הזה בעונה הזו',
+      rows: (b.payments ?? []).filter((p) => p.direction === direction).map((p) => ({
+        id: `payment-${p.id}`, title: p.partyName || p.customerName,
+        detail: `${formatDate(p.paidAt)}${p.method === 'check' ? ` | צ'ק${p.dueDate ? ` | פירעון ${formatDate(p.dueDate)}` : ''}` : ''}`,
+        amount: p.amount,
+      })),
+    };
+  }
   const goodsRows = (lines: typeof goods): BreakdownRow[] => lines.map((g) => ({
     id: `g${g.receiptId}-${g.productName}`,
     title: `${g.productName} - ${g.supplierName}`,
