@@ -5,7 +5,7 @@ import { useEntityForm, messageOf } from '@seasonal-manager/client-utils';
 import { Customer, validateCustomerInput, validateCustomerUpdate } from '@seasonal-manager/shared-types';
 
 import { customerEditToInput, customerFormToInput, emptyCustomerForm } from '../Helpers/Customer.helpers';
-import { createCustomer, fetchCustomers, fetchLastSeasonReport, fetchSeasonPurchases, updateCustomer } from '../Service/Customer.servise';
+import { createCustomer, fetchCustomerAccount, fetchCustomers, fetchLastSeasonReport, fetchSeasonPurchases, updateCustomer } from '../Service/Customer.servise';
 
 export function useCustomers(includeArchived = false) {
   const { data, error, reload } = useReloadable(() => fetchCustomers(includeArchived), [includeArchived]);
@@ -38,3 +38,6 @@ export function useCustomerForm(onCreated: () => void) {
 export const useCustomerReport = (seasonId: number) => useSelectedReport(fetchLastSeasonReport, seasonId);
 
 export const useCustomerPurchases = (seasonId: number) => useSelectedReport(fetchSeasonPurchases, seasonId);
+
+export const useCustomerAccount = (customerId: number, seasonId: number) =>
+  useReloadable(() => fetchCustomerAccount(customerId, seasonId), [customerId, seasonId]);
