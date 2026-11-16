@@ -308,7 +308,9 @@ d('API מול PostgreSQL', () => {
       const purchase = await res.json();
       expect((await arrive(purchase.id, purchase.lines[0].id, 6)).status).toBe(201);
       expect((await notArriving(purchase.id, purchase.lines[0].id)).status).toBe(204);
-      expect(await lineOf(purchase.id)).toMatchObject({ status: 'arrived', arrivedBoxCount: 6, boxCount: 10 });
+      const closed = await lineOf(purchase.id);
+      expect(closed).toMatchObject({ status: 'arrived', arrivedBoxCount: 6, boxCount: 10 });
+      expect(closed.remainderClosedAt).toBeTruthy();
       const list = await listPurchases(1);
       expect(list.find((r: { id: number }) => r.id === purchase.id).status).toBe('fulfilled');
       expect((await arrive(purchase.id, purchase.lines[0].id, 1)).status).toBe(400);
@@ -321,7 +323,7 @@ d('API מול PostgreSQL', () => {
       expect((await arrive(purchase.id, purchase.lines[0].id, 2)).status).toBe(201);
       const undo = await fetch(`${base}/purchases/${purchase.id}/lines/${purchase.lines[0].id}/undo-arrival`, { method: 'POST', headers: jsonHeaders });
       expect(undo.status).toBe(204);
-      expect(await lineOf(purchase.id)).toMatchObject({ status: 'pending', arrivedBoxCount: 0 });
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'pending', arrivedBoxCount: 0, remainderClosedAt: null });
     });
 
     it('אי אפשר לסמן יותר קרטונים ממה שהוזמן', async () => {
