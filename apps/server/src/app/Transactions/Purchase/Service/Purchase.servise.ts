@@ -82,7 +82,8 @@ export class PurchaseService {
       if (purchase.status !== PurchaseStatus.Active) throw new BadRequestException('אפשר לסמן הגעה רק ברכישה פעילה');
       const line = this.requireLine(purchase, lineId);
       if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
-      if (input.boxCount > line.boxCount) throw new BadRequestException(`הוזמנו ${line.boxCount} קרטונים - אי אפשר לסמן שהגיעו יותר`);
+      const remaining = line.boxCount - line.arrivedBoxCount;
+      if (input.boxCount > remaining) throw new BadRequestException(line.arrivedBoxCount ? `נותרו ${remaining} קרטונים להגעה - אי אפשר לסמן שהגיעו יותר` : `הוזמנו ${line.boxCount} קרטונים - אי אפשר לסמן שהגיעו יותר`);
 
       const receipt = await tx.saveReceipt({
         seasonId: purchase.seasonId,
@@ -94,8 +95,8 @@ export class PurchaseService {
         purchaseId: purchase.id,
       });
       await tx.insertBoxes(buildArrivalBoxes(purchase.seasonId, line, receipt.id, input.boxCount));
-      line.status = PurchaseLineStatus.Arrived;
-      line.arrivedBoxCount = input.boxCount;
+      line.arrivedBoxCount += input.boxCount;
+      line.status = line.arrivedBoxCount >= line.boxCount ? PurchaseLineStatus.Arrived : PurchaseLineStatus.Pending;
       line.arrivedAt = today();
       await tx.saveLine(line);
       await this.fulfillIfResolved(purchase, tx);
@@ -111,7 +112,7 @@ export class PurchaseService {
     await this.dal.transaction(async (tx) => {
       const purchase = await this.requirePurchase(id);
       const line = this.requireLine(purchase, lineId);
-      if (line.status !== PurchaseLineStatus.Arrived) throw new BadRequestException('אפשר לבטל הגעה רק לשורה שסומנה כמגיעה');
+      if (line.status !== PurchaseLineStatus.Arrived && line.arrivedBoxCount === 0) throw new BadRequestException('אפשר לבטל הגעה רק לשורה שסומנה כמגיעה');
       await this.assertArrivalUnused(tx, purchase, line);
       const boxes = await tx.findArrivalBoxes(purchase.id, line.productId);
       await tx.deleteArrival(boxes);
@@ -131,7 +132,7 @@ export class PurchaseService {
   async remove(id: number): Promise<void> {
     await this.dal.transaction(async (tx) => {
       const purchase = await this.requirePurchase(id);
-      if (purchase.lines?.some((l) => l.status === PurchaseLineStatus.Arrived)) throw new BadRequestException('יש בה סחורה שסומנה כמגיעה. בטל קודם את סימון ההגעה בכל שורה ואז מחק את הרכישה');
+      if (purchase.lines?.some((l) => l.status === PurchaseLineStatus.Arrived || l.arrivedBoxCount > 0)) throw new BadRequestException('יש בה סחורה שסומנה כמגיעה. בטל קודם את סימון ההגעה בכל שורה ואז מחק את הרכישה');
       await tx.deletePurchase(purchase);
     });
   }
@@ -152,7 +153,8 @@ export class PurchaseService {
       if (purchase.status !== PurchaseStatus.Active) throw new BadRequestException('אפשר לסמן שורה רק ברכישה פעילה');
       const line = this.requireLine(purchase, lineId);
       if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
-      line.status = PurchaseLineStatus.NotArriving;
+      // Part of the line already arrived: the rest will not arrive, the line closes at the arrived quantity.
+      line.status = line.arrivedBoxCount > 0 ? PurchaseLineStatus.Arrived : PurchaseLineStatus.NotArriving;
       await tx.saveLine(line);
       await this.fulfillIfResolved(purchase, tx);
     });
@@ -193,3 +195,4 @@ export class PurchaseService {
     }
   }
 }
+
