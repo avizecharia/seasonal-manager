@@ -386,6 +386,7 @@ export interface InventoryRow {
   boxId: number;
   productName: string;
   gradeLabel?: string;
+  speciesLabel?: string;
   itemCount: number;
   unitPrice: number;
   lastPurchaseCost?: number | null;
@@ -395,6 +396,9 @@ export interface InventoryRow {
 
 export interface ProductAvailabilityRow {
   productName: string;
+  supplierName?: string;
+  gradeLabel?: string;
+  speciesLabel?: string;
   physical: number;
   reserved: number;
   available: number;
