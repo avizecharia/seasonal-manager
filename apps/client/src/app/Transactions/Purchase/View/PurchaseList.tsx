@@ -86,21 +86,13 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
   return (
     <div className="line-items">
       {purchase.lines.length > 0 && (
-        <table className="table purchase-lines-table">
-          <thead>
-            <tr><th>מוצר</th><th>קרטונים</th><th>יחידות בקרטון</th>{regular && <th>עלות יחידה</th>}<th>מצב</th><th>פעולות</th></tr>
-          </thead>
-          <tbody>
-            {purchase.lines.map((l) => (
-              <tr key={l.id}>
-                <td>{l.productName}{l.gradeLabel ? ` ${l.gradeLabel}` : ''}</td>
-                <td>{l.boxCount}</td>
-                <td>{l.itemsPerBox}</td>
-                {regular && <td>{l.unitCost != null ? `₪${l.unitCost}` : '-'}</td>}
-                <td>
-                  {lineStatusText(l)}
-                </td>
-                <td>
+        <div className="purchase-line-cards">
+          {purchase.lines.map((l) => (
+            <div key={l.id} className="purchase-line-card">
+              <div className="line-title">{l.productName}{l.gradeLabel ? ` ${l.gradeLabel}` : ''}</div>
+              <div className="line-meta">{`${l.boxCount} קרטונים · ${l.itemsPerBox} יחידות בקרטון`}{regular && l.unitCost != null ? ` · ₪${l.unitCost} ליחידה` : ''}</div>
+              <div className="line-status">{lineStatusText(l)}</div>
+              <div className="line-actions-row">
                   {(l.status === PurchaseLineStatus.Arrived || l.arrivedBoxCount > 0) && (
                     <button type="button" className="link" onClick={() => { setUndoError(''); setUndoing(l); }}>בטל הגעה</button>
                   )}
@@ -120,11 +112,10 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                   {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Draft && (
                     <button type="button" className="link icon-action" aria-label="הסר" title="הסר" onClick={() => run(actions.removeLine(purchase.id, l.id))}><TrashIcon /></button>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
       {undoing && (
         <ConfirmDialog
