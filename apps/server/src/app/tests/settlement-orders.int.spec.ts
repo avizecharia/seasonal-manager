@@ -375,6 +375,50 @@ d('API מול PostgreSQL', () => {
       expect(bad.status).toBe(400);
     });
   });
+  describe('ביטול שומר היסטוריה ללא השפעה על מלאי, חוב ותשלומים', () => {
+    it('שומר את כל השורות והמחירים גם אחרי ביטול הגעת הרכישה, ומשאיר תשלום קיים', async () => {
+      const json = { 'content-type': 'application/json' };
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId: 1, name: 'היסטוריית ביטול', carryOver: false, basePrice: 50 }) })).json()).id;
+      const { purchase } = await mkArrived(1, 1, 'regular', { unitCost: 20 }, { productId, boxCount: 2, itemsPerBox: 10 });
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח היסטוריית ביטול' }) })).json()).id;
+      const boxes = (await inventory(1)).filter((box: { productId: number }) => box.productId === productId);
+      const sales = async () => (await (await fetch(`${base}/sales?seasonId=1`)).json()).filter((row: { customerName: string }) => row.customerName === 'לקוח היסטוריית ביטול');
+      const account = async () => (await fetch(`${base}/customers/${customerId}/account?seasonId=1`)).json();
+      expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: boxes.map((box: { boxId: number }) => ({ boxId: box.boxId })) }) })).status).toBe(201);
+      expect((await fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, method: 'cash', amount: 100, paidAt: '2026-11-12' }) })).status).toBe(201);
+      const before = await sales();
+      expect(before).toHaveLength(2);
+      expect(await account()).toMatchObject({ ordersTotal: 1000, paid: 100, balance: 900 });
+      const payments = await (await fetch(`${base}/payments`)).json();
+      const summaryBefore = await (await fetch(`${base}/summary?seasonId=1`)).json();
+      expect((await fetch(`${base}/sales/${before[0].id}/group`, { method: 'DELETE' })).status).toBe(204);
+      const cancelled = await sales();
+      expect(cancelled).toHaveLength(2);
+      for (const row of before) {
+        expect(cancelled.find((c: { id: number }) => c.id === row.id)).toMatchObject({ ...row, status: 'cancelled' });
+      }
+      expect(cancelled[0].cancelledAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(await account()).toMatchObject({ ordersTotal: 0, paid: 100, balance: -100 });
+      expect((await inventory(1)).filter((box: { productId: number }) => box.productId === productId)).toHaveLength(2);
+      expect(await (await fetch(`${base}/payments`)).json()).toEqual(payments);
+      const summaryAfter = await (await fetch(`${base}/summary?seasonId=1`)).json();
+      expect(summaryBefore.revenue - summaryAfter.revenue).toBe(1000);
+      const groups = await (await fetch(`${base}/sales/groups?seasonId=1`)).json();
+      expect(groups.some((g: { groupId: string }) => g.groupId === before[0].groupId)).toBe(false);
+      expect((await fetch(`${base}/sales/${before[0].id}/group/activate`, { method: 'PATCH' })).status).toBe(404);
+      expect((await fetch(`${base}/sales/${before[0].id}/group`, { method: 'DELETE' })).status).toBe(404);
+      expect((await sales()).length).toBe(2);
+      expect((await fetch(`${base}/purchases/${purchase.id}/lines/${purchase.lines[0].id}/undo-arrival`, { method: 'POST' })).status).toBe(204);
+      expect((await inventory(1)).filter((box: { productId: number }) => box.productId === productId)).toHaveLength(0);
+      expect(await sales()).toEqual(cancelled);
+      const otherTenant = await realFetch(`${base}/sales?seasonId=1`, { headers: { cookie: `sid=${signSession(99999)}` } });
+      expect(await otherTenant.json()).toEqual([]);
+      const history = await app.get(DataSource).query('SELECT * FROM cancelled_order WHERE "userId"=$1 AND "transactionId"=$2', [1, before[0].groupId]);
+      expect(history).toHaveLength(1);
+      expect(history[0].originalRecords.map((r: { boxId: number }) => r.boxId).sort()).toEqual(boxes.map((b: { boxId: number }) => b.boxId).sort());
+    });
+  });
+
   describe('תיקון טעויות כספיות - ביטול מכירה שסומנה בוצעה', () => {
     const json = { 'content-type': 'application/json' };
     const productsStock = async (name: string) => (await inventory(1)).filter((r: { productName: string }) => r.productName === name);
