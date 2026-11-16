@@ -135,6 +135,20 @@ describe('PurchaseList', () => {
     finish({ boxesCreated: 2 });
     await waitFor(() => expect(screen.queryByText('מבצע...')).toBeNull());
   });
+
+  it('לחיצה כפולה על הפעל שולחת בקשה אחת, ומשתחררת גם אחרי כשל', async () => {
+    let fail: (e: Error) => void = () => undefined;
+    const activate = vi.fn().mockImplementationOnce(() => new Promise((_, rej) => { fail = rej; })).mockResolvedValue(undefined);
+    render_list({ purchases: [purchase()], error: null, reload: vi.fn(), activate, arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() });
+    const btn = (await screen.findAllByText('הפעל'))[0];
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(activate).toHaveBeenCalledTimes(1);
+    fail(new Error('נכשל'));
+    expect(await screen.findByText('נכשל')).toBeTruthy();
+    fireEvent.click((await screen.findAllByText('הפעל'))[0]);
+    expect(activate).toHaveBeenCalledTimes(2);
+  });
 });
 
 
