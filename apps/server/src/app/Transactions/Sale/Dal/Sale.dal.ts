@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { OrderStatus } from '@seasonal-manager/shared-types';
-import { BoxEntity, CustomerEntity, SaleEntity, SeasonEntity } from '../../../entities/entities';
+import { BoxEntity, CancelledOrderEntity, CustomerEntity, SaleEntity, SeasonEntity } from '../../../entities/entities';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
+import { toSaleRow } from '../Helpers/Sale.helpers';
 
 export class SaleTx {
   constructor(private readonly m: EntityManager) {}
@@ -47,7 +48,19 @@ export class SaleTx {
     await this.m.update(SaleEntity, { id: In(ids), userId: currentUserId() }, { pickedUp: true, revision: () => 'revision + 1' });
   }
 
-  async deleteMany(ids: number[]) {
+  async archiveCancelled(rows: SaleEntity[]) {
+    const ids = rows.map((row) => row.id);
+    const snapshots = await this.m.find(SaleEntity, {
+      where: { id: In(ids), userId: currentUserId() },
+      relations: { customer: true, box: { product: true } }, order: { id: 'ASC' },
+    });
+    const cancelledAt = new Date();
+    await this.m.insert(CancelledOrderEntity, {
+      userId: currentUserId(), transactionId: rows[0].transactionId,
+      seasonId: rows[0].seasonId, customerId: rows[0].customerId, cancelledAt,
+      rows: snapshots.map((row) => ({ ...toSaleRow(row), status: OrderStatus.Cancelled, cancelledAt: cancelledAt.toISOString() })),
+      originalRecords: rows.map((row) => ({ ...row })),
+    });
     await this.m.delete(SaleEntity, { id: In(ids), userId: currentUserId() });
   }
 
@@ -104,6 +117,13 @@ export class SaleDal {
     return this.sales.update({ id, userId: currentUserId() }, { pickedUp: true, revision: () => 'revision + 1' });
   }
 
+  async cancelledRows(seasonId: number) {
+    const records = await this.ds.getRepository(CancelledOrderEntity).find({
+      where: { seasonId, userId: currentUserId() }, order: { cancelledAt: 'DESC', id: 'DESC' },
+    });
+    return records.flatMap((record) => record.rows);
+  }
+
   findBySeason(seasonId: number) {
     return this.sales.find({
       where: { seasonId, userId: currentUserId() },
@@ -115,4 +135,4 @@ export class SaleDal {
   transaction<T>(work: (tx: SaleTx) => Promise<T>): Promise<T> {
     return this.ds.transaction((m) => work(new SaleTx(m)));
   }
-}
+                              }
