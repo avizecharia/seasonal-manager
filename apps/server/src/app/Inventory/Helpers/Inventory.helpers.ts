@@ -25,7 +25,7 @@ export function toAvailabilityRows(boxes: BoxEntity[], soldBoxIds: Set<number>, 
   for (const sale of reserved) {
     const e = entry(sale.box.product.id, sale.box.product.name);
     e.reserved += sale.quantity;
-    labels(e, sale.box.product, undefined);
+    labels(e, sale.box.product, sale.box.goodsReceipt?.supplier?.name);
   }
   return [...byProduct.entries()].map(([productId, sums]) => ({
     productId,
