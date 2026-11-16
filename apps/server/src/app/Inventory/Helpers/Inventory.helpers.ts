@@ -1,4 +1,4 @@
-import { gradeLabel, InventoryRow, ProductAvailabilityRow } from '@seasonal-manager/shared-types';
+import { gradeLabel, speciesLabel, InventoryRow, ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../entities/entities';
 
 export function toInventoryRows(boxes: BoxEntity[], soldBoxIds: Set<number>, costByProduct?: Map<number, number>): InventoryRow[] {
@@ -6,20 +6,32 @@ export function toInventoryRows(boxes: BoxEntity[], soldBoxIds: Set<number>, cos
 }
 
 export function toAvailabilityRows(boxes: BoxEntity[], soldBoxIds: Set<number>, reserved: SaleEntity[]): ProductAvailabilityRow[] {
-  const byProduct = new Map<string, { available: number; reserved: number }>();
+  const byProduct = new Map<string, { available: number; reserved: number; supplierName?: string; gradeLabel?: string; speciesLabel?: string }>();
   const entry = (name: string) => {
     if (!byProduct.has(name)) byProduct.set(name, { available: 0, reserved: 0 });
-    return byProduct.get(name) as { available: number; reserved: number };
+    return byProduct.get(name) as { available: number; reserved: number; supplierName?: string; gradeLabel?: string; speciesLabel?: string };
+  };
+  const labels = (e: { supplierName?: string; gradeLabel?: string; speciesLabel?: string }, product: { grade?: string | null; species?: string | null }, supplierName?: string) => {
+    if (!e.gradeLabel && product.grade) e.gradeLabel = gradeLabel(product.grade);
+    if (!e.speciesLabel && product.species) e.speciesLabel = speciesLabel(product.species);
+    if (!e.supplierName && supplierName) e.supplierName = supplierName;
   };
   for (const box of boxes) {
     if (soldBoxIds.has(box.id) || box.closedAs) continue;
-    entry(box.product.name).available += box.itemCount;
+    const e = entry(box.product.name);
+    e.available += box.itemCount;
+    labels(e, box.product, box.goodsReceipt?.supplier?.name);
   }
   for (const sale of reserved) {
-    entry(sale.box.product.name).reserved += sale.quantity;
+    const e = entry(sale.box.product.name);
+    e.reserved += sale.quantity;
+    labels(e, sale.box.product, undefined);
   }
   return [...byProduct.entries()].map(([productName, sums]) => ({
     productName,
+    supplierName: sums.supplierName,
+    gradeLabel: sums.gradeLabel,
+    speciesLabel: sums.speciesLabel,
     physical: sums.available + sums.reserved,
     reserved: sums.reserved,
     available: sums.available,
@@ -31,6 +43,7 @@ function toInventoryRow(box: BoxEntity, costByProduct?: Map<number, number>): In
     boxId: box.id,
     productName: box.product.name,
     gradeLabel: box.product.grade ? gradeLabel(box.product.grade) : undefined,
+    speciesLabel: box.product.species ? speciesLabel(box.product.species) : undefined,
     itemCount: box.itemCount,
     unitPrice: box.product.basePrice,
     lastPurchaseCost: costByProduct?.get(box.productId) ?? null,
