@@ -1,4 +1,4 @@
-import { Filterable, FilterField, optionsFromRows } from '@seasonal-manager/client-utils';
+import { VirtualList, Filterable, FilterField, optionsFromRows } from '@seasonal-manager/client-utils';
 import { InventoryRow, ProductAvailabilityRow, Season } from '@seasonal-manager/shared-types';
 import { InventoryView } from './InventoryTable';
 import { useAvailability, useInventory } from '../Control/Inventory.controll';
@@ -35,7 +35,7 @@ export function InventoryPage({ season }: { season: Season }) {
           {(filtered) => (
             <div className="inventory-groups">
               {filtered.length === 0 && <div className="status">אין מלאי בעונה הזו</div>}
-              {filtered.map((g) => {
+              <VirtualList rows={filtered} rowKey={(g) => groupKey(g.productId, g.supplierName)} estimate={380}>{(g) => {
                 const key = groupKey(g.productId, g.supplierName);
                 const boxes = boxesByGroup.get(key) ?? [];
                 return (
@@ -64,11 +64,11 @@ export function InventoryPage({ season }: { season: Season }) {
                     )}
                   </div>
                 );
-              })}
+              }}</VirtualList>
             </div>
           )}
         </Filterable>
       )}
     </section>
   );
-}
+  }
