@@ -380,5 +380,37 @@ d('API מול PostgreSQL', () => {
       expect((await fetch(`${base}/sales/${sale.id}/group/pickup`, { method: 'PATCH' })).status).toBe(204);
       expect((await fetch(`${base}/sales/${sale.id}/group`, { method: 'DELETE' })).status).toBe(400);
     });
+
+    it('חשבון לקוח: כל העונות, שולם, ושווי הזמנות העונה לפי ממתין למסירה ונמסר', async () => {
+      const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId: 1, name: 'חשבון לקוח', carryOver: false, grade: 'a', basePrice: 50 }) })).json()).id;
+      await mkArrived(1, 1, 'regular', { unitCost: 20 }, { productId, boxCount: 2, itemsPerBox: 10 });
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח חשבון' }) })).json()).id;
+      const boxes = await productsStock('חשבון לקוח');
+      expect(boxes).toHaveLength(2);
+      const latestRow = async () => (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+      const account = async () => (await fetch(`${base}/customers/${customerId}/account?seasonId=1`)).json();
+
+      expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: boxes[0].boxId }] }) })).status).toBe(201);
+      const preOrder = await latestRow();
+      expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[1].boxId }] }) })).status).toBe(201);
+      expect((await fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ customerId, method: 'cash', amount: 100, paidAt: '2026-11-12' }) })).status).toBe(201);
+
+      const before = await account();
+      expect(before.season.waitingDeliveryTotal).toBeGreaterThan(0);
+      expect(before.season.deliveredTotal).toBeGreaterThan(0);
+      expect(before.season.total).toBeCloseTo(before.season.waitingDeliveryTotal + before.season.deliveredTotal, 2);
+      expect(before.ordersTotal).toBeCloseTo(before.season.total, 2);
+      expect(before.paid).toBe(100);
+      expect(before.balance).toBeCloseTo(before.ordersTotal - 100, 2);
+      const card = (await (await fetch(`${base}/customers`)).json()).find((c: { id: number }) => c.id === customerId);
+      expect(card.balance).toBeCloseTo(before.balance, 2);
+
+      expect((await fetch(`${base}/sales/${preOrder.id}/group/pickup`, { method: 'PATCH' })).status).toBe(204);
+      const after = await account();
+      expect(after.season.waitingDeliveryTotal).toBe(0);
+      expect(after.season.deliveredTotal).toBeCloseTo(before.season.total, 2);
+      expect(after.balance).toBeCloseTo(before.balance, 2);
+      expect((await fetch(`${base}/customers/${customerId}/account?seasonId=99999`)).status).toBe(404);
+    });
   });
 });
