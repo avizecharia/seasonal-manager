@@ -33,7 +33,7 @@ export class InventoryDal {
   findReservedBySeason(seasonId: number) {
     return this.sales.find({
       where: { seasonId, userId: currentUserId(), mode: SaleMode.PreOrder, pickedUp: false, status: OrderStatus.Active },
-      relations: { box: { product: true } },
+      relations: { box: { product: true, goodsReceipt: { supplier: true } } },
     });
   }
 
