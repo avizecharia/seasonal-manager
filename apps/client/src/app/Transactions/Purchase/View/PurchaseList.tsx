@@ -60,22 +60,31 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
     'אם הקרטונים כבר שויכו להזמנה או מכירה, הפעולה תיחסם ותוצג ההזמנה.',
   ];
 
-  const run = async (action: Promise<unknown>, message?: (result: unknown) => string) => {
+  // One line action at a time: a second click while a request is running is ignored (a double tap must not arrive the quantity twice).
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<unknown>, message?: (result: unknown) => string) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
     try {
-      const result = await action;
+      const result = await action();
       if (message) onDone(message(result));
     } catch (err) {
       onError(err instanceof ApiError && err.errors.length ? err.errors.join(', ') : (err as Error).message);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
     }
   };
 
   const arrive = (l: PurchaseLineRecord) =>
-    run(actions.arriveLine(purchase.id, l.id, Number(qty[l.id] ?? l.boxCount - l.arrivedBoxCount)),
+    run(() => actions.arriveLine(purchase.id, l.id, Number(qty[l.id] ?? l.boxCount - l.arrivedBoxCount)),
       (r) => `נוספו ${(r as { boxesCreated: number }).boxesCreated} קרטונים למלאי`);
 
   const addLine = () => {
     if (!line.productId || !line.boxCount || !line.itemsPerBox || (regular && !line.unitCost)) return;
-    run(actions.addLine(purchase.id, {
+    run(() => actions.addLine(purchase.id, {
       productId: Number(line.productId),
       boxCount: Number(line.boxCount),
       itemsPerBox: Number(line.itemsPerBox),
@@ -105,12 +114,12 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                         onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))}
                         style={{ width: '4rem' }}
                       />
-                      <button type="button" className="primary" onClick={() => arrive(l)}>הגיע</button>
-                      <button type="button" className="link" onClick={() => run(actions.markNotArriving(purchase.id, l.id))}>{l.arrivedBoxCount > 0 ? 'השאר לא יגיע' : 'לא יגיע'}</button>
+                      <button type="button" className="primary" disabled={busy} onClick={() => arrive(l)}>{busy ? 'מבצע...' : 'הגיע'}</button>
+                      <button type="button" className="link" disabled={busy} onClick={() => run(() => actions.markNotArriving(purchase.id, l.id))}>{l.arrivedBoxCount > 0 ? 'השאר לא יגיע' : 'לא יגיע'}</button>
                     </span>
                   )}
                   {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Draft && (
-                    <button type="button" className="link icon-action" aria-label="הסר" title="הסר" onClick={() => run(actions.removeLine(purchase.id, l.id))}><TrashIcon /></button>
+                    <button type="button" className="link icon-action" aria-label="הסר" title="הסר" disabled={busy} onClick={() => run(() => actions.removeLine(purchase.id, l.id))}><TrashIcon /></button>
                   )}
               </div>
             </div>
@@ -144,7 +153,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
           <input aria-label="קרטונים בשורה חדשה" inputMode="numeric" placeholder="קרטונים" value={line.boxCount} onChange={(e) => setLine((v) => ({ ...v, boxCount: e.target.value }))} />
           <input aria-label="יחידות בקרטון בשורה חדשה" inputMode="numeric" placeholder="יחידות בקרטון" value={line.itemsPerBox} onChange={(e) => setLine((v) => ({ ...v, itemsPerBox: e.target.value }))} />
           {regular && <input aria-label="עלות יחידה בשורה חדשה" inputMode="decimal" placeholder="עלות יחידה (₪)" value={line.unitCost} onChange={(e) => setLine((v) => ({ ...v, unitCost: e.target.value }))} />}
-          <button type="button" className="secondary" onClick={addLine}>הוסף</button>
+          <button type="button" className="secondary" disabled={busy} onClick={addLine}>{busy ? 'מבצע...' : 'הוסף'}</button>
         </div>
       )}
     </div>
