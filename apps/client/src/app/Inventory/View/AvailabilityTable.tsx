@@ -9,5 +9,5 @@ const availabilityColumns: Column<ProductAvailabilityRow>[] = [
 ];
 
 export function AvailabilityView({ rows }: { rows: ProductAvailabilityRow[] }) {
-  return <DataTable columns={availabilityColumns} rows={rows} rowKey={(r) => r.productName} emptyText="אין מלאי בעונה הזו" />;
+  return <DataTable columns={availabilityColumns} rows={rows} rowKey={(r) => r.productId ?? r.productName} emptyText="אין מלאי בעונה הזו" />;
 }
