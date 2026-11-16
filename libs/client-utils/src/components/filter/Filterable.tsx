@@ -7,9 +7,10 @@ import { FilterField, FilterValues } from './types';
  * Shared filtering for any list screen: renders the filter bar for the fields the screen declares,
  * hands the filtered rows to the screen's own list, and shows a reset message when nothing matches.
  */
-export function Filterable<T>({ rows, fields, children }: {
+export function Filterable<T>({ rows, fields, panelExtra, children }: {
   rows: T[];
   fields: FilterField<T>[];
+  panelExtra?: ReactNode;
   children: (filtered: T[]) => ReactNode;
 }) {
   const [values, setValues] = useState<FilterValues>({});
@@ -22,7 +23,7 @@ export function Filterable<T>({ rows, fields, children }: {
   const reset = () => setValues({});
   return (
     <>
-      {rows.length > 0 && (
+      {(rows.length > 0 || panelExtra) && (
         <FilterBar
           fields={resolved}
           values={values}
@@ -31,6 +32,7 @@ export function Filterable<T>({ rows, fields, children }: {
           active={active}
           shown={filtered.length}
           total={rows.length}
+          extra={panelExtra}
         />
       )}
       {active && rows.length > 0 && filtered.length === 0 ? (
