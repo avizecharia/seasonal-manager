@@ -400,6 +400,15 @@ d('API מול PostgreSQL', () => {
       expect((await fetch(`${base}/payments/${customerFuture.id}/redeem`, {method:'PATCH'})).status).toBe(204);
       expect(await summary()).toMatchObject({ paymentsReceived:46, paymentsDelivered:143, revenue:0, profit:0 });
       expect(await (await fetch(`${base}/summary?seasonId=2`)).json()).toMatchObject({paymentsReceived:0,paymentsDelivered:0});
+      const baseline = (await summary()).unassignedPayments;
+      for (const supplier of [false,true]) {
+        const legacyPayment = await pay(supplier, supplier ? 22 : 11, '2099-01-01');
+        // Legacy null-season fixtures cannot be created by today's validated form.
+        await app.get(DataSource).query('UPDATE payment SET "seasonId"=NULL WHERE id=$1', [legacyPayment.id]);
+      }
+      expect(await summary()).toMatchObject({paymentsReceived:46,paymentsDelivered:143,unassignedPayments:{receivedCount:baseline.receivedCount+1,receivedAmount:baseline.receivedAmount+11,deliveredCount:baseline.deliveredCount+1,deliveredAmount:baseline.deliveredAmount+22}});
+      expect((await (await fetch(`${base}/summary/breakdown?seasonId=${season.id}`)).json()).payments).toHaveLength(5);
+
     });
   });
 
