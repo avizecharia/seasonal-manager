@@ -94,7 +94,7 @@ export class SupplierDal {
       .select('receipt.supplierId', 'supplierId')
       .addSelect(`SUM(${LINE_AMOUNT_SQL})`, 'sold')
       .addSelect(`SUM(${owedToSupplierSql(LINE_AMOUNT_SQL)})`, 'owed')
-      .where('receipt.type = :type AND sale.userId = :uid', { type: GoodsType.Consignment, uid: currentUserId() })
+      .where("receipt.type = :type AND sale.userId = :uid AND sale.status != 'draft'", { type: GoodsType.Consignment, uid: currentUserId() })
       .groupBy('receipt.supplierId')
       .getRawMany();
     return rows.map((r) => ({ supplierId: Number(r.supplierId), sold: Number(r.sold), owed: Number(r.owed) }));
@@ -121,4 +121,5 @@ export class SupplierDal {
     return rows.map((r) => ({ supplierId: Number(r.supplierId), total: Number(r.total) }));
   }
 }
+
 
