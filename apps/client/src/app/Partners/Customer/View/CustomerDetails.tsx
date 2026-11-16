@@ -1,15 +1,16 @@
-import { CUSTOMER_TYPE_LABELS, CustomerWithBalance, DeleteResult } from '@seasonal-manager/shared-types';
-import { EntityDetailsFlow, formatMoney } from '@seasonal-manager/client-utils';
+import { CUSTOMER_TYPE_LABELS, CustomerWithBalance, DeleteResult, Season } from '@seasonal-manager/shared-types';
+import { EntityDetailsFlow } from '@seasonal-manager/client-utils';
 import { fetchCustomerDeletePreview, removeCustomer, restoreArchivedCustomer, saveCustomerNotes } from '../Service/Customer.servise';
-import { formatCustomerBalance } from '../Helpers/Customer.helpers';
+import { CustomerAccountPanel } from './CustomerAccountPanel';
 import { CustomerEditForm } from './CustomerEditForm';
 
 /**
  * Unified customer popup: all details, related actions (season purchases / last-season report),
  * edit inside the same popup, notes, and a separate confirmed delete-or-archive flow.
  */
-export function CustomerDetails({ customer, onClose, onChanged, onDeleted, onEdited, onReport, onPurchases, onPay }: {
+export function CustomerDetails({ customer, season, onClose, onChanged, onDeleted, onEdited, onReport, onPurchases, onPay }: {
   customer: CustomerWithBalance;
+  season: Season;
   onClose: () => void;
   onChanged: () => void;
   onDeleted: (result: DeleteResult) => void;
@@ -35,8 +36,7 @@ export function CustomerDetails({ customer, onClose, onChanged, onDeleted, onEdi
           <div className="row"><span>טלפון</span><span>{customer.phone || '-'}</span></div>
           <div className="row"><span>מייל</span><span>{customer.email || '-'}</span></div>
           <div className="row"><span>סוג</span><span>{customer.type ? CUSTOMER_TYPE_LABELS[customer.type] : '-'}</span></div>
-          <div className="row"><span>יתרה</span><span>{formatCustomerBalance(customer.balance)}</span></div>
-          {customer.pendingChecks > 0 && <div className="row"><span>צ'קים שטרם נפרעו</span><span>{formatMoney(customer.pendingChecks)}</span></div>}
+          <CustomerAccountPanel customerId={customer.id} season={season} />
         </div>
       }
       edit={archived ? undefined : () => <CustomerEditForm customer={customer} onSaved={() => { onEdited?.(); onChanged(); onClose(); }} />}
@@ -62,3 +62,4 @@ export function CustomerDetails({ customer, onClose, onChanged, onDeleted, onEdi
     />
   );
 }
+
