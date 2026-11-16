@@ -119,6 +119,7 @@ export class PurchaseService {
       line.status = PurchaseLineStatus.Pending;
       line.arrivedBoxCount = 0;
       line.arrivedAt = null;
+      line.remainderClosedAt = null;
       await tx.saveLine(line);
       if (purchase.status === PurchaseStatus.Fulfilled) {
         purchase.status = PurchaseStatus.Active;
@@ -153,7 +154,8 @@ export class PurchaseService {
       if (purchase.status !== PurchaseStatus.Active) throw new BadRequestException('אפשר לסמן שורה רק ברכישה פעילה');
       const line = this.requireLine(purchase, lineId);
       if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
-      // Part of the line already arrived: the rest will not arrive, the line closes at the arrived quantity.
+      // Part of the line already arrived: the user explicitly closes the rest. The line stays at the arrived quantity and the closure is recorded.
+      if (line.arrivedBoxCount > 0) line.remainderClosedAt = today();
       line.status = line.arrivedBoxCount > 0 ? PurchaseLineStatus.Arrived : PurchaseLineStatus.NotArriving;
       await tx.saveLine(line);
       await this.fulfillIfResolved(purchase, tx);
