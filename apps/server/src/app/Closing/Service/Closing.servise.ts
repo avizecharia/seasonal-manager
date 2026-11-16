@@ -2,7 +2,7 @@ import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ApproveClosingInput, ClosingAction, ClosingProposal, ClosingResult } from '@seasonal-manager/shared-types';
 import { ClosingDal } from '../Dal/Closing.dal';
-import { addOneYearToDate, toClosingItem } from '../Helpers/Closing.helpers';
+import { nextSeasonDates, toClosingItem } from '../Helpers/Closing.helpers';
 
 @Injectable()
 export class ClosingService {
@@ -35,8 +35,7 @@ export class ClosingService {
       categoryId: season.categoryId,
       year: season.year + 1,
       name: `${season.category.name} ${season.year + 1}`,
-      startDate: addOneYearToDate(season.startDate),
-      endDate: addOneYearToDate(season.endDate),
+      ...nextSeasonDates(season),
       active: false,
     };
     const saved = await this.dal.apply({ keepIds, spoilIds, discardIds, nextSeason: keepIds.length ? next ?? newSeason : null });
@@ -49,3 +48,4 @@ export class ClosingService {
     };
   }
 }
+
