@@ -164,6 +164,22 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
   const { purchases, error, reload } = actions;
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [message, setMessage] = useState('');
+  // One activation at a time: a second tap while the request runs is ignored (it would only come back as a misleading "draft only" error).
+  const activatingRef = useRef(false);
+  const [activating, setActivating] = useState(false);
+  const activate = async (id: number) => {
+    if (activatingRef.current) return;
+    activatingRef.current = true;
+    setActivating(true);
+    try {
+      await actions.activate(id);
+    } catch (err) {
+      setMessage((err as Error).message);
+    } finally {
+      activatingRef.current = false;
+      setActivating(false);
+    }
+  };
   const [products, setProducts] = useState<Product[]>([]);
   const [productsState, setProductsState] = useState<'loading' | 'ready' | 'error'>('ready');
   const loadToken = useRef(0);
@@ -218,7 +234,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
                       <button
                         type="button"
                         className="link"
-                        onClick={(e) => { e.stopPropagation(); actions.activate(p.id).catch((err) => setMessage((err as Error).message)); }}
+                        disabled={activating} onClick={(e) => { e.stopPropagation(); activate(p.id); }}
                       >הפעל</button>
                     )}
                     {p.status === PurchaseStatus.Fulfilled && (
@@ -240,7 +256,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
             <div className="row"><span>עלות</span><span>{purchaseCostLabel(p)}</span></div>
             <div className="row"><span>מוצרים שטופלו</span><span>{p.lines.filter((l) => l.status !== PurchaseLineStatus.Pending).length}/{p.lines.length}</span></div>
             <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); toggle(p); }}>פרטים ומעקב הגעה</button>
-            {p.status === PurchaseStatus.Draft && <button type="button" className="secondary" onClick={(e) => { e.stopPropagation(); actions.activate(p.id).catch((err) => setMessage((err as Error).message)); }}>הפעל</button>}
+            {p.status === PurchaseStatus.Draft && <button type="button" className="secondary" disabled={activating} onClick={(e) => { e.stopPropagation(); activate(p.id); }}>הפעל</button>}
             {p.status === PurchaseStatus.Fulfilled && <Link to={PURCHASE_DOC_PATH(seasonId, p.id)} className="purchase-doc-link" onClick={(e) => e.stopPropagation()}>הפק קבלה</Link>}
           </article>
         ))}
@@ -273,7 +289,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
           actions={
             <>
               {open.status === PurchaseStatus.Draft && (
-                <button type="button" className="secondary" onClick={() => actions.activate(open.id).catch((err) => setMessage((err as Error).message))}>הפעל</button>
+                <button type="button" className="secondary" disabled={activating} onClick={() => activate(open.id)}>הפעל</button>
               )}
               {open.status === PurchaseStatus.Fulfilled && <Link to={PURCHASE_DOC_PATH(seasonId, open.id)} className="secondary" onClick={close}>הפק קבלה</Link>}
             </>
