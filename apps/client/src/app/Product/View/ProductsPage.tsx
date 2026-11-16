@@ -36,13 +36,16 @@ export function ProductsPage({ season }: { season: Season }) {
       {error && <div className="status error">שגיאה בטעינת המוצרים</div>}
       {!error && products === null && <div className="status">טוען...</div>}
       {products && (
-        <label className="archive-toggle">
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-          הצג גם מוצרים בארכיון
-        </label>
-      )}
-      {products && (
-        <Filterable rows={products} fields={fields}>
+        <Filterable
+          rows={products}
+          fields={fields}
+          panelExtra={(
+            <label className="archive-toggle">
+              <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+              הצג גם מוצרים בארכיון
+            </label>
+          )}
+        >
           {(rows) => <ProductTable products={rows} onSelect={(p) => { setNotice(''); setSelected(p); }} />}
         </Filterable>
       )}
