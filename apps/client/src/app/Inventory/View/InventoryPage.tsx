@@ -30,7 +30,7 @@ export function InventoryPage({ season }: { season: Season }) {
       <h2>מלאי - {season.name}</h2>
       {activeError && <div className="status error">שגיאה בטעינת המלאי</div>}
       {!activeError && loading && <div className="status">טוען...</div>}
-      {!activeError && availability && (
+      {!activeError && !loading && availability && (
         <Filterable rows={availability} fields={inventoryFilters}>
           {(filtered) => (
             <div className="inventory-groups">
