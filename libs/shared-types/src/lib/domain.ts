@@ -590,6 +590,7 @@ export interface DueCheck {
 }
 
 export interface SeasonSummary {
+  unassignedPayments?: { receivedCount: number; receivedAmount: number; deliveredCount: number; deliveredAmount: number };
   paymentsReceived?: number;
   paymentsDelivered?: number;
   seasonId: number;

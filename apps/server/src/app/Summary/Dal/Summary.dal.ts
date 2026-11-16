@@ -54,9 +54,17 @@ export class SummaryDal {
       .where('box.seasonId = :seasonId AND box.userId = :uid AND box.closedAs = :closed AND receipt.type = :regular', { seasonId, uid: currentUserId(), closed: BoxClosure.Spoiled, regular: GoodsType.Regular })
       .getRawOne();
     const spent = await this.expenses.createQueryBuilder('expense').select('COALESCE(SUM(expense.amount), 0)', 'total').where('expense.seasonId = :seasonId AND expense.userId = :uid', { seasonId, uid: currentUserId() }).getRawOne();
+    const legacy = await this.sales.manager.getRepository(PaymentEntity).createQueryBuilder('payment')
+      .select('payment.direction', 'direction').addSelect('COUNT(*)', 'count').addSelect('COALESCE(SUM(payment.amount), 0)', 'amount')
+      .where('payment.userId = :uid AND payment.seasonId IS NULL', { uid: currentUserId() }).groupBy('payment.direction').getRawMany();
+    const unassigned = (direction: string) => legacy.find((p) => p.direction === direction);
+    const unassignedPayments = {
+      receivedCount: Number(unassigned('from_customer')?.count ?? 0), receivedAmount: roundToAgorot(Number(unassigned('from_customer')?.amount ?? 0)),
+      deliveredCount: Number(unassigned('to_supplier')?.count ?? 0), deliveredAmount: roundToAgorot(Number(unassigned('to_supplier')?.amount ?? 0)),
+    };
     const payments = await this.payments(seasonId);
     const sum = (direction: string) => payments.filter((p) => p.direction === direction).reduce((total, p) => total + p.amount, 0);
-    return { paymentsReceived: sum('from_customer'), paymentsDelivered: sum('to_supplier'), revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
+    return { unassignedPayments, paymentsReceived: sum('from_customer'), paymentsDelivered: sum('to_supplier'), revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
   }
 
   private goodsLines(seasonId: number, closedOnly: boolean) {

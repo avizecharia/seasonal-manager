@@ -12,6 +12,7 @@ export function SummaryPage({ season }: { season: Season }) {
     { key: 'paymentsReceived', label: 'תשלומים שהתקבלו', amount: data.paymentsReceived ?? 0, sign: 'info' },
     { key: 'paymentsDelivered', label: 'תשלומים שנמסרו', amount: data.paymentsDelivered ?? 0, sign: 'info' },
   ] : [];
+  const legacy = data?.unassignedPayments;
   const open = items.find((item) => item.key === openKey);
   const view = data && open && breakdown.data ? breakdownView(open.key, data, breakdown.data) : null;
   return (
@@ -20,6 +21,14 @@ export function SummaryPage({ season }: { season: Season }) {
       {error && <div className="status error">שגיאה בטעינת הסיכום</div>}
       {!error && data === null && <div className="status">טוען...</div>}
       {data && <p className="help-text">תשלומי העונה כוללים צ'קים עתידיים מיד, לפני פירעון. הם מוצגים בנפרד מהרווח ואינם מעידים על כסף שכבר עבר בבנק. צ'ק דחוי עשוי עדיין להופיע כממתין בפירוט חשבון הלקוח.</p>}
+      {legacy && legacy.receivedCount + legacy.deliveredCount > 0 && (
+        <aside className="alert" role="note" aria-label="תשלומים ללא שיוך לעונה">
+          <strong>תשלומים ללא שיוך לעונה אינם נכללים בסכומי העונה הזו.</strong>
+          <div>התקבלו מלקוחות: {legacy.receivedCount} תשלומים, {formatMoney(legacy.receivedAmount)}.</div>
+          <div>נמסרו לספקים: {legacy.deliveredCount} תשלומים, {formatMoney(legacy.deliveredAmount)}.</div>
+          <div>כולל צ'קים עתידיים, ללא שיוך אוטומטי. אפשר לראות את הרשומות במסך <a href="/payments">תשלומים</a>.</div>
+        </aside>
+      )}
       {data && (
         <div className="summary-grid">
           {items.map((item) => (

@@ -1,6 +1,7 @@
 import { SeasonSummary } from '@seasonal-manager/shared-types';
 
 export interface SummaryTotals {
+  unassignedPayments?: { receivedCount: number; receivedAmount: number; deliveredCount: number; deliveredAmount: number };
   paymentsReceived?: number;
   paymentsDelivered?: number;
   revenue: number;
@@ -14,6 +15,7 @@ export const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 
 export const toSeasonSummary = (seasonId: number, t: SummaryTotals): SeasonSummary => ({
   seasonId,
+  unassignedPayments: t.unassignedPayments,
   paymentsReceived: roundToAgorot(t.paymentsReceived ?? 0),
   paymentsDelivered: roundToAgorot(t.paymentsDelivered ?? 0),
   revenue: roundToAgorot(t.revenue),

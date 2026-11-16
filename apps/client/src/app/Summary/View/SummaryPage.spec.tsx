@@ -46,3 +46,16 @@ describe('SummaryPage', () => {
     expect(screen.getByText(/לפי העונה שאליה שויך התשלום/)).toBeTruthy();
     expect(screen.getByText('תשלומים שנמסרו')).toBeTruthy();
   });
+
+  it('מזהיר על תשלומים ללא עונה בשני הכיוונים בלי להוסיף אותם לסיכום', async () => {
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => new Response(JSON.stringify(String(url).includes('breakdown') ? emptyBreakdown : { seasonId:1,revenue:0,goodsCost:0,consignmentOwed:0,expenses:0,profit:0,spoilageLoss:0,paymentsReceived:10,paymentsDelivered:0.01,unassignedPayments:{receivedCount:2,receivedAmount:400,deliveredCount:2,deliveredAmount:65} }))) as unknown as typeof fetch;
+    render(<SummaryPage season={season}/>);
+    const warning = await screen.findByRole('note', {name:'תשלומים ללא שיוך לעונה'});
+    expect(warning.textContent).toContain('אינם נכללים');
+    expect(warning.textContent).toContain('התקבלו מלקוחות: 2');
+    expect(warning.textContent).toContain('400.00');
+    expect(warning.textContent).toContain('נמסרו לספקים: 2');
+    expect(warning.textContent).toContain('65.00');
+    expect(warning.querySelector('a')?.getAttribute('href')).toBe('/payments');
+    expect(screen.getByRole('button',{name:/תשלומים שהתקבלו/}).textContent).toContain('10.00');
+  });
