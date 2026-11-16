@@ -1,3 +1,5 @@
+import { OrderEditForm } from './OrderEditForm';
+import { Season } from '@seasonal-manager/shared-types';
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SALE_MODE_LABELS, SaleGroupRow, SaleMode } from '@seasonal-manager/shared-types';
@@ -45,7 +47,7 @@ const orderColumns = (actions: OrderActions): Column<SaleGroupRow>[] => [
   },
 ];
 
-export function OrderTable({ orders, onChanged, ...actions }: { orders: SaleGroupRow[]; onChanged?: () => void } & OrderActions) {
+export function OrderTable({ orders, onChanged, season, ...actions }: { orders: SaleGroupRow[]; onChanged?: () => void; season?: Season } & OrderActions) {
   const [selected, setSelected] = useState<SaleGroupRow | null>(null);
   const close = () => setSelected(null);
   return (
@@ -73,6 +75,7 @@ export function OrderTable({ orders, onChanged, ...actions }: { orders: SaleGrou
               <p>סה"כ: <strong>{formatMoney(selected.total)}</strong></p>
             </>
           }
+          edit={season && orderGroupStatus(selected) !== 'completed' ? () => <OrderEditForm id={selected.id} season={season} onSaved={() => { onChanged?.(); close(); }} /> : undefined}
           notes={{ value: selected.notes, save: (notes) => saveSaleNotes(selected.id, notes), onSaved: onChanged }}
           actions={<OrderButtons order={selected} actions={{ ...actions, onCancelRequest: (o) => { close(); actions.onCancelRequest(o); } }} afterAction={close} />}
         />

@@ -1,10 +1,11 @@
+import { PurchaseForm } from './PurchaseForm';
+import { Season } from '@seasonal-manager/shared-types';
 import { Fragment, useRef, useState } from 'react';
 import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { ComboBox, ConfirmDialog, EntityDetailsFlow, messageOf, TrashIcon } from '@seasonal-manager/client-utils';
-import { productLabel } from '../../../Product/Helpers/Product.helpers';
+import { ConfirmDialog, EntityDetailsFlow, messageOf } from '@seasonal-manager/client-utils';
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
 import { usePurchases } from '../Control/Purchase.controll';
@@ -34,8 +35,6 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
   onError: (message: string) => void;
   onDone: (message: string) => void;
 }) {
-  const [qty, setQty] = useState<Record<number, string>>({});
-  const [line, setLine] = useState({ productId: '', boxCount: '', itemsPerBox: '', unitCost: '' });
   const regular = purchase.type === GoodsType.Regular;
   const [undoing, setUndoing] = useState<PurchaseLineRecord | null>(null);
   const [undoError, setUndoError] = useState('');
@@ -71,6 +70,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
       const result = await action();
       if (message) onDone(message(result));
     } catch (err) {
+      if (err instanceof ApiError && err.message.includes('השתנתה')) actions.reload();
       onError(err instanceof ApiError && err.errors.length ? err.errors.join(', ') : (err as Error).message);
     } finally {
       inFlight.current = false;
@@ -79,18 +79,8 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
   };
 
   const arrive = (l: PurchaseLineRecord) =>
-    run(() => actions.arriveLine(purchase.id, l.id, Number(qty[l.id] ?? l.boxCount - l.arrivedBoxCount)),
+    run(() => actions.arriveLine(purchase.id, l.id, l.boxCount - l.arrivedBoxCount, purchase.revision ?? 0),
       (r) => `נוספו ${(r as { boxesCreated: number }).boxesCreated} קרטונים למלאי`);
-
-  const addLine = () => {
-    if (!line.productId || !line.boxCount || !line.itemsPerBox || (regular && !line.unitCost)) return;
-    run(() => actions.addLine(purchase.id, {
-      productId: Number(line.productId),
-      boxCount: Number(line.boxCount),
-      itemsPerBox: Number(line.itemsPerBox),
-      ...(regular ? { unitCost: Number(line.unitCost) } : {}),
-    })).then(() => setLine({ productId: '', boxCount: '', itemsPerBox: '', unitCost: '' }));
-  };
 
   return (
     <div className="line-items">
@@ -107,20 +97,12 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                   )}
                   {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Active && (
                     <span className="line-actions">
-                      <input
-                        aria-label={`כמות שהגיעה עבור ${l.productName}`}
-                        inputMode="numeric"
-                        value={qty[l.id] ?? String(l.boxCount - l.arrivedBoxCount)}
-                        onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))}
-                        style={{ width: '4rem' }}
-                      />
+                      <span>{l.boxCount - l.arrivedBoxCount} קרטונים לקליטה. לתיקון הכמות יש לערוך לפני הקליטה.</span>
                       <button type="button" className="primary" disabled={busy} onClick={() => arrive(l)}>{busy ? 'מבצע...' : 'הגיע'}</button>
-                      <button type="button" className="link" disabled={busy} onClick={() => run(() => actions.markNotArriving(purchase.id, l.id))}>{l.arrivedBoxCount > 0 ? 'השאר לא יגיע' : 'לא יגיע'}</button>
+                      {l.arrivedBoxCount > 0 && <button type="button" className="link" disabled={busy} onClick={() => run(() => actions.markNotArriving(purchase.id, l.id))}>השאר לא יגיע</button>}
                     </span>
                   )}
-                  {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Draft && (
-                    <button type="button" className="link icon-action" aria-label="הסר" title="הסר" disabled={busy} onClick={() => run(() => actions.removeLine(purchase.id, l.id))}><TrashIcon /></button>
-                  )}
+
               </div>
             </div>
           ))}
@@ -138,29 +120,12 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
           onConfirm={confirmUndo}
         />
       )}
-      {purchase.status !== PurchaseStatus.Fulfilled && (
-        <div className="line">
-          <ComboBox
-            ariaLabel={`מוצר בשורה חדשה ברכישה ${purchase.id}`}
-            placeholder="הוסף מוצר..."
-            items={products.filter((p) => !purchase.lines.some((l) => l.productId === p.id))}
-            selectedKey={line.productId}
-            getKey={(p) => p.id}
-            getLabel={productLabel}
-            onSelect={(p) => setLine((v) => ({ ...v, productId: String(p.id) }))}
-            onClear={() => setLine((v) => ({ ...v, productId: '' }))}
-          />
-          <input aria-label="קרטונים בשורה חדשה" inputMode="numeric" placeholder="קרטונים" value={line.boxCount} onChange={(e) => setLine((v) => ({ ...v, boxCount: e.target.value }))} />
-          <input aria-label="יחידות בקרטון בשורה חדשה" inputMode="numeric" placeholder="יחידות בקרטון" value={line.itemsPerBox} onChange={(e) => setLine((v) => ({ ...v, itemsPerBox: e.target.value }))} />
-          {regular && <input aria-label="עלות יחידה בשורה חדשה" inputMode="decimal" placeholder="עלות יחידה (₪)" value={line.unitCost} onChange={(e) => setLine((v) => ({ ...v, unitCost: e.target.value }))} />}
-          <button type="button" className="secondary" disabled={busy} onClick={addLine}>{busy ? 'מבצע...' : 'הוסף'}</button>
-        </div>
-      )}
+
     </div>
   );
 }
 
-export function PurchaseList({ seasonId, actions }: { seasonId: number; actions: ReturnType<typeof usePurchases> }) {
+export function PurchaseList({ seasonId, actions, season }: { seasonId: number; actions: ReturnType<typeof usePurchases>; season?: Season }) {
   const { purchases, error, reload } = actions;
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [message, setMessage] = useState('');
@@ -279,6 +244,7 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
               <LinesPanel purchase={open} actions={actions} products={products} onError={setMessage} onDone={setMessage} />
             </div>
           }
+          edit={season && open.status !== PurchaseStatus.Fulfilled && open.lines.every((l) => l.arrivedBoxCount === 0) ? () => <PurchaseForm season={season} purchase={open} onCreated={() => { reload(); close(); }} /> : undefined}
           deleteFlow={{
             entityName: `הרכישה מ"${open.supplierName}"`,
             preview: async () => ({ action: 'delete', info: ['הרכישה ושורותיה יימחקו לצמיתות.', 'רכישה שיש בה סחורה שסומנה כמגיעה לא תימחק. יש לבטל קודם את ההגעה בכל שורה.'] } as never),
@@ -299,5 +265,3 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
     </>
   );
 }
-
-

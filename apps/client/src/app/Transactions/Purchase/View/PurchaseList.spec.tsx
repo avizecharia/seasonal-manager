@@ -30,8 +30,7 @@ describe('PurchaseList', () => {
     fireEvent.click((await screen.findAllByText('הפעל'))[0]);
     expect(actions.activate).toHaveBeenCalledWith(7);
     fireEvent.click(screen.getAllByText('ספק א')[0]);
-    fireEvent.click((await screen.findAllByRole('button', { name: 'הסר' }))[0]);
-    expect(actions.removeLine).toHaveBeenCalledWith(7, 11);
+    expect(screen.queryByRole('button', { name: 'הסר' })).toBeNull();
     expect(screen.queryByText('הגיע')).toBeNull();
   });
 
@@ -42,13 +41,11 @@ describe('PurchaseList', () => {
     };
     render_list(actions);
     fireEvent.click((await screen.findAllByText('ספק א'))[0]);
-    const qty = (await screen.findAllByLabelText('כמות שהגיעה עבור אתרוג'))[0];
-    fireEvent.change(qty, { target: { value: '4' } });
+    expect(screen.queryByLabelText('כמות שהגיעה עבור אתרוג')).toBeNull();
     fireEvent.click(screen.getAllByText('הגיע')[0]);
-    await waitFor(() => expect(actions.arriveLine).toHaveBeenCalledWith(7, 11, 4));
+    await waitFor(() => expect(actions.arriveLine).toHaveBeenCalledWith(7, 11, 10, 0));
     expect((await screen.findAllByText('נוספו 4 קרטונים למלאי'))[0]).toBeTruthy();
-    fireEvent.click(screen.getAllByText('לא יגיע')[0]);
-    await waitFor(() => expect(actions.markNotArriving).toHaveBeenCalledWith(7, 11));
+    expect(screen.queryByRole('button', { name: 'לא יגיע' })).toBeNull();
   });
 
   it('הושלמה: שורה שהגיעה מציגה כמות, שורה שלא תגיע מסומנת, ויש קישור הפק קבלה', async () => {
@@ -96,10 +93,9 @@ describe('PurchaseList', () => {
     render_list(actions);
     fireEvent.click(screen.getAllByText('ספק א')[0]);
     expect((await screen.findAllByText('הגיעו 6/10, ממתינים 4'))[0]).toBeTruthy();
-    const qty = (await screen.findAllByLabelText('כמות שהגיעה עבור אתרוג'))[0] as HTMLInputElement;
-    expect(qty.value).toBe('4');
+    expect(screen.queryByLabelText('כמות שהגיעה עבור אתרוג')).toBeNull();
     fireEvent.click(screen.getAllByText('הגיע')[0]);
-    await waitFor(() => expect(actions.arriveLine).toHaveBeenCalledWith(7, 11, 4));
+    await waitFor(() => expect(actions.arriveLine).toHaveBeenCalledWith(7, 11, 4, 0));
     fireEvent.click(screen.getAllByText('השאר לא יגיע')[0]);
     await waitFor(() => expect(actions.markNotArriving).toHaveBeenCalledWith(7, 11));
     expect(screen.getAllByText('בטל הגעה').length).toBeGreaterThan(0);
@@ -125,8 +121,7 @@ describe('PurchaseList', () => {
     };
     render_list(actions);
     fireEvent.click(screen.getAllByText('ספק א')[0]);
-    const qty = (await screen.findAllByLabelText('כמות שהגיעה עבור אתרוג'))[0];
-    fireEvent.change(qty, { target: { value: '2' } });
+    expect(screen.queryByLabelText('כמות שהגיעה עבור אתרוג')).toBeNull();
     const btn = screen.getAllByText('הגיע')[0];
     fireEvent.click(btn);
     fireEvent.click(btn);
@@ -150,5 +145,3 @@ describe('PurchaseList', () => {
     expect(activate).toHaveBeenCalledTimes(2);
   });
 });
-
-

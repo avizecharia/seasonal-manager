@@ -7,6 +7,8 @@ export const isPendingCheck = (payment: Pick<PaymentEntity, 'dueDate' | 'redeeme
 
 export const toPaymentRow = (payment: PaymentEntity, today: string): PaymentRow => ({
   id: payment.id,
+  seasonId: payment.seasonId,
+  seasonName: payment.season?.name,
   customerId: (payment.customerId ?? 0) as number,
   customerName: payment.customer?.name ?? '',
   direction: payment.direction,

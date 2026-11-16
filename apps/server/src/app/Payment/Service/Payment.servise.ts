@@ -1,6 +1,6 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { CreatePaymentInput, PaymentMethod, CreateSupplierPaymentInput, DueCheck, PaymentRow } from '@seasonal-manager/shared-types';
+import { CreatePaymentInput, PaymentMethod, CreateSupplierPaymentInput, DueCheck, PaymentRow, PartnerSeasonAccount } from '@seasonal-manager/shared-types';
 import { PaymentDal } from '../Dal/Payment.dal';
 import { toDueChecks, toPaymentRow, todayInIsrael } from '../Helpers/Payment.helpers';
 
@@ -14,11 +14,28 @@ export class PaymentService {
     return payments.map((payment) => toPaymentRow(payment, today));
   }
 
+  async account(partyId: number, supplier: boolean): Promise<PartnerSeasonAccount> {
+    ensureOwned(await this.dal.partyExists(partyId, supplier), 'החשבון לא נמצא');
+    // Archived partners still own their account history.
+    const [seasons, charges, allPayments] = await Promise.all([this.dal.seasons(), this.dal.seasonCharges(partyId, supplier), this.dal.findAllPayments()]);
+    const payments = allPayments.filter((p) => supplier ? p.direction === 'to_supplier' && p.supplierId === partyId : p.direction === 'from_customer' && p.customerId === partyId);
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const rows = [...seasons.map((s) => ({ id: s.id as number | null, name: `${s.name} (${s.year})` })), { id: null, name: 'ללא שיוך לעונה' }].map((s) => {
+      const mine = payments.filter((p) => (p.seasonId ?? null) === s.id);
+      const total = charges.filter((c) => c.seasonId === s.id).reduce((n, c) => n + c.amount, 0);
+      const paid = mine.filter((p) => supplier || !p.dueDate || !!p.redeemedAt).reduce((n, p) => n + p.amount, 0);
+      const pendingChecks = supplier ? 0 : mine.filter((p) => !!p.dueDate && !p.redeemedAt).reduce((n, p) => n + p.amount, 0);
+      return { seasonId: s.id, seasonName: s.name, charges: round(total), paid: round(paid), pendingChecks: round(pendingChecks), balance: round(total - paid), payments: mine.map((p) => toPaymentRow(p, todayInIsrael())) };
+    }).filter((s) => s.charges !== 0 || s.payments.length > 0);
+    return { balance: round(rows.reduce((n, s) => n + s.balance, 0)), seasons: rows };
+  }
+
   async dueChecks(): Promise<DueCheck[]> {
     return toDueChecks(await this.dal.findCustomerPayments(), todayInIsrael());
   }
 
   async createSupplierPayment(input: CreateSupplierPaymentInput): Promise<{ id: number }> {
+    ensureOwned(await this.dal.seasonExists(input.seasonId), 'העונה לא נמצאה');
     ensureOwned(await this.dal.supplierExists(input.supplierId), 'הספק לא נמצא');
     const { id } = await this.dal.createToSupplier(input);
     return { id };
@@ -37,6 +54,7 @@ export class PaymentService {
   }
 
   async create(input: CreatePaymentInput): Promise<PaymentRow> {
+    ensureOwned(await this.dal.seasonExists(input.seasonId), 'העונה לא נמצאה');
     ensureOwned(await this.dal.customerExists(input.customerId), 'הלקוח לא נמצא');
     return toPaymentRow(await this.dal.createFromCustomer(input), todayInIsrael());
   }

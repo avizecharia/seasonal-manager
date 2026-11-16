@@ -54,6 +54,7 @@ export function OrdersPage({ season }: { season: Season }) {
         <Filterable rows={orders} fields={orderFilters}>
           {(rows) => (
             <OrderTable
+              season={season}
               orders={rows}
               onPickedUp={markPickedUp}
               onActivate={activate}

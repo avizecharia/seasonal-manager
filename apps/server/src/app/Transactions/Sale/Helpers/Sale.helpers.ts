@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { CreateSaleInput, CreatedSale, gradeLabel, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../../entities/entities';
 
@@ -22,7 +23,9 @@ export function hasConflictingProductPrices(input: CreateSaleInput, boxesById: M
 }
 
 export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, BoxEntity>, now: Date): Partial<SaleEntity>[] {
+  const transactionId = randomUUID();
   return input.lines.map((line) => ({
+    transactionId,
     seasonId: input.seasonId,
     customerId: input.customerId,
     mode: input.mode,
@@ -46,7 +49,8 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
   const unitPrice = unitPriceOf(sale.box, sale.overridePrice ?? undefined);
   return {
     id: sale.id,
-    groupId: `${sale.customerId}:${sale.mode}:${sale.createdAt.toISOString()}`,
+    groupId: sale.transactionId ?? `${sale.customerId}:${sale.mode}:${sale.createdAt.toISOString()}`,
+    revision: sale.revision,
     createdAt: sale.createdAt.toISOString(),
     customerName: sale.customer.name,
     productName: sale.box.product.name,
@@ -60,4 +64,3 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
     notes: sale.notes ?? null,
   };
 }
-

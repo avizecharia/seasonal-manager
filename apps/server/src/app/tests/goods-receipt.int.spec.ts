@@ -60,8 +60,8 @@ d('API מול PostgreSQL', () => {
   const createPurchase = (body: unknown) =>
     fetch(`${base}/purchases`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) });
   const activate = (id: number) => fetch(`${base}/purchases/${id}/activate`, { method: 'PATCH', headers: jsonHeaders });
-  const arrive = (purchaseId: number, lineId: number, boxCount: number) =>
-    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount }) });
+  const arrive = async (purchaseId: number, lineId: number, boxCount: number) =>
+    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount, expectedRevision: (await app.get(DataSource).query('SELECT revision FROM purchase WHERE id=$1', [purchaseId]))[0]?.revision ?? 0 }) });
   const listPurchases = async (seasonId: number) => (await fetch(`${base}/purchases?seasonId=${seasonId}`)).json();
   type LineInput = { productId: number; boxCount: number; itemsPerBox: number };
   const mkArrived = async (seasonId: number, supplierId: number, type: string, terms: Record<string, unknown>, line: LineInput) => {
@@ -383,7 +383,7 @@ d('API מול PostgreSQL', () => {
   describe('תשלומי לקוח וצ׳קים דחויים', () => {
     const json = { 'content-type': 'application/json' };
     const pay = (body: { dueDate?: string } & Record<string, unknown>) =>
-      fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ method: body.dueDate ? 'check' : 'cash', ...body }) });
+      fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, method: body.dueDate ? 'check' : 'cash', ...body }) });
     const customer = async (name: string) =>
       (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name }) })).json()).id as number;
     const find = async (id: number) => (await (await fetch(`${base}/customers`)).json()).find((c: { id: number }) => c.id === id);
@@ -458,7 +458,7 @@ d('API מול PostgreSQL', () => {
       await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId: id, mode: 'on_spot', lines: [{ boxId: row.boxId }] }) });
       const owed = row.itemCount * row.unitPrice;
       const raw = (body: unknown) => fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify(body) });
-      const base0 = { customerId: id, amount: 10, paidAt: today };
+      const base0 = { seasonId: 1, customerId: id, amount: 10, paidAt: today };
       expect((await raw(base0)).status).toBe(400);
       expect((await raw({ ...base0, method: 'paypal' })).status).toBe(400);
       for (const method of ['cash', 'bank_transfer', 'bit', 'card']) {

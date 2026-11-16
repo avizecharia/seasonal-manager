@@ -42,6 +42,7 @@ export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
 });
 
 export const arriveLineSchema = Joi.object<ArriveLineInput>({
+  expectedRevision: Joi.number().integer().min(0).required(),
   boxCount: Joi.number().integer().min(1).max(MAX_BOXES_PER_LINE).required(),
 });
 
@@ -75,6 +76,7 @@ const notBeforePaidAt = (value: string, helpers: Joi.CustomHelpers) =>
   value >= helpers.state.ancestors[0].paidAt ? value : helpers.error('any.invalid');
 
 export const createPaymentSchema = Joi.object<CreatePaymentInput>({
+  seasonId: id(),
   customerId: id(),
   method: Joi.string().valid(...Object.values(PaymentMethod)).required(),
   amount: Joi.number().greater(0).max(10_000_000).required(),
@@ -125,6 +127,7 @@ export const createSupplierSchema = Joi.object<CreateSupplierInput>({
 });
 
 export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({
+  seasonId: id(),
   supplierId: id(),
   method: Joi.string().valid(...Object.values(PaymentMethod)).default(PaymentMethod.Cash),
   amount: Joi.number().greater(0).max(10_000_000).required(),
@@ -307,3 +310,7 @@ export const createSeasonSchema = Joi.object({
   endDate: isoDate().required(),
 }).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך הסיום חייב להיות אחרי ההתחלה' });
 
+
+
+export const updatePurchaseSchema = (createPurchaseSchema as Joi.ObjectSchema).keys({ expectedRevision: Joi.number().integer().min(0).required() });
+export const updateOrderSchema = (createSaleSchema as Joi.ObjectSchema).keys({ expectedRevision: Joi.number().integer().min(0).required() });

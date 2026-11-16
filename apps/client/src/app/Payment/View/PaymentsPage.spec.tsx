@@ -11,7 +11,7 @@ const existing = [
 function mockFetch(post: (body: unknown) => Response) {
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'POST') return post(JSON.parse(String(init.body)));
-    return new Response(JSON.stringify(String(url).includes('customers') ? customers : existing));
+    return new Response(JSON.stringify(String(url).includes('seasons') ? [{ id: 1, name: 'בדיקה', year: 2026 }] : String(url).includes('customers') ? customers : existing));
   }) as unknown as typeof fetch;
 }
 
@@ -20,7 +20,13 @@ async function openForm() {
   await screen.findByRole('dialog', { name: 'תשלום חדש' });
 }
 
+async function pickSeason() {
+  fireEvent.focus(await screen.findByLabelText('העונה שעבורה משלמים'));
+  fireEvent.mouseDown(await screen.findByRole('option', { name: 'בדיקה (2026)' }));
+}
+
 async function pickCustomer() {
+  await pickSeason();
   fireEvent.focus(await screen.findByLabelText('לקוח'));
   fireEvent.mouseDown(await screen.findByRole('option', { name: 'לקוח בדיקה' }));
 }
@@ -92,7 +98,7 @@ describe('PaymentsPage', () => {
     fireEvent.change(screen.getByLabelText('תאריך קבלה'), { target: { value: '2026-11-11' } });
     fireEvent.click(screen.getByText('שמור תשלום'));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ customerId: 4, method: 'cash', amount: 300, paidAt: '2026-11-11' });
+    expect(sent[0]).toEqual({ seasonId: 1, customerId: 4, method: 'cash', amount: 300, paidAt: '2026-11-11' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await openForm();
     await pickCustomer();
@@ -133,7 +139,7 @@ describe('PaymentsPage', () => {
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST') { sent.push({ url: String(url), body: JSON.parse(String(init.body)) }); return new Response('{}', { status: 201 }); }
       const u = String(url);
-      return new Response(JSON.stringify(u.includes('customers') ? customers : u.includes('settlements') ? suppliers : existing));
+      return new Response(JSON.stringify(u.includes('seasons') ? [{ id: 1, name: 'בדיקה', year: 2026 }] : u.includes('customers') ? customers : u.includes('settlements') ? suppliers : existing));
     }) as unknown as typeof fetch;
     render(<PaymentsPage />);
     expect(screen.queryByRole('button', { name: '+ תשלום לספק' })).toBeNull();
@@ -144,6 +150,7 @@ describe('PaymentsPage', () => {
     expect(screen.queryByText('שמור תשלום')).toBeNull();
     fireEvent.focus(await screen.findByLabelText('ספק'));
     fireEvent.mouseDown(await screen.findByRole('option', { name: 'מטעי הגליל' }));
+    await pickSeason();
     await pickMethod('העברה בנקאית');
     fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '250' } });
     fireEvent.click(screen.getByText('שמור תשלום לספק'));

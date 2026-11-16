@@ -1,16 +1,18 @@
-import { GoodsType, PurchaseStatus, Season } from '@seasonal-manager/shared-types';
+import { TransactionSeasonField } from '../../../Season/View/TransactionSeasonField';
+import { GoodsType, PurchaseRecord, PurchaseStatus, Season } from '@seasonal-manager/shared-types';
 import { ComboBox, TrashIcon } from '@seasonal-manager/client-utils';
 import { productLabel } from '../../../Product/Helpers/Product.helpers';
 import { usePurchaseForm } from '../Control/Purchase.controll';
 
-export function PurchaseForm({ season, onCreated }: { season: Season; onCreated: () => void }) {
-  const { suppliers, loadError, values, errors, lineError, saving, products, setField, setLine, addLine, removeLine, submit } =
-    usePurchaseForm(season, onCreated);
+export function PurchaseForm({ season, onCreated, purchase }: { season: Season; onCreated: () => void; purchase?: PurchaseRecord }) {
+  const { selectedSeasonId, setSeasonId, suppliers, loadError, values, errors, lineError, saving, products, setField, setLine, addLine, removeLine, submit } =
+    usePurchaseForm(season, onCreated, purchase);
   if (loadError) return <div className="status error">שגיאה בטעינת הנתונים</div>;
 
   return (
     <form className="form" onSubmit={submit} noValidate>
 
+      {purchase && <TransactionSeasonField value={selectedSeasonId} onChange={setSeasonId} />}
       <ComboBox
         label="ספק"
         placeholder="הקלד או בחר ספק..."
@@ -36,8 +38,10 @@ export function PurchaseForm({ season, onCreated }: { season: Season; onCreated:
             onSelect={(p) => setLine(i, { productId: String(p.id), unitCost: p.purchaseCost != null ? String(p.purchaseCost) : '' })}
             onClear={() => setLine(i, { productId: '' })}
           />
-          <input aria-label={`מספר קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={l.boxCount} onChange={(e) => setLine(i, { boxCount: e.target.value })} />
-          <input aria-label={`יחידות בקרטון בשורה ${i + 1}`} inputMode="numeric" placeholder="יחידות בקרטון" value={l.itemsPerBox} onChange={(e) => setLine(i, { itemsPerBox: e.target.value })} />
+          <label className="cost-field"><span className="cost-label">מספר קרטונים</span>
+          <input aria-label={`מספר קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={l.boxCount} onChange={(e) => setLine(i, { boxCount: e.target.value })} /></label>
+          <label className="cost-field"><span className="cost-label">יחידות בקרטון</span>
+          <input aria-label={`יחידות בקרטון בשורה ${i + 1}`} inputMode="numeric" placeholder="יחידות בקרטון" value={l.itemsPerBox} onChange={(e) => setLine(i, { itemsPerBox: e.target.value })} /></label>
           {values.type !== GoodsType.Consignment && (
             <label className="cost-field">
               <span className="cost-label">עלות יחידה (₪)</span>

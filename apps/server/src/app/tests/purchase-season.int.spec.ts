@@ -60,8 +60,8 @@ d('API מול PostgreSQL', () => {
   const createPurchase = (body: unknown) =>
     fetch(`${base}/purchases`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) });
   const activate = (id: number) => fetch(`${base}/purchases/${id}/activate`, { method: 'PATCH', headers: jsonHeaders });
-  const arrive = (purchaseId: number, lineId: number, boxCount: number) =>
-    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount }) });
+  const arrive = async (purchaseId: number, lineId: number, boxCount: number) =>
+    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount, expectedRevision: (await app.get(DataSource).query('SELECT revision FROM purchase WHERE id=$1', [purchaseId]))[0]?.revision ?? 0 }) });
   const listPurchases = async (seasonId: number) => (await fetch(`${base}/purchases?seasonId=${seasonId}`)).json();
   type LineInput = { productId: number; boxCount: number; itemsPerBox: number };
   const mkArrived = async (seasonId: number, supplierId: number, type: string, terms: Record<string, unknown>, line: LineInput) => {
@@ -281,49 +281,26 @@ d('API מול PostgreSQL', () => {
       expect(row.lines[0].status).toBe('arrived');
     });
 
-    it('הגעה חלקית משאירה את היתרה בהמתנה עד שתגיע או שיסומן שלא תגיע', async () => {
-      const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] });
-      expect(res.status).toBe(201);
-      const purchase = await res.json();
-      expect(purchase.status).toBe('active');
-      expect(purchase.activatedAt).toBeTruthy();
-      const arrived = await arrive(purchase.id, purchase.lines[0].id, 6);
-      expect(arrived.status).toBe(201);
-      expect((await arrived.json()).boxesCreated).toBe(6);
-      expect(await lineOf(purchase.id)).toMatchObject({ status: 'pending', arrivedBoxCount: 6, boxCount: 10 });
-      let list = await listPurchases(1);
-      expect(list.find((r: { id: number }) => r.id === purchase.id).status).toBe('active');
-      const tooMany = await arrive(purchase.id, purchase.lines[0].id, 5);
-      expect(tooMany.status).toBe(400);
-      expect((await tooMany.json()).message).toContain('נותרו 4 קרטונים');
-      expect((await arrive(purchase.id, purchase.lines[0].id, 4)).status).toBe(201);
-      expect(await lineOf(purchase.id)).toMatchObject({ status: 'arrived', arrivedBoxCount: 10 });
-      list = await listPurchases(1);
-      expect(list.find((r: { id: number }) => r.id === purchase.id).status).toBe('fulfilled');
-      expect((await arrive(purchase.id, purchase.lines[0].id, 1)).status).toBe(400);
+    it('partial entry is rejected: edit the saved quantity before receipt', async () => {
+      const purchase = await (await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] })).json();
+      expect((await arrive(purchase.id, purchase.lines[0].id, 6)).status).toBe(400);
+      expect(await lineOf(purchase.id)).toMatchObject({ arrivedBoxCount: 0, boxCount: 10, status: 'pending' });
     });
-
-    it('סימון שהיתרה לא תגיע סוגר את השורה על הכמות שהגיעה ומשאיר אותה', async () => {
-      const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] });
-      const purchase = await res.json();
+    it('legacy partial records can close the remainder without recreating stock', async () => {
+      const purchase = await (await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 6, itemsPerBox: 5, unitCost: 10 }] })).json();
       expect((await arrive(purchase.id, purchase.lines[0].id, 6)).status).toBe(201);
+      const ds = app.get(DataSource);
+      await ds.query(`UPDATE purchase_line SET "boxCount"=10, status='pending' WHERE id=$1`, [purchase.lines[0].id]);
+      await ds.query(`UPDATE purchase SET status='active' WHERE id=$1`, [purchase.id]);
       expect((await notArriving(purchase.id, purchase.lines[0].id)).status).toBe(204);
-      const closed = await lineOf(purchase.id);
-      expect(closed).toMatchObject({ status: 'arrived', arrivedBoxCount: 6, boxCount: 10 });
-      expect(closed.remainderClosedAt).toBeTruthy();
-      const list = await listPurchases(1);
-      expect(list.find((r: { id: number }) => r.id === purchase.id).status).toBe('fulfilled');
-      expect((await arrive(purchase.id, purchase.lines[0].id, 1)).status).toBe(400);
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'arrived', arrivedBoxCount: 6, boxCount: 10 });
+      expect((await lineOf(purchase.id)).remainderClosedAt).toBeTruthy();
     });
-
-    it('ביטול הגעה אחרי הגעה חלקית מחזיר את כל הכמות להמתנה', async () => {
-      const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] });
-      const purchase = await res.json();
-      expect((await arrive(purchase.id, purchase.lines[0].id, 6)).status).toBe(201);
-      expect((await arrive(purchase.id, purchase.lines[0].id, 2)).status).toBe(201);
-      const undo = await fetch(`${base}/purchases/${purchase.id}/lines/${purchase.lines[0].id}/undo-arrival`, { method: 'POST', headers: jsonHeaders });
-      expect(undo.status).toBe(204);
-      expect(await lineOf(purchase.id)).toMatchObject({ status: 'pending', arrivedBoxCount: 0, remainderClosedAt: null });
+    it('undo whole arrival returns the line to pending without rewriting its quantity', async () => {
+      const purchase = await (await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] })).json();
+      expect((await arrive(purchase.id, purchase.lines[0].id, 10)).status).toBe(201);
+      expect((await fetch(`${base}/purchases/${purchase.id}/lines/${purchase.lines[0].id}/undo-arrival`, { method: 'POST', headers: jsonHeaders })).status).toBe(204);
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'pending', arrivedBoxCount: 0, boxCount: 10, remainderClosedAt: null });
     });
 
     it('אי אפשר לסמן יותר קרטונים ממה שהוזמן', async () => {
@@ -566,4 +543,3 @@ d('API מול PostgreSQL', () => {
     });
   });
 });
-

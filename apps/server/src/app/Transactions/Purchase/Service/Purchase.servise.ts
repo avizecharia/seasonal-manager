@@ -1,6 +1,6 @@
 import { ensureOwned } from '../../../Shared/Helpers/Ownership.helpers';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ArriveLineInput, CreatePurchaseInput, GoodsType, PurchaseLineInput, PurchaseLineStatus, PurchaseRecord, PurchaseStatus } from '@seasonal-manager/shared-types';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { UpdatePurchaseInput, ArriveLineInput, CreatePurchaseInput, GoodsType, PurchaseLineInput, PurchaseLineStatus, PurchaseRecord, PurchaseStatus } from '@seasonal-manager/shared-types';
 import { PurchaseDal, PurchaseTx } from '../Dal/Purchase.dal';
 import { allLinesResolved, buildArrivalBoxes, toPurchaseRecord } from '../Helpers/Purchase.helpers';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -46,44 +46,62 @@ export class PurchaseService {
     return toPurchaseRecord((await this.dal.findById(saved.id))!);
   }
 
-  async activate(id: number): Promise<void> {
-    const purchase = await this.requirePurchase(id);
-    if (purchase.status !== PurchaseStatus.Draft) throw new BadRequestException('אפשר להפעיל רק רכישה בסטטוס טיוטה');
-    if (!purchase.lines?.length) throw new BadRequestException('אי אפשר להפעיל רכישה בלי שורות');
-    purchase.status = PurchaseStatus.Active;
-    purchase.activatedAt = new Date();
-    await this.dal.save(purchase);
+  async update(id: number, input: UpdatePurchaseInput): Promise<PurchaseRecord> {
+    const season = ensureOwned(await this.seasons.findOneBy({ id: input.seasonId, userId: currentUserId() }), 'העונה לא נמצאה');
+    ensureOwned(await this.suppliers.existsBy({ id: input.supplierId, userId: currentUserId(), archivedAt: IsNull() }), 'הספק לא נמצא');
+    await this.ensureProducts(season.categoryId, input.supplierId, input.lines.map((l) => l.productId));
+    await this.dal.transaction(async (tx) => {
+      const p = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
+      if (p.revision !== input.expectedRevision) throw new ConflictException('הרכישה השתנתה. יש לרענן ולנסות שוב');
+      if (p.status === PurchaseStatus.Fulfilled || p.lines?.some((l) => l.arrivedBoxCount > 0)) throw new BadRequestException('אפשר לערוך רק לפני קליטת סחורה');
+      p.seasonId = input.seasonId; p.supplierId = input.supplierId; p.type = input.type;
+      p.consignmentPercent = input.type === GoodsType.Consignment ? input.consignmentPercent ?? null : null;
+      p.status = input.status === PurchaseStatus.Draft ? PurchaseStatus.Draft : PurchaseStatus.Active;
+      p.activatedAt = p.status === PurchaseStatus.Active ? p.activatedAt ?? new Date() : null;
+      await tx.replaceLines(p.id, input.lines.map((l) => ({ ...l, unitCost: p.type === GoodsType.Regular ? l.unitCost ?? null : null })));
+      p.lines = undefined; // Do not resave the removed relation objects.
+      await tx.savePurchase(p);
+    });
+    return toPurchaseRecord((await this.dal.findById(id))!);
   }
 
-  async addLine(id: number, input: PurchaseLineInput): Promise<void> {
-    const purchase = await this.requirePurchase(id);
-    if (purchase.status === PurchaseStatus.Fulfilled) throw new BadRequestException('אי אפשר להוסיף שורה לרכישה שהושלמה');
-    if (purchase.lines?.some((l) => l.productId === input.productId)) throw new BadRequestException('המוצר כבר נמצא בשורה אחרת ברכישה');
-    if (purchase.type === GoodsType.Consignment && input.unitCost != null) throw new BadRequestException('בקונסיגנציה אין מחיר קנייה');
-    if (purchase.type === GoodsType.Regular && input.unitCost == null) throw new BadRequestException('חובה להזין מחיר קנייה ליחידה');
-    const season = await this.seasons.findOneBy({ id: purchase.seasonId, userId: currentUserId() });
-    await this.ensureProducts(season!.categoryId, purchase.supplierId, [input.productId]);
-    await this.dal.createLine({
-      purchaseId: purchase.id, productId: input.productId, boxCount: input.boxCount, itemsPerBox: input.itemsPerBox,
-      unitCost: purchase.type === GoodsType.Regular ? input.unitCost ?? null : null,
+  async activate(id: number): Promise<void> {
+    await this.dal.transaction(async (tx) => {
+      const p = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
+      if (p.status !== PurchaseStatus.Draft || !p.lines?.length) throw new BadRequestException('אפשר להפעיל רק טיוטה עם שורות');
+      p.status = PurchaseStatus.Active; p.activatedAt = new Date(); await tx.savePurchase(p);
     });
   }
-
+  async addLine(id: number, input: PurchaseLineInput): Promise<void> {
+    await this.dal.transaction(async (tx) => {
+      const p = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
+      if (p.status === PurchaseStatus.Fulfilled || p.lines?.some((l) => l.arrivedBoxCount > 0)) throw new BadRequestException('אפשר לערוך רק לפני קליטת סחורה');
+      if (p.lines?.some((l) => l.productId === input.productId)) throw new BadRequestException('המוצר כבר נמצא בשורה אחרת ברכישה');
+      if (p.type === GoodsType.Regular && input.unitCost == null) throw new BadRequestException('חובה להזין מחיר קנייה ליחידה');
+      if (p.type === GoodsType.Consignment && input.unitCost != null) throw new BadRequestException('בקונסיגנציה אין מחיר קנייה');
+      const season = ensureOwned(await this.seasons.findOneBy({ id: p.seasonId, userId: currentUserId() }), 'העונה לא נמצאה');
+      await this.ensureProducts(season.categoryId, p.supplierId, [input.productId]);
+      await tx.saveLine({ ...input, purchaseId: p.id }); await tx.savePurchase(p);
+    });
+  }
   async removeLine(id: number, lineId: number): Promise<void> {
-    const purchase = await this.requirePurchase(id);
-    if (purchase.status !== PurchaseStatus.Draft) throw new BadRequestException('אפשר להסיר שורה רק מרכישה בטיוטה');
-    const line = this.requireLine(purchase, lineId);
-    await this.dal.removeLine(line);
+    await this.dal.transaction(async (tx) => {
+      const p = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
+      if (p.status !== PurchaseStatus.Draft || p.lines?.some((l) => l.arrivedBoxCount > 0)) throw new BadRequestException('אפשר להסיר שורה רק מטיוטה לפני קליטה');
+      this.requireLine(p, lineId); await tx.removeLine(lineId); await tx.savePurchase(p);
+    });
   }
 
   arriveLine(id: number, lineId: number, input: ArriveLineInput): Promise<{ boxesCreated: number }> {
     return this.dal.transaction(async (tx) => {
-      const purchase = await this.requirePurchase(id);
+      const purchase = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
+      if (purchase.revision !== input.expectedRevision) throw new ConflictException('הרכישה השתנתה. יש לרענן ולנסות שוב');
       if (purchase.status !== PurchaseStatus.Active) throw new BadRequestException('אפשר לסמן הגעה רק ברכישה פעילה');
       const line = this.requireLine(purchase, lineId);
       if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
       const remaining = line.boxCount - line.arrivedBoxCount;
       if (input.boxCount > remaining) throw new BadRequestException(line.arrivedBoxCount ? `נותרו ${remaining} קרטונים להגעה - אי אפשר לסמן שהגיעו יותר` : `הוזמנו ${line.boxCount} קרטונים - אי אפשר לסמן שהגיעו יותר`);
+      if (input.boxCount !== remaining) throw new BadRequestException('יש לערוך את הכמות ברכישה לפני הקליטה. קולטים את מלוא הכמות הרשומה בלבד');
 
       const receipt = await tx.saveReceipt({
         seasonId: purchase.seasonId,
@@ -110,7 +128,7 @@ export class PurchaseService {
    */
   async undoArrival(id: number, lineId: number): Promise<void> {
     await this.dal.transaction(async (tx) => {
-      const purchase = await this.requirePurchase(id);
+      const purchase = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
       const line = this.requireLine(purchase, lineId);
       if (line.status !== PurchaseLineStatus.Arrived && line.arrivedBoxCount === 0) throw new BadRequestException('אפשר לבטל הגעה רק לשורה שסומנה כמגיעה');
       await this.assertArrivalUnused(tx, purchase, line);
@@ -124,15 +142,15 @@ export class PurchaseService {
       if (purchase.status === PurchaseStatus.Fulfilled) {
         purchase.status = PurchaseStatus.Active;
         purchase.fulfilledAt = null;
-        await tx.savePurchase(purchase);
       }
+      await tx.savePurchase(purchase);
     });
   }
 
   /** Deletes a mistaken purchase. Arrived lines must have their arrival undone first, so the stock impact is explicit. */
   async remove(id: number): Promise<void> {
     await this.dal.transaction(async (tx) => {
-      const purchase = await this.requirePurchase(id);
+      const purchase = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
       if (purchase.lines?.some((l) => l.status === PurchaseLineStatus.Arrived || l.arrivedBoxCount > 0)) throw new BadRequestException('יש בה סחורה שסומנה כמגיעה. בטל קודם את סימון ההגעה בכל שורה ואז מחק את הרכישה');
       await tx.deletePurchase(purchase);
     });
@@ -150,7 +168,7 @@ export class PurchaseService {
 
   async markLineNotArriving(id: number, lineId: number): Promise<void> {
     await this.dal.transaction(async (tx) => {
-      const purchase = await this.requirePurchase(id);
+      const purchase = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
       if (purchase.status !== PurchaseStatus.Active) throw new BadRequestException('אפשר לסמן שורה רק ברכישה פעילה');
       const line = this.requireLine(purchase, lineId);
       if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
@@ -163,9 +181,10 @@ export class PurchaseService {
   }
 
   async setNotes(id: number, notes: string | null): Promise<void> {
-    const purchase = await this.requirePurchase(id);
-    purchase.notes = notes;
-    await this.dal.save(purchase);
+    await this.dal.transaction(async (tx) => {
+      const p = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה'); p.notes = notes;
+      await tx.savePurchase(p);
+    });
   }
 
   private async requirePurchase(id: number): Promise<PurchaseEntity> {
@@ -183,8 +202,8 @@ export class PurchaseService {
     if (allLinesResolved(purchase.lines ?? [])) {
       purchase.status = PurchaseStatus.Fulfilled;
       purchase.fulfilledAt = new Date();
-      await tx.savePurchase(purchase);
     }
+    await tx.savePurchase(purchase);
   }
 
   private async ensureProducts(categoryId: number, supplierId: number, productIds: number[]): Promise<void> {
@@ -197,4 +216,3 @@ export class PurchaseService {
     }
   }
 }
-

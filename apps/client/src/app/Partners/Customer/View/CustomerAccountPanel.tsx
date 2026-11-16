@@ -14,9 +14,9 @@ export function CustomerAccountPanel({ customerId, season }: { customerId: numbe
   }
   if (!account) return <div className="status">טוען מצב חשבון...</div>;
   const standing = account.balance > 0
-    ? { label: 'נותר לתשלום', value: formatMoney(account.balance) }
+    ? { label: 'חוב הלקוח', value: formatMoney(account.balance) }
     : account.balance < 0
-      ? { label: 'יתרת זכות', value: formatMoney(-account.balance) }
+      ? { label: 'יתרת זכות ללקוח', value: formatMoney(-account.balance) }
       : { label: 'מצב החשבון', value: 'מאוזן' };
   return (
     <>

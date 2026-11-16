@@ -227,6 +227,7 @@ export interface CustomerSeasonReport {
 }
 
 export interface CreatePaymentInput {
+  seasonId: number;
   customerId: number;
   method: PaymentMethod;
   amount: number;
@@ -235,6 +236,7 @@ export interface CreatePaymentInput {
 }
 
 export interface CreateSupplierPaymentInput {
+  seasonId: number;
   supplierId: number;
   method?: PaymentMethod;
   amount: number;
@@ -258,6 +260,8 @@ export interface SupplierSettlement {
 }
 
 export interface PaymentRow {
+  seasonId?: number | null;
+  seasonName?: string;
   id: number;
   customerId: number;
   customerName: string;
@@ -288,6 +292,7 @@ export interface CreateSaleInput {
 }
 
 export interface SaleRow {
+  revision?: number;
   id: number;
   groupId: string;
   createdAt: string;
@@ -312,6 +317,7 @@ export interface SaleGroupItem {
 }
 
 export interface SaleGroupRow {
+  revision?: number;
   groupId: string;
   /** Id of one sale row in the group, used for group-level actions such as notes. */
   id: number;
@@ -364,6 +370,8 @@ export interface Sale {
 }
 
 export interface Payment {
+  seasonId?: number | null;
+  seasonName?: string;
   id: number;
   direction: PaymentDirection;
   customerId?: number;
@@ -467,6 +475,7 @@ export interface PurchaseLineInput {
 }
 
 export interface ArriveLineInput {
+  expectedRevision: number;
   boxCount: number;
 }
 
@@ -480,6 +489,7 @@ export interface CreatePurchaseInput {
 }
 
 export interface PurchaseRecord {
+  revision?: number;
   id: number;
   seasonId: number;
   supplierId: number;
@@ -710,6 +720,7 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
   for (const row of rows) {
     const group = groups.get(row.groupId) ?? {
       groupId: row.groupId,
+      revision: row.revision,
       id: row.id,
       createdAt: row.createdAt,
       customerName: row.customerName,
@@ -721,6 +732,7 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
       total: 0,
       notes: null,
     };
+    group.id = Math.min(group.id, row.id);
     group.pickedUp = group.pickedUp && row.pickedUp;
     if (!group.notes && row.notes) group.notes = row.notes;
     group.quantity += row.quantity;
@@ -740,3 +752,22 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
 
 
 
+
+
+export interface PartnerSeasonBalance {
+  seasonId: number | null;
+  seasonName: string;
+  charges: number;
+  paid: number;
+  pendingChecks: number;
+  balance: number;
+  payments: PaymentRow[];
+}
+export interface PartnerSeasonAccount {
+  balance: number;
+  seasons: PartnerSeasonBalance[];
+}
+
+export interface UpdatePurchaseInput extends CreatePurchaseInput { expectedRevision: number; }
+export interface UpdateOrderInput extends CreateSaleInput { expectedRevision: number; }
+export interface OrderEditData { input: UpdateOrderInput; inventory: InventoryRow[]; }

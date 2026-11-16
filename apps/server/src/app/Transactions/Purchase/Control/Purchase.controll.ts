@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { ArriveLineInput, CreatePurchaseInput, PurchaseLineInput, UpdateNotesInput, arriveLineSchema, createPurchaseSchema, purchaseLineSchema, updateNotesSchema } from '@seasonal-manager/shared-types';
+import { UpdatePurchaseInput, updatePurchaseSchema, ArriveLineInput, CreatePurchaseInput, PurchaseLineInput, UpdateNotesInput, arriveLineSchema, createPurchaseSchema, purchaseLineSchema, updateNotesSchema } from '@seasonal-manager/shared-types';
 import { idParam, lineIdParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
 import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
 import { normalizeNotes } from '../../../Shared/Helpers/Notes.helpers';
@@ -20,6 +20,9 @@ export class PurchaseController {
   create(@Body(new JoiValidationPipe(createPurchaseSchema)) body: CreatePurchaseInput) {
     return this.service.create(body);
   }
+
+  @Patch(':id')
+  update(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updatePurchaseSchema)) body: UpdatePurchaseInput) { return this.service.update(p.id, body); }
 
   @Patch(':id/notes')
   @HttpCode(204)

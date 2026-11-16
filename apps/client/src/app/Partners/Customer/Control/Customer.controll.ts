@@ -14,7 +14,7 @@ export function useCustomers(includeArchived = false) {
 
 export function useCustomerEditForm(customer: Customer, onSaved: () => void) {
   return useEntityForm({
-    initial: () => ({ name: customer.name, phone: customer.phone ?? '', email: customer.email ?? '', type: customer.type ?? '' }),
+    initial: () => ({ name: customer.name, phone: customer.phone ?? '', email: customer.email ?? '', type: customer.type ?? '' as const }),
     validate: (values) => validateCustomerUpdate(customerEditToInput(values)),
     save: (input) => updateCustomer(customer.id, input),
     onSaved,

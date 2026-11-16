@@ -1,3 +1,4 @@
+import { PaymentSeasonPicker } from './PaymentSeasonPicker';
 import { ComboBox } from '@seasonal-manager/client-utils';
 import { PaymentMethod } from '@seasonal-manager/shared-types';
 import { PAYMENT_METHODS } from '../Helpers/Payment.helpers';
@@ -33,6 +34,7 @@ export function PaymentForm({ onCreated, customerId }: { onCreated: () => void; 
         getLabel={(m) => m.label}
         onSelect={(m) => setField('method', m.value)}
       />
+      <PaymentSeasonPicker value={values.seasonId} onChange={(v) => setField('seasonId', v)} />
       <label>סכום (₪)
         <input inputMode="decimal" value={values.amount} onChange={(e) => setField('amount', e.target.value)} />
       </label>

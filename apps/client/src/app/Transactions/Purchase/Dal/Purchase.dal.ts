@@ -1,4 +1,4 @@
-import { ArriveLineInput, CreatePurchaseInput, PurchaseLineInput, PurchaseLineRecord, PurchaseRecord } from '@seasonal-manager/shared-types';
+import { UpdatePurchaseInput, ArriveLineInput, CreatePurchaseInput, PurchaseLineInput, PurchaseLineRecord, PurchaseRecord } from '@seasonal-manager/shared-types';
 import { getJson, patch, patchBody, post, postJson, remove } from '@seasonal-manager/client-utils';
 import { PURCHASES_API } from '../Route/Purchase.route';
 
@@ -27,3 +27,6 @@ export const postUndoArrival = (purchaseId: number, lineId: number) =>
   post(`${PURCHASES_API}/${purchaseId}/lines/${lineId}/undo-arrival`);
 
 export const deletePurchase = (purchaseId: number) => remove(`${PURCHASES_API}/${purchaseId}`);
+
+
+export const patchPurchaseRecord = (id: number, input: UpdatePurchaseInput) => patchBody(`${PURCHASES_API}/${id}`, input);

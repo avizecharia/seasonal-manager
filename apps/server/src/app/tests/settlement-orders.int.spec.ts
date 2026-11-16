@@ -60,8 +60,8 @@ d('API מול PostgreSQL', () => {
   const createPurchase = (body: unknown) =>
     fetch(`${base}/purchases`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) });
   const activate = (id: number) => fetch(`${base}/purchases/${id}/activate`, { method: 'PATCH', headers: jsonHeaders });
-  const arrive = (purchaseId: number, lineId: number, boxCount: number) =>
-    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount }) });
+  const arrive = async (purchaseId: number, lineId: number, boxCount: number) =>
+    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount, expectedRevision: (await app.get(DataSource).query('SELECT revision FROM purchase WHERE id=$1', [purchaseId]))[0]?.revision ?? 0 }) });
   const listPurchases = async (seasonId: number) => (await fetch(`${base}/purchases?seasonId=${seasonId}`)).json();
   type LineInput = { productId: number; boxCount: number; itemsPerBox: number };
   const mkArrived = async (seasonId: number, supplierId: number, type: string, terms: Record<string, unknown>, line: LineInput) => {
@@ -119,7 +119,7 @@ d('API מול PostgreSQL', () => {
 
   describe('לקוחות וספקים - שם ייחודי ומייל', () => {
     const json = { 'content-type': 'application/json' };
-    const postJson = (path: string, body: unknown) => fetch(`${base}${path}`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+    const postJson = (path: string, body: unknown) => fetch(`${base}${path}`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, ...(body as object) }) });
 
     it('שם לקוח כפול נדחה, ומייל תקין נשמר', async () => {
       const first = await postJson('/customers', { name: 'לקוח ייחודי', email: 'uni@test.local' });
@@ -199,28 +199,12 @@ d('API מול PostgreSQL', () => {
       expect(await settlement('משה כהן - מושב')).toEqual(arrived);
     });
 
-    it('רכישה חלקית מחייבת רק על הקרטונים שהגיעו ושורה שלא תגיע אינה מחייבת', async () => {
+    it('editing planned quantity before receipt charges only actual goods', async () => {
       const before = await settlement('משה כהן - מושב');
-      const purchase = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 3 }, { productId: 2, boxCount: 2, itemsPerBox: 5, unitCost: 3 }] });
-      expect(purchase.status).toBe(201);
-      const created = await purchase.json();
-      await activate(created.id);
-      expect((await settlement('משה כהן - מושב')).owedAmount).toBe(before.owedAmount);
-      const result = await fetch(`${base}/purchases?seasonId=1`);
-      const record = (await result.json()).find((p: { id: number }) => p.id === created.id);
-      const first = record.lines.find((l: { productId: number }) => l.productId === 1);
-      const second = record.lines.find((l: { productId: number }) => l.productId === 2);
-      expect((await fetch(`${base}/purchases/${created.id}/lines/${first.id}/arrive`, { method: 'POST', headers: json, body: JSON.stringify({ boxCount: 6 }) })).status).toBe(201);
-      expect((await fetch(`${base}/purchases/${created.id}/lines/${second.id}/not-arriving`, { method: 'POST' })).status).toBe(204);
-      const midway = await settlement('משה כהן - מושב');
-      expect(midway.owedAmount - before.owedAmount).toBe(90);
-      // 6 of 10 arrived: the remaining 4 stay pending until they arrive or are marked as not arriving, and no debt is added for them.
-      const stillOpen = (await (await fetch(`${base}/purchases?seasonId=1`)).json()).find((p: { id: number }) => p.id === created.id);
-      expect(stillOpen.status).toBe('active');
-      expect((await fetch(`${base}/purchases/${created.id}/lines/${first.id}/not-arriving`, { method: 'POST' })).status).toBe(204);
-      const closed = (await (await fetch(`${base}/purchases?seasonId=1`)).json()).find((p: { id: number }) => p.id === created.id);
-      expect(closed.status).toBe('fulfilled');
-      expect(closed.lines.find((l: { id: number }) => l.id === first.id)).toMatchObject({ status: 'arrived', arrivedBoxCount: 6 });
+      const input = { seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 3 }] };
+      const p = await (await createPurchase(input)).json();
+      const updated = await (await fetch(`${base}/purchases/${p.id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ ...input, expectedRevision: p.revision, lines: [{ ...input.lines[0], boxCount: 6 }] }) })).json();
+      expect((await arrive(updated.id, updated.lines[0].id, 6)).status).toBe(201);
       const after = await settlement('משה כהן - מושב');
       expect(after.owedAmount - before.owedAmount).toBe(90);
       expect(after.balance - before.balance).toBe(90);
@@ -236,7 +220,7 @@ d('API מול PostgreSQL', () => {
       expect(await settlement('מטעי הגליל')).toEqual(before);
 
       const supplierId = before.supplierId;
-      const paid = await fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify({ supplierId, amount: 100, paidAt: '2026-11-12' }) });
+      const paid = await fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, amount: 100, paidAt: '2026-11-12' }) });
       expect(paid.status).toBe(201);
       const afterPayment = await settlement('מטעי הגליל');
       expect(afterPayment.paidAmount - before.paidAmount).toBe(100);
@@ -244,7 +228,7 @@ d('API מול PostgreSQL', () => {
     });
 
     it('תשלום לספק לא קיים או בסכום לא תקין נדחה', async () => {
-      const post = (body: unknown) => fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      const post = (body: unknown) => fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, ...(body as object) }) });
       expect((await post({ supplierId: 999999, amount: 10, paidAt: '2026-11-12' })).status).toBe(404);
       expect((await post({ supplierId: 1, amount: 0, paidAt: '2026-11-12' })).status).toBe(400);
       expect((await post({ amount: 10, paidAt: '2026-11-12' })).status).toBe(400);
@@ -420,7 +404,7 @@ d('API מול PostgreSQL', () => {
       expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: boxes[0].boxId }] }) })).status).toBe(201);
       const preOrder = await latestRow();
       expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[1].boxId }] }) })).status).toBe(201);
-      expect((await fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ customerId, method: 'cash', amount: 100, paidAt: '2026-11-12' }) })).status).toBe(201);
+      expect((await fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, method: 'cash', amount: 100, paidAt: '2026-11-12' }) })).status).toBe(201);
 
       const before = await account();
       expect(before.season.waitingDeliveryTotal).toBeGreaterThan(0);

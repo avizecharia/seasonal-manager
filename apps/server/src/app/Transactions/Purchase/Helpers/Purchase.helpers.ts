@@ -35,6 +35,7 @@ export function toPurchaseLineRecord(l: PurchaseLineEntity): PurchaseLineRecord 
 export function toPurchaseRecord(p: PurchaseEntity): PurchaseRecord {
   return {
     id: p.id,
+    revision: p.revision,
     seasonId: p.seasonId,
     supplierId: p.supplierId,
     supplierName: p.supplier.name,
@@ -48,4 +49,3 @@ export function toPurchaseRecord(p: PurchaseEntity): PurchaseRecord {
     notes: p.notes ?? null,
   };
 }
-

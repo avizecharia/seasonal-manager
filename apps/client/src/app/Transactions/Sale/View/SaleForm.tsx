@@ -1,4 +1,5 @@
-import { CreatedSale, SaleMode, Season } from '@seasonal-manager/shared-types';
+import { TransactionSeasonField } from '../../../Season/View/TransactionSeasonField';
+import { OrderEditData, CreatedSale, SaleMode, Season } from '@seasonal-manager/shared-types';
 import { ComboBox, TrashIcon } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
 import { useSaleForm } from '../Control/Sale.controll';
@@ -19,19 +20,20 @@ const ORDER_TYPE_OPTIONS = [
   { key: 'done', label: 'בוצעה', mode: SaleMode.OnSpot, draft: false },
 ];
 
-export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: CreatedSale) => void }) {
-  const form = useSaleForm(season, onSaved);
+export function SaleForm({ season, onSaved, edit }: { season: Season; onSaved: (sale: CreatedSale) => void; edit?: { id: number; data: OrderEditData } }) {
+  const form = useSaleForm(season, onSaved, edit);
   const { customers, groups, lines } = form;
 
   if (form.loadError) return <div className="status error">שגיאה בטעינת הנתונים</div>;
   if (!customers || !groups) return <div className="status">טוען...</div>;
   if (customers.length === 0)
     return <MissingPrereq text="עוד אין לקוחות. כדי למכור צריך קודם לקוח." linkTo={CUSTOMERS_PATH} linkText="הוסף לקוח ראשון" />;
-  if (groups.length === 0)
+  if (groups.length === 0 && !edit)
     return <MissingPrereq text="אין מלאי זמין בעונה הזו. כדי למכור צריך קודם לסמן הגעת סחורה ברכישה." linkTo={PURCHASES_PATH(season.id)} linkText="עבור לרכישות" />;
 
   return (
     <form className="form" onSubmit={form.submit} noValidate>
+      {edit && <TransactionSeasonField value={form.selectedSeasonId} onChange={form.setSeasonId} />}
       <ComboBox
         label="לקוח"
         placeholder="הקלד שם או בחר לקוח..."
@@ -45,7 +47,7 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
       <ComboBox
         label="סוג הזמנה"
         placeholder="בחר סוג הזמנה"
-        items={ORDER_TYPE_OPTIONS}
+        items={edit ? ORDER_TYPE_OPTIONS.filter((o) => o.key !== 'done') : ORDER_TYPE_OPTIONS}
         selectedKey={form.mode === SaleMode.OnSpot ? 'done' : form.draft ? 'draft' : 'active'}
         getKey={(o) => o.key}
         getLabel={(o) => o.label}
@@ -83,4 +85,3 @@ export function SaleForm({ season, onSaved }: { season: Season; onSaved: (sale: 
     </form>
   );
 }
-

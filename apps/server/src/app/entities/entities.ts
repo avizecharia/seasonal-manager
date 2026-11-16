@@ -68,6 +68,7 @@ export class ProductEntity {
 
 @Entity('purchase')
 export class PurchaseEntity {
+  @Column({ default: 0 }) revision!: number;
   @PrimaryGeneratedColumn() id!: number;
   @Index() @Column() userId!: number;
   @Column() seasonId!: number;
@@ -147,6 +148,8 @@ export class CustomerEntity {
 
 @Entity('sale')
 export class SaleEntity {
+  @Index() @Column({ type: 'uuid', default: () => 'gen_random_uuid()' }) transactionId!: string;
+  @Column({ default: 0 }) revision!: number;
   @PrimaryGeneratedColumn() id!: number;
   @Index() @Column() userId!: number;
   @Column() seasonId!: number;
@@ -166,6 +169,8 @@ export class SaleEntity {
 
 @Entity('payment')
 export class PaymentEntity {
+  @Index() @Column({ type: 'int', nullable: true }) seasonId!: number | null;
+  @ManyToOne(() => SeasonEntity, { nullable: true }) @JoinColumn({ name: 'seasonId' }) season?: SeasonEntity | null;
   @PrimaryGeneratedColumn() id!: number;
   @Index() @Column() userId!: number;
   @Column({ type: 'varchar' }) direction!: PaymentDirection;
@@ -199,4 +204,3 @@ export const ALL_ENTITIES = [
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];
-

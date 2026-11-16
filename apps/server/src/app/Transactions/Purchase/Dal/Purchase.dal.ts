@@ -10,6 +10,18 @@ const PURCHASE_RELATIONS = { supplier: true, lines: { product: true } } as const
 export class PurchaseTx {
   constructor(private readonly m: EntityManager) {}
 
+  async lockPurchase(id: number) {
+    const row = await this.m.findOne(PurchaseEntity, { where: { id, userId: currentUserId() }, lock: { mode: 'pessimistic_write' } });
+    if (!row) return null;
+    row.lines = await this.m.find(PurchaseLineEntity, { where: { purchaseId: id, userId: currentUserId() } });
+    return row;
+  }
+  removeLine(id: number) { return this.m.delete(PurchaseLineEntity, { id, userId: currentUserId() }); }
+  async replaceLines(purchaseId: number, lines: Partial<PurchaseLineEntity>[]) {
+    await this.m.delete(PurchaseLineEntity, { purchaseId, userId: currentUserId() });
+    for (const line of lines) await this.saveLine({ ...line, purchaseId });
+  }
+
   saveReceipt(record: Partial<GoodsReceiptEntity>) {
     return this.m.save(GoodsReceiptEntity, { ...record, userId: currentUserId() });
   }
@@ -19,12 +31,16 @@ export class PurchaseTx {
   }
 
   savePurchase(purchase: PurchaseEntity) {
-    return this.m.save(PurchaseEntity, purchase);
+    purchase.revision = (purchase.revision ?? 0) + 1;
+    const { lines: _lines, ...record } = purchase;
+    return this.m.save(PurchaseEntity, record);
   }
 
   /** Boxes created by the arrival of one purchase line (a purchase has at most one line per product). */
   findArrivalBoxes(purchaseId: number, productId: number) {
-    return this.m.find(BoxEntity, { where: { productId, userId: currentUserId(), goodsReceipt: { purchaseId } }, relations: { goodsReceipt: true } });
+    return this.m.createQueryBuilder(BoxEntity, 'box').innerJoinAndSelect('box.goodsReceipt', 'receipt')
+      .where('box.productId = :productId AND box.userId = :uid AND receipt.purchaseId = :purchaseId', { productId, uid: currentUserId(), purchaseId })
+      .orderBy('box.id', 'ASC').setLock('pessimistic_write', undefined, ['box']).getMany();
   }
 
   /** Sale/order rows (any status) that point at these boxes, with their customer. */

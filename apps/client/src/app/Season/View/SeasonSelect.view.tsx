@@ -8,9 +8,9 @@ import { useSeasons } from '../Control/Season.controll';
 export function SeasonSelectView({ onSelect }: { onSelect: (s: Season) => void }) {
   const [reloadKey, setReloadKey] = useState(0);
   const { data: seasons, error } = useSeasons(reloadKey);
-  const created = (season: Season) => {
+  const created = (season?: Season) => {
     setReloadKey((k) => k + 1);
-    onSelect(season);
+    if (season) onSelect(season);
   };
   return (
     <section>

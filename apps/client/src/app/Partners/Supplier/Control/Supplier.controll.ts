@@ -39,9 +39,8 @@ export function useSupplierPaymentForm(onCreated: () => void, supplierId?: numbe
     validate: (values) => validateSupplierPaymentInput(supplierPaymentToInput(values)),
     save: createSupplierPayment,
     onSaved: onCreated,
-    reset: (current) => ({ ...emptySupplierPaymentForm(), supplierId: current.supplierId }),
+    reset: (current) => ({ ...emptySupplierPaymentForm(), supplierId: current.supplierId, seasonId: current.seasonId }),
   });
 
   return { values, errors, saving, setField, submit };
 }
-

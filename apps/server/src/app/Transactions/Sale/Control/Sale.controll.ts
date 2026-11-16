@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { CreateSaleInput, UpdateNotesInput, createSaleSchema, updateNotesSchema } from '@seasonal-manager/shared-types';
+import { UpdateOrderInput, updateOrderSchema, CreateSaleInput, UpdateNotesInput, createSaleSchema, updateNotesSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
 import { normalizeNotes } from '../../../Shared/Helpers/Notes.helpers';
 import { idParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
@@ -9,6 +9,9 @@ import { SaleService } from '../Service/Sale.servise';
 @Controller(SALE_ROUTE)
 export class SaleController {
   constructor(private readonly service: SaleService) {}
+
+  @Get(':id/edit')
+  editData(@Param(idParam) p: { id: number }) { return this.service.editData(p.id); }
 
   @Get('groups')
   listGroups(@Query(seasonQuery) q: { seasonId: number }) {
@@ -25,6 +28,9 @@ export class SaleController {
   create(@Body(new JoiValidationPipe(createSaleSchema)) body: CreateSaleInput) {
     return this.service.create(body);
   }
+
+  @Patch(':id')
+  update(@Param(idParam) p: { id: number }, @Body(new JoiValidationPipe(updateOrderSchema)) body: UpdateOrderInput) { return this.service.update(p.id, body); }
 
   @Patch(':id/notes')
   @HttpCode(204)
@@ -68,4 +74,3 @@ export class SaleController {
     return this.service.cancelOrder(p.id);
   }
 }
-

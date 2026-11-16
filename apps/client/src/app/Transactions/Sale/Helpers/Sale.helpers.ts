@@ -41,7 +41,7 @@ const quantityOf = (line: SaleLineState) => Number(line.quantity);
 export function quantityErrors(lines: SaleLineState[], groups: StockGroup[]): string[] {
   return lines.flatMap((line) => {
     const group = groups.find((g) => g.key === line.groupKey);
-    if (!group) return [];
+    if (!group) return ['יש לבחור מחדש פריט זמין לעונה שנבחרה'];
     const quantity = quantityOf(line);
     if (!Number.isInteger(quantity) || quantity < 1) return [`כמות קרטונים חייבת להיות מספר שלם מ-1: ${inventoryLabel(group.row)}`];
     if (quantity > group.boxIds.length) return [`במלאי רק ${group.boxIds.length} קרטונים: ${inventoryLabel(group.row)}`];

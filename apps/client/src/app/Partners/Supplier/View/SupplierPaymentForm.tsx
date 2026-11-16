@@ -1,4 +1,5 @@
 import { SupplierSettlement } from '@seasonal-manager/shared-types';
+import { PaymentSeasonPicker } from '../../../Payment/View/PaymentSeasonPicker';
 import { ComboBox } from '@seasonal-manager/client-utils';
 import { PAYMENT_METHODS } from '../../../Payment/Helpers/Payment.helpers';
 import { useSupplierPaymentForm } from '../Control/Supplier.controll';
@@ -27,6 +28,7 @@ export function SupplierPaymentForm({ suppliers, onCreated, supplierId }: { supp
         getLabel={(m) => m.label}
         onSelect={(m) => setField('method', m.value)}
       />
+      <PaymentSeasonPicker value={values.seasonId} onChange={(v) => setField('seasonId', v)} />
       <label>סכום (₪)
         <input inputMode="decimal" value={values.amount} onChange={(e) => setField('amount', e.target.value)} />
       </label>

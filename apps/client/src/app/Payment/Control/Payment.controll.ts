@@ -29,9 +29,8 @@ export function usePaymentForm(onCreated: () => void, customerId?: number) {
     validate: (values) => validatePaymentInput(paymentFormToInput(values)),
     save: createPayment,
     onSaved: onCreated,
-    reset: (current) => ({ ...emptyPaymentForm(), customerId: current.customerId }),
+    reset: (current) => ({ ...emptyPaymentForm(), customerId: current.customerId, seasonId: current.seasonId }),
   });
 
   return { customers: customers.data, loadError: customers.error, values, errors, saving, setField, submit };
 }
-

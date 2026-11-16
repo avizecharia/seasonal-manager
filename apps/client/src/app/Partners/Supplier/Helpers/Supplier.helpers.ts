@@ -3,15 +3,17 @@ import { todayIso } from '../../../Payment/Helpers/Payment.helpers';
 
 export interface SupplierPaymentFormState {
   supplierId: string;
+  seasonId: string;
   method: PaymentMethod;
   amount: string;
   paidAt: string;
 }
 
-export const emptySupplierPaymentForm = (): SupplierPaymentFormState => ({ supplierId: '', method: PaymentMethod.Cash, amount: '', paidAt: todayIso() });
+export const emptySupplierPaymentForm = (): SupplierPaymentFormState => ({ supplierId: '', seasonId: '', method: PaymentMethod.Cash, amount: '', paidAt: todayIso() });
 
-export const supplierPaymentToInput = ({ supplierId, method, amount, paidAt }: SupplierPaymentFormState): CreateSupplierPaymentInput => ({
+export const supplierPaymentToInput = ({ supplierId, seasonId, method, amount, paidAt }: SupplierPaymentFormState): CreateSupplierPaymentInput => ({
   supplierId: Number(supplierId),
+  seasonId: Number(seasonId),
   method,
   amount: amount.trim() === '' ? NaN : Number(amount),
   paidAt,

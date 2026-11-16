@@ -17,7 +17,7 @@ export class SaleTx {
   }
 
   lockBoxes(ids: number[]) {
-    return this.m.find(BoxEntity, { where: { id: In(ids), userId: currentUserId() }, relations: { product: true }, lock: { mode: 'pessimistic_write', tables: ['box'] } });
+    return this.m.find(BoxEntity, { where: { id: In(ids), userId: currentUserId() }, relations: { product: true }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write', tables: ['box'] } });
   }
 
   async soldBoxIds(ids: number[]): Promise<Set<number>> {
@@ -31,7 +31,7 @@ export class SaleTx {
   }
 
   async activate(id: number) {
-    await this.m.update(SaleEntity, { id, userId: currentUserId() }, { status: OrderStatus.Active });
+    await this.m.update(SaleEntity, { id, userId: currentUserId() }, { status: OrderStatus.Active, revision: () => 'revision + 1' });
   }
 
   async claimedBoxIdsExcluding(ids: number[], excludeSaleIds: number[]): Promise<Set<number>> {
@@ -40,19 +40,34 @@ export class SaleTx {
   }
 
   async activateMany(ids: number[]) {
-    await this.m.update(SaleEntity, { id: In(ids), userId: currentUserId() }, { status: OrderStatus.Active });
+    await this.m.update(SaleEntity, { id: In(ids), userId: currentUserId() }, { status: OrderStatus.Active, revision: () => 'revision + 1' });
   }
 
   async markManyPickedUp(ids: number[]) {
-    await this.m.update(SaleEntity, { id: In(ids), userId: currentUserId() }, { pickedUp: true });
+    await this.m.update(SaleEntity, { id: In(ids), userId: currentUserId() }, { pickedUp: true, revision: () => 'revision + 1' });
   }
 
   async deleteMany(ids: number[]) {
     await this.m.delete(SaleEntity, { id: In(ids), userId: currentUserId() });
   }
 
-  findGroup(sale: SaleEntity) {
-    return this.m.find(SaleEntity, { where: { userId: currentUserId(), customerId: sale.customerId, mode: sale.mode, createdAt: sale.createdAt } });
+  async findGroup(sale: SaleEntity) {
+    // Serialize by immutable transaction identity before taking a fresh row snapshot.
+    // A row-lock-only query can miss replacement rows inserted while it waited.
+    await this.m.query('SELECT pg_advisory_xact_lock(hashtext($1))', [sale.transactionId]);
+    return this.m.find(SaleEntity, { where: { userId: currentUserId(), transactionId: sale.transactionId }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+  }
+
+  setNotes(ids: number[], notes: string | null) { return this.m.update(SaleEntity, { id: In(ids), userId: currentUserId() }, { notes }); }
+
+  async replaceGroup(rows: SaleEntity[], records: Partial<SaleEntity>[]) {
+    // Keep one anchor ID so concurrent actions and open dialogs cannot target a recreated order.
+    const anchor = rows[0];
+    await this.m.delete(SaleEntity, { id: In(rows.slice(1).map((r) => r.id)), userId: currentUserId() });
+    const revision = anchor.revision + 1;
+    const fixed = records.map((r) => ({ ...r, transactionId: anchor.transactionId, createdAt: anchor.createdAt, notes: anchor.notes, revision, userId: currentUserId() }));
+    await this.m.update(SaleEntity, { id: anchor.id, userId: currentUserId() }, fixed[0]);
+    if (fixed.length > 1) await this.m.insert(SaleEntity, fixed.slice(1));
   }
 
   saveSales(records: Partial<SaleEntity>[]) {
@@ -67,6 +82,11 @@ export class SaleDal {
     @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
   ) {}
 
+  async editRows(id: number) {
+    const sale = await this.findById(id);
+    return sale ? this.sales.find({ where: { userId: currentUserId(), transactionId: sale.transactionId }, relations: { box: { product: true, goodsReceipt: { supplier: true } } }, order: { id: 'ASC' } }) : [];
+  }
+
   findById(id: number) {
     return this.sales.findOneBy({ id, userId: currentUserId() });
   }
@@ -77,11 +97,11 @@ export class SaleDal {
 
   /** Notes apply to the whole transaction: every row that shares the group's customer, mode and timestamp. */
   setGroupNotes(sale: SaleEntity, notes: string | null) {
-    return this.sales.update({ userId: currentUserId(), customerId: sale.customerId, mode: sale.mode, createdAt: sale.createdAt }, { notes });
+    return this.sales.update({ userId: currentUserId(), transactionId: sale.transactionId }, { notes });
   }
 
   markPickedUp(id: number) {
-    return this.sales.update({ id, userId: currentUserId() }, { pickedUp: true });
+    return this.sales.update({ id, userId: currentUserId() }, { pickedUp: true, revision: () => 'revision + 1' });
   }
 
   findBySeason(seasonId: number) {
@@ -96,4 +116,3 @@ export class SaleDal {
     return this.ds.transaction((m) => work(new SaleTx(m)));
   }
 }
-

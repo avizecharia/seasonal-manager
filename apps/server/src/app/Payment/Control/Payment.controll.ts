@@ -17,6 +17,12 @@ export class PaymentController {
     return this.service.list(q.customerId);
   }
 
+  @Get('customer/:id/account')
+  customerAccount(@Param(idParam) p: { id: number }) { return this.service.account(p.id, false); }
+
+  @Get('supplier/:id/account')
+  supplierAccount(@Param(idParam) p: { id: number }) { return this.service.account(p.id, true); }
+
   @Get('due-checks')
   dueChecks() {
     return this.service.dueChecks();

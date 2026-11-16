@@ -17,7 +17,7 @@ describe('CustomerAccountPanel', () => {
   it('מציג חשבון כולל ופירוט הזמנות העונה לפי ממתין למסירה ונמסר', async () => {
     mockAccount(account());
     render(<CustomerAccountPanel customerId={4} season={season} />);
-    expect(await screen.findByText('נותר לתשלום')).toBeTruthy();
+    expect(await screen.findByText('חוב הלקוח')).toBeTruthy();
     expect(screen.getByText(money(1000))).toBeTruthy();
     expect(screen.getByText(money(700))).toBeTruthy();
     expect(screen.getByText(money(300))).toBeTruthy();
@@ -31,7 +31,7 @@ describe('CustomerAccountPanel', () => {
   it('תשלום עודף מוצג כיתרת זכות וצ׳קים שטרם נפרעו מופיעים בנפרד', async () => {
     mockAccount(account({ paid: 1250, balance: -250, pendingChecks: 90 }));
     render(<CustomerAccountPanel customerId={4} season={season} />);
-    expect(await screen.findByText('יתרת זכות')).toBeTruthy();
+    expect(await screen.findByText('יתרת זכות ללקוח')).toBeTruthy();
     expect(screen.getByText(money(250))).toBeTruthy();
     expect(screen.getByText("צ'קים שטרם נפרעו")).toBeTruthy();
     expect(screen.getByText(money(90))).toBeTruthy();

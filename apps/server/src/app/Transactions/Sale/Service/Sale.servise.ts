@@ -1,6 +1,7 @@
+import { toInventoryRows } from '../../../Inventory/Helpers/Inventory.helpers';
 import { ensureOwned } from '../../../Shared/Helpers/Ownership.helpers';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateSaleInput, CreatedSale, groupSaleRows, OrderStatus, SaleGroupRow, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { OrderEditData, UpdateOrderInput, CreateSaleInput, CreatedSale, groupSaleRows, OrderStatus, SaleGroupRow, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
 import { SaleDal } from '../Dal/Sale.dal';
 import { hasConflictingProductPrices, hasDuplicateBoxes, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
 
@@ -22,24 +23,8 @@ export class SaleService {
     return sale;
   }
 
-  async markPickedUp(id: number): Promise<void> {
-    const sale = await this.ensureOrder(id, 'רק הזמנה מראש אפשר לסמן כנאספה');
-    if (sale.pickedUp) throw new BadRequestException('ההזמנה כבר סומנה כנאספה');
-    if (sale.status === OrderStatus.Draft) throw new BadRequestException('אי אפשר לאסוף טיוטה - צריך להפעיל אותה קודם');
-    await this.dal.markPickedUp(id);
-  }
-
-  async activateOrder(id: number): Promise<void> {
-    const sale = await this.ensureOrder(id, 'רק הזמנה מראש יכולה להיות טיוטה');
-    if (sale.status !== OrderStatus.Draft) throw new BadRequestException('ההזמנה כבר פעילה');
-    await this.dal.transaction(async (tx) => {
-      await tx.lockBoxes([sale.boxId]);
-      if ((await tx.claimedBoxIds([sale.boxId], sale.id)).size) {
-        throw new BadRequestException('הקרטון כבר נמכר או הוזמן - אי אפשר להפעיל את הטיוטה');
-      }
-      await tx.activate(id);
-    });
-  }
+  markPickedUp(id: number): Promise<void> { return this.markGroupPickedUp(id); }
+  activateOrder(id: number): Promise<void> { return this.activateGroup(id); }
 
   /** Group actions run in one transaction over every row of the order, so a failure never leaves it half changed. */
   async markGroupPickedUp(id: number): Promise<void> {
@@ -84,13 +69,40 @@ export class SaleService {
 
   async setGroupNotes(id: number, notes: string | null): Promise<void> {
     const sale = ensureOwned(await this.dal.findById(id), 'המכירה לא נמצאה');
-    await this.dal.setGroupNotes(sale, notes);
+    await this.dal.transaction(async (tx) => { const rows = await tx.findGroup(sale); await tx.setNotes(rows.map((r) => r.id), notes); });
   }
 
-  async cancelOrder(id: number): Promise<void> {
-    const sale = await this.ensureOrder(id, 'אפשר לבטל רק הזמנה מראש');
-    if (sale.pickedUp) throw new BadRequestException('אי אפשר לבטל הזמנה שכבר נאספה');
-    await this.dal.deleteById(id);
+  async cancelOrder(id: number): Promise<void> { await this.ensureOrder(id, 'אפשר לבטל רק הזמנה מראש'); return this.cancelGroup(id); }
+
+  async editData(id: number): Promise<OrderEditData> {
+    const rows = await this.dal.editRows(id); const first = ensureOwned(rows[0], 'ההזמנה לא נמצאה');
+    if (rows.some((r) => r.mode !== SaleMode.PreOrder || r.pickedUp)) throw new BadRequestException('אפשר לערוך רק לפני מסירה');
+    return { input: { seasonId: first.seasonId, customerId: first.customerId, mode: SaleMode.PreOrder, status: first.status as OrderStatus, expectedRevision: first.revision, lines: rows.map((r) => ({ boxId: r.boxId, overridePrice: r.overridePrice ?? undefined })) }, inventory: toInventoryRows(rows.map((r) => r.box), new Set()) };
+  }
+
+  async update(id: number, input: UpdateOrderInput): Promise<CreatedSale> {
+    const sale = ensureOwned(await this.dal.findById(id), 'ההזמנה לא נמצאה');
+    if (input.mode !== SaleMode.PreOrder) throw new BadRequestException('עריכה אינה מסירה. יש לסמן מסירה בנפרד');
+    if (hasDuplicateBoxes(input)) throw new BadRequestException('אותו קרטון מופיע ביותר משורה אחת');
+    return this.dal.transaction(async (tx) => {
+      const rows = await tx.findGroup(sale);
+      if (!rows.length) throw new NotFoundException('ההזמנה לא נמצאה');
+      if (rows.some((r) => r.mode !== SaleMode.PreOrder || r.pickedUp)) throw new BadRequestException('אפשר לערוך רק הזמנה שטרם נמסרה');
+      if (rows.some((r) => r.revision !== input.expectedRevision)) throw new ConflictException('ההזמנה השתנתה. יש לרענן ולנסות שוב');
+      ensureOwned(await tx.seasonExists(input.seasonId), 'העונה לא נמצאה');
+      ensureOwned(await tx.customerExists(input.customerId), 'הלקוח לא נמצא');
+      const ids = [...new Set([...rows.map((r) => r.boxId), ...input.lines.map((r) => r.boxId)])].sort((a,b) => a-b);
+      const boxes = new Map((await tx.lockBoxes(ids)).map((b) => [b.id, b]));
+      const claimed = await tx.claimedBoxIdsExcluding(input.lines.map((r) => r.boxId), rows.map((r) => r.id));
+      for (const l of input.lines) {
+        const b = boxes.get(l.boxId);
+        if (!b || b.closedAs || b.seasonId !== input.seasonId) throw new BadRequestException('הקרטון לא זמין בעונה שנבחרה');
+        if (claimed.has(l.boxId)) throw new ConflictException('חלק מהמלאי כבר הוזמן. יש לרענן');
+      }
+      if (hasConflictingProductPrices(input, boxes)) throw new BadRequestException('אותו מוצר לא יכול להופיע במחירים שונים');
+      await tx.replaceGroup(rows, toSaleRecords(input, boxes, sale.createdAt));
+      return toCreatedSale(input, boxes);
+    });
   }
 
   create(input: CreateSaleInput): Promise<CreatedSale> {
@@ -118,4 +130,3 @@ export class SaleService {
     });
   }
 }
-

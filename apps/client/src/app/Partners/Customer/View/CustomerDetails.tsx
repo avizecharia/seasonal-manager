@@ -1,3 +1,4 @@
+import { PartnerSeasonAccount } from '../../../Payment/View/PartnerSeasonAccount';
 import { CUSTOMER_TYPE_LABELS, CustomerWithBalance, DeleteResult, Season } from '@seasonal-manager/shared-types';
 import { EntityDetailsFlow } from '@seasonal-manager/client-utils';
 import { fetchCustomerDeletePreview, removeCustomer, restoreArchivedCustomer, saveCustomerNotes } from '../Service/Customer.servise';
@@ -36,6 +37,7 @@ export function CustomerDetails({ customer, season, onClose, onChanged, onDelete
           <div className="row"><span>טלפון</span><span>{customer.phone || '-'}</span></div>
           <div className="row"><span>מייל</span><span>{customer.email || '-'}</span></div>
           <div className="row"><span>סוג</span><span>{customer.type ? CUSTOMER_TYPE_LABELS[customer.type] : '-'}</span></div>
+          <PartnerSeasonAccount partyId={customer.id} />
           <CustomerAccountPanel customerId={customer.id} season={season} />
         </div>
       }
@@ -62,4 +64,3 @@ export function CustomerDetails({ customer, season, onClose, onChanged, onDelete
     />
   );
 }
-

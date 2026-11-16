@@ -20,6 +20,7 @@ const directionLabel = (p: PaymentRow) => (isSupplier(p) ? 'שולם לספק' :
 const paymentColumns = (onRedeem: (id: number) => void): Column<PaymentRow>[] => [
   { key: 'party', header: 'לקוח / ספק', primary: true, sortValue: (p) => p.partyName, render: (p) => p.partyName },
   { key: 'direction', header: 'סוג', badge: true, sortValue: (p) => p.direction, render: (p) => <span className="badge">{directionLabel(p)}</span> },
+  { key: 'season', header: 'עונה', render: (p) => p.seasonName ?? 'ללא שיוך לעונה' },
   { key: 'paidAt', header: 'תאריך', sortValue: (p) => p.paidAt, render: (p) => formatDate(p.paidAt) },
   { key: 'amount', header: 'סכום', sortValue: (p) => p.amount, render: (p) => formatMoney(p.amount) },
   { key: 'kind', header: 'אמצעי', badge: true, sortValue: (p) => p.dueDate ?? '', render: (p) => (p.dueDate ? <span className="badge">{kindLabel(p)}</span> : kindLabel(p)) },
@@ -42,6 +43,7 @@ export function PaymentTable({ payments, onRedeem, onChanged }: { payments: Paym
           onClose={close}
           view={
             <div className="details">
+              <div className="row"><span>עונה</span><span>{selected.seasonName ?? 'ללא שיוך לעונה'}</span></div>
               <div className="row"><span>סוג</span><span>{directionLabel(selected)}</span></div>
               <div className="row"><span>{isSupplier(selected) ? 'ספק' : 'לקוח'}</span><span>{selected.partyName}</span></div>
               <div className="row"><span>סכום</span><span>{formatMoney(selected.amount)}</span></div>

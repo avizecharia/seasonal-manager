@@ -25,10 +25,10 @@ export function PurchasesPage({ season }: { season: Season }) {
       />
       {actions.purchases ? (
         <Filterable rows={actions.purchases} fields={purchaseFilters}>
-          {(rows) => <PurchaseList seasonId={season.id} actions={{ ...actions, purchases: rows }} />}
+          {(rows) => <PurchaseList season={season} seasonId={season.id} actions={{ ...actions, purchases: rows }} />}
         </Filterable>
       ) : (
-        <PurchaseList seasonId={season.id} actions={actions} />
+        <PurchaseList season={season} seasonId={season.id} actions={actions} />
       )}
     </section>
   );
