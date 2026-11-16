@@ -1,5 +1,6 @@
 import { ClosingAction, ClosingItem, GoodsType, gradeLabel } from '@seasonal-manager/shared-types';
 import { BoxEntity } from '../../entities/entities';
+import { addOneYear } from '../../Expense/Helpers/Expense.helpers';
 
 export const actionOf = (box: BoxEntity): ClosingAction => {
   if (box.goodsReceipt.type === GoodsType.Consignment) return ClosingAction.Discard;
@@ -23,5 +24,10 @@ export const toClosingItem = (box: BoxEntity): ClosingItem => {
   };
 };
 
-export const addOneYearToDate = (date: string) => `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
+/** Same dates one year later; 29 Feb becomes 28 Feb in a non-leap year. */
+export const nextSeasonDates = (season: { startDate: string; endDate: string }) => ({
+  startDate: addOneYear(season.startDate),
+  endDate: addOneYear(season.endDate),
+});
+
 
