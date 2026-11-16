@@ -395,6 +395,7 @@ export interface InventoryRow {
 }
 
 export interface ProductAvailabilityRow {
+  productId?: number;
   productName: string;
   supplierName?: string;
   gradeLabel?: string;
