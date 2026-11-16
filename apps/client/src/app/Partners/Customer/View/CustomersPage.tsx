@@ -52,6 +52,7 @@ export function CustomersPage({ season }: { season: Season }) {
       {selected && (
         <CustomerDetails
           customer={selected}
+          season={season}
           onClose={() => setSelected(null)}
           onChanged={reload}
           onDeleted={(result) => setNotice(result.archived ? 'הלקוח הועבר לארכיון' : 'הלקוח נמחק')}
@@ -80,3 +81,4 @@ export function CustomersPage({ season }: { season: Season }) {
     </section>
   );
 }
+
