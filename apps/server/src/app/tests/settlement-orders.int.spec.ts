@@ -169,6 +169,24 @@ d('API מול PostgreSQL', () => {
       expect(after.balance - before.balance).toBeCloseTo(sold * 0.2);
     });
 
+    it('הזמנת טיוטה של סחורת קונסיגנציה לא מגדילה חוב לספק, ואחרי הפעלה היא נספרת', async () => {
+      const before = await settlement('מטעי הגליל');
+      const box = await receive(2, 3, 20);
+      const customerId = await newCustomer();
+      const draft = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', status: 'draft', lines: [{ boxId: box.boxId, overridePrice: 40 }] }) });
+      expect(draft.status).toBe(201);
+      const afterDraft = await settlement('מטעי הגליל');
+      expect(afterDraft.soldAmount).toBeCloseTo(before.soldAmount);
+      expect(afterDraft.owedAmount).toBeCloseTo(before.owedAmount);
+      expect(afterDraft.balance).toBeCloseTo(before.balance);
+      const draftRow = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
+      expect((await fetch(`${base}/sales/${draftRow.id}/activate`, { method: 'PATCH' })).status).toBe(204);
+      const sold = box.itemCount * 40;
+      const active = await settlement('מטעי הגליל');
+      expect(active.soldAmount - before.soldAmount).toBeCloseTo(sold);
+      expect(active.owedAmount - before.owedAmount).toBeCloseTo(sold * 0.2);
+    });
+
     it('קנייה רגילה יוצרת חוב רק על מה שהגיע, והמכירה אינה מחייבת שוב', async () => {
       const before = await settlement('משה כהן - מושב');
       const box = await receive(1, 1);
