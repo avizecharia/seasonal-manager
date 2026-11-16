@@ -22,6 +22,21 @@ describe('orderGroupStatus', () => {
 });
 
 describe('OrderTable', () => {
+  it('הזמנה מבוטלת נשארת קריאה ללא עריכה, הפעלה, איסוף או קבלה', () => {
+    const cancelled = { ...order, status: OrderStatus.Cancelled, cancelledAt: '2026-11-16T21:00:00Z' };
+    render(<MemoryRouter><OrderTable orders={[cancelled]} season={{id:1,categoryId:1,year:2026,name:'בדיקה',startDate:'2026-01-01',endDate:'2026-12-31',active:true}} docHref={() => '/doc'} {...handlers()} /></MemoryRouter>);
+    expect(orderGroupStatus(cancelled)).toBe('cancelled');
+    expect(screen.getAllByText('מבוטלות').length).toBeGreaterThan(0);
+    expect(screen.queryByText('בטל הזמנה')).toBeNull();
+    expect(screen.queryByText('סמן כנאסף')).toBeNull();
+    expect(screen.queryByText('הפעל')).toBeNull();
+    expect(screen.queryByText('הפק קבלה')).toBeNull();
+    fireEvent.click(screen.getAllByText('מזמין')[0]);
+    expect(screen.getByText(/הסכומים נשמרים להיסטוריה ואינם כלולים בחוב/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'עריכה' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'הוסף הערה' })).toBeNull();
+  });
+
   it('סימון כנאסף שולח את מזהה ההזמנה', async () => {
     const h = handlers();
     render(<OrderTable orders={[order]} {...h} />);
