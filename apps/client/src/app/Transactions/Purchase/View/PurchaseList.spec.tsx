@@ -12,7 +12,7 @@ vi.mock('../../../Product/Service/Product.servise', () => ({
 
 const line = (over: object = {}) => ({
   id: 11, productId: 3, productName: 'אתרוג', gradeLabel: 'א', boxCount: 10, itemsPerBox: 5, unitCost: 12,
-  arrivedBoxCount: 0, status: PurchaseLineStatus.Pending, arrivedAt: null, ...over,
+  arrivedBoxCount: 0, status: PurchaseLineStatus.Pending, arrivedAt: null, remainderClosedAt: null, ...over,
 });
 const purchase = (over: object = {}, lines = [line()]) => ({
   id: 7, seasonId: 1, supplierId: 1, supplierName: 'ספק א', type: GoodsType.Regular, status: PurchaseStatus.Draft,
@@ -59,7 +59,7 @@ describe('PurchaseList', () => {
     const actions = { purchases: [purchase({ status: PurchaseStatus.Fulfilled, fulfilledAt: '2026-09-21' }, lines)], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
     render_list(actions);
     fireEvent.click((await screen.findAllByText('ספק א'))[0]);
-    expect((await screen.findAllByText('הגיע (6/10) - השאר לא יגיע'))[0]).toBeTruthy();
+    expect((await screen.findAllByText('הגיע (6/10) - מצב היתרה לא תועד'))[0]).toBeTruthy();
     expect(screen.getAllByText('לא יגיע').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('כמות שהגיעה עבור אתרוג')).toBeNull();
     expect(screen.getAllByText('הפק קבלה')[0].closest('a')?.getAttribute('href')).toBe('/season/1/purchases/7/doc');
@@ -103,6 +103,18 @@ describe('PurchaseList', () => {
     fireEvent.click(screen.getAllByText('השאר לא יגיע')[0]);
     await waitFor(() => expect(actions.markNotArriving).toHaveBeenCalledWith(7, 11));
     expect(screen.getAllByText('בטל הגעה').length).toBeGreaterThan(0);
+  });
+
+  it('סגירת יתרה מפורשת מוצגת כך, ושורה שהגיעה במלואה מציגה רק את הכמות', async () => {
+    const lines = [
+      line({ status: PurchaseLineStatus.Arrived, arrivedBoxCount: 6, arrivedAt: '2026-09-20', remainderClosedAt: '2026-09-21' }),
+      line({ id: 12, productId: 4, productName: 'לולב', gradeLabel: undefined, status: PurchaseLineStatus.Arrived, arrivedBoxCount: 10, arrivedAt: '2026-09-20' }),
+    ];
+    const actions = { purchases: [purchase({ status: PurchaseStatus.Fulfilled, fulfilledAt: '2026-09-21' }, lines)], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
+    render_list(actions);
+    fireEvent.click(screen.getAllByText('ספק א')[0]);
+    expect((await screen.findAllByText('הגיע (6/10) - השאר סומן שלא יגיע'))[0]).toBeTruthy();
+    expect(screen.getAllByText('הגיע (10/10)').length).toBeGreaterThan(0);
   });
 });
 
