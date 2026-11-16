@@ -14,6 +14,18 @@ import { Product } from '@seasonal-manager/shared-types';
 import { fetchProducts } from '../../../Product/Service/Product.servise';
 import { savePurchaseNotes } from '../Service/Purchase.servise';
 
+/** Status text for a purchase line. A partly arrived line says what is still waiting; a closed partial says the rest will not arrive. */
+export function lineStatusText(l: PurchaseLineRecord): string {
+  const arrived = l.arrivedBoxCount;
+  if (l.status === PurchaseLineStatus.Pending && arrived > 0) return `הגיעו ${arrived}/${l.boxCount}, ממתינים ${l.boxCount - arrived}`;
+  if (l.status === PurchaseLineStatus.Arrived) {
+    const base = `${PURCHASE_LINE_STATUS_LABELS[l.status]} (${arrived}/${l.boxCount})`;
+    return arrived < l.boxCount ? `${base} - השאר לא יגיע` : base;
+  }
+  return PURCHASE_LINE_STATUS_LABELS[l.status];
+}
+
+
 function LinesPanel({ purchase, actions, products, onError, onDone }: {
   purchase: PurchaseRecord;
   products: Product[];
@@ -57,7 +69,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
   };
 
   const arrive = (l: PurchaseLineRecord) =>
-    run(actions.arriveLine(purchase.id, l.id, Number(qty[l.id] ?? l.boxCount)),
+    run(actions.arriveLine(purchase.id, l.id, Number(qty[l.id] ?? l.boxCount - l.arrivedBoxCount)),
       (r) => `נוספו ${(r as { boxesCreated: number }).boxesCreated} קרטונים למלאי`);
 
   const addLine = () => {
@@ -85,12 +97,10 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                 <td>{l.itemsPerBox}</td>
                 {regular && <td>{l.unitCost != null ? `₪${l.unitCost}` : '-'}</td>}
                 <td>
-                  {l.status === PurchaseLineStatus.Arrived
-                    ? `${PURCHASE_LINE_STATUS_LABELS[l.status]} (${l.arrivedBoxCount}/${l.boxCount})`
-                    : PURCHASE_LINE_STATUS_LABELS[l.status]}
+                  {lineStatusText(l)}
                 </td>
                 <td>
-                  {l.status === PurchaseLineStatus.Arrived && (
+                  {(l.status === PurchaseLineStatus.Arrived || l.arrivedBoxCount > 0) && (
                     <button type="button" className="link" onClick={() => { setUndoError(''); setUndoing(l); }}>בטל הגעה</button>
                   )}
                   {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Active && (
@@ -98,12 +108,12 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                       <input
                         aria-label={`כמות שהגיעה עבור ${l.productName}`}
                         inputMode="numeric"
-                        value={qty[l.id] ?? String(l.boxCount)}
+                        value={qty[l.id] ?? String(l.boxCount - l.arrivedBoxCount)}
                         onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))}
                         style={{ width: '4rem' }}
                       />
                       <button type="button" className="primary" onClick={() => arrive(l)}>הגיע</button>
-                      <button type="button" className="link" onClick={() => run(actions.markNotArriving(purchase.id, l.id))}>לא יגיע</button>
+                      <button type="button" className="link" onClick={() => run(actions.markNotArriving(purchase.id, l.id))}>{l.arrivedBoxCount > 0 ? 'השאר לא יגיע' : 'לא יגיע'}</button>
                     </span>
                   )}
                   {l.status === PurchaseLineStatus.Pending && purchase.status === PurchaseStatus.Draft && (
@@ -272,4 +282,5 @@ export function PurchaseList({ seasonId, actions }: { seasonId: number; actions:
     </>
   );
 }
+
 
