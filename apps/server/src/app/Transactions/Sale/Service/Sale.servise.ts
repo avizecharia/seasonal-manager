@@ -10,11 +10,12 @@ export class SaleService {
   constructor(private readonly dal: SaleDal) {}
 
   async list(seasonId: number): Promise<SaleRow[]> {
-    return (await this.dal.findBySeason(seasonId)).map(toSaleRow);
+    const [active, cancelled] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.cancelledRows(seasonId)]);
+    return [...active.map(toSaleRow), ...cancelled].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
   }
 
   async listGroups(seasonId: number): Promise<SaleGroupRow[]> {
-    return groupSaleRows((await this.list(seasonId)).filter((sale) => sale.status !== OrderStatus.Draft));
+    return groupSaleRows((await this.list(seasonId)).filter((sale) => sale.status === OrderStatus.Active));
   }
 
   private async ensureOrder(id: number, modeMessage: string) {
@@ -63,7 +64,8 @@ export class SaleService {
         const boxes = await tx.lockBoxes(rows.map((row) => row.boxId));
         if (boxes.some((box) => box.closedAs)) throw new BadRequestException('הקרטונים נסגרו בסגירת עונה, אי אפשר לבטל את המכירה');
       } else if (rows.some((row) => row.pickedUp)) throw new BadRequestException('אי אפשר לבטל הזמנה שכבר נאספה');
-      await tx.deleteMany(rows.map((row) => row.id));
+      if (!rows.length) throw new NotFoundException('ההזמנה לא נמצאה');
+      await tx.archiveCancelled(rows);
     });
   }
 
