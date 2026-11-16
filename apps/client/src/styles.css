@@ -238,7 +238,8 @@ input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inse
 
 .filter-bar .archive-toggle { flex-direction: row; align-items: center; align-self: center; gap: 6px; font-weight: 400; flex: 0 0 auto; min-width: 0; margin: 0; }
 .filter-bar .archive-toggle input { width: auto; }
-.inventory-groups { display: flex; flex-direction: column; gap: 18px; }
+.inventory-groups { display: block; }
+.inventory-groups > [data-virtual-index] { margin-bottom: 18px; }
 .inventory-group-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px; }
 .inventory-group-title { font-weight: 700; font-size: 1.05rem; }
 .inventory-group-supplier { color: #5a665c; }
@@ -246,3 +247,8 @@ input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inse
 .stock-physical { color: #26418f; font-weight: 700; }
 .stock-reserved { color: #b3382c; font-weight: 700; }
 .stock-available { color: var(--green); font-weight: 700; }
+
+@media print {
+  [data-testid="data-table"] > table { display: table !important; }
+  [data-testid="card-list"] .cards { display: block !important; }
+}
