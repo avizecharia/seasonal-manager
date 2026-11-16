@@ -1,4 +1,4 @@
-import { CreateCustomerInput, CustomerSeasonReport, CustomerWithBalance, DeletePreview, DeleteResult, UpdateCustomerInput } from '@seasonal-manager/shared-types';
+import { CreateCustomerInput, CustomerAccount, CustomerSeasonReport, CustomerWithBalance, DeletePreview, DeleteResult, UpdateCustomerInput } from '@seasonal-manager/shared-types';
 import { deleteJson, getJson, patch, patchBody, patchJson, postJson } from '@seasonal-manager/client-utils';
 
 export const getCustomers = (includeArchived = false) =>
@@ -21,3 +21,6 @@ export const getSeasonPurchases = (customerId: number, seasonId: number) =>
 
 export const getLastSeasonReport = (customerId: number, seasonId: number) =>
   getJson<CustomerSeasonReport>(`/api/customers/${customerId}/last-season-report?seasonId=${seasonId}`);
+
+export const getCustomerAccount = (customerId: number, seasonId: number) =>
+  getJson<CustomerAccount>(`/api/customers/${customerId}/account?seasonId=${seasonId}`);
