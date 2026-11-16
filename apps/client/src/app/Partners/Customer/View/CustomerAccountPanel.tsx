@@ -1,0 +1,35 @@
+import { Season } from '@seasonal-manager/shared-types';
+import { formatMoney } from '@seasonal-manager/client-utils';
+import { useCustomerAccount } from '../Control/Customer.controll';
+
+/** Customer standing in the details popup: overall account (paid / owed / credit) and the selected season's order status. */
+export function CustomerAccountPanel({ customerId, season }: { customerId: number; season: Season }) {
+  const { data: account, error, reload } = useCustomerAccount(customerId, season.id);
+  if (error) {
+    return (
+      <div className="status error" role="alert">
+        שגיאה בטעינת מצב החשבון <button type="button" className="secondary" onClick={reload}>נסה שוב</button>
+      </div>
+    );
+  }
+  if (!account) return <div className="status">טוען מצב חשבון...</div>;
+  const standing = account.balance > 0
+    ? { label: 'נותר לתשלום', value: formatMoney(account.balance) }
+    : account.balance < 0
+      ? { label: 'יתרת זכות', value: formatMoney(-account.balance) }
+      : { label: 'מצב החשבון', value: 'מאוזן' };
+  return (
+    <>
+      <h4>מצב החשבון (כל העונות)</h4>
+      <div className="row"><span>סך הזמנות</span><span>{formatMoney(account.ordersTotal)}</span></div>
+      <div className="row"><span>שולם</span><span>{formatMoney(account.paid)}</span></div>
+      {account.pendingChecks > 0 && <div className="row"><span>צ'קים שטרם נפרעו</span><span>{formatMoney(account.pendingChecks)}</span></div>}
+      <div className="row"><strong>{standing.label}</strong><strong>{standing.value}</strong></div>
+      <div className="summary-hint">כולל הזמנות פעילות שעוד לא נמסרו.</div>
+      <h4>{`הזמנות העונה - ${season.name}`}</h4>
+      <div className="row"><span>ממתינות למסירה</span><span>{formatMoney(account.season.waitingDeliveryTotal)}</span></div>
+      <div className="row"><span>נמסרו</span><span>{formatMoney(account.season.deliveredTotal)}</span></div>
+      <div className="row"><span>סך הזמנות העונה</span><span>{formatMoney(account.season.total)}</span></div>
+    </>
+  );
+}
