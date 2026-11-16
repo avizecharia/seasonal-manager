@@ -281,7 +281,7 @@ d('API מול PostgreSQL', () => {
       expect(row.lines[0].status).toBe('arrived');
     });
 
-    it('רכישה שנוצרת כפעילה מקבלת סחורה מיד, והגעה חלקית נספרת ומסמנת את השורה כהגיע', async () => {
+    it('הגעה חלקית משאירה את היתרה בהמתנה עד שתגיע או שיסומן שלא תגיע', async () => {
       const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] });
       expect(res.status).toBe(201);
       const purchase = await res.json();
@@ -290,11 +290,38 @@ d('API מול PostgreSQL', () => {
       const arrived = await arrive(purchase.id, purchase.lines[0].id, 6);
       expect(arrived.status).toBe(201);
       expect((await arrived.json()).boxesCreated).toBe(6);
-      const line = await lineOf(purchase.id);
-      expect(line).toMatchObject({ status: 'arrived', arrivedBoxCount: 6, boxCount: 10 });
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'pending', arrivedBoxCount: 6, boxCount: 10 });
+      let list = await listPurchases(1);
+      expect(list.find((r: { id: number }) => r.id === purchase.id).status).toBe('active');
+      const tooMany = await arrive(purchase.id, purchase.lines[0].id, 5);
+      expect(tooMany.status).toBe(400);
+      expect((await tooMany.json()).message).toContain('נותרו 4 קרטונים');
+      expect((await arrive(purchase.id, purchase.lines[0].id, 4)).status).toBe(201);
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'arrived', arrivedBoxCount: 10 });
+      list = await listPurchases(1);
+      expect(list.find((r: { id: number }) => r.id === purchase.id).status).toBe('fulfilled');
+      expect((await arrive(purchase.id, purchase.lines[0].id, 1)).status).toBe(400);
+    });
+
+    it('סימון שהיתרה לא תגיע סוגר את השורה על הכמות שהגיעה ומשאיר אותה', async () => {
+      const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] });
+      const purchase = await res.json();
+      expect((await arrive(purchase.id, purchase.lines[0].id, 6)).status).toBe(201);
+      expect((await notArriving(purchase.id, purchase.lines[0].id)).status).toBe(204);
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'arrived', arrivedBoxCount: 6, boxCount: 10 });
       const list = await listPurchases(1);
       expect(list.find((r: { id: number }) => r.id === purchase.id).status).toBe('fulfilled');
       expect((await arrive(purchase.id, purchase.lines[0].id, 1)).status).toBe(400);
+    });
+
+    it('ביטול הגעה אחרי הגעה חלקית מחזיר את כל הכמות להמתנה', async () => {
+      const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] });
+      const purchase = await res.json();
+      expect((await arrive(purchase.id, purchase.lines[0].id, 6)).status).toBe(201);
+      expect((await arrive(purchase.id, purchase.lines[0].id, 2)).status).toBe(201);
+      const undo = await fetch(`${base}/purchases/${purchase.id}/lines/${purchase.lines[0].id}/undo-arrival`, { method: 'POST', headers: jsonHeaders });
+      expect(undo.status).toBe(204);
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'pending', arrivedBoxCount: 0 });
     });
 
     it('אי אפשר לסמן יותר קרטונים ממה שהוזמן', async () => {
@@ -537,3 +564,4 @@ d('API מול PostgreSQL', () => {
     });
   });
 });
+
