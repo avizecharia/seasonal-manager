@@ -1,8 +1,8 @@
-import { useId, useState } from 'react';
+import { ReactNode, useId, useState } from 'react';
 import { ComboBox } from '../ComboBox';
 import { FilterField, FilterOption, FilterValues } from './types';
 
-export function FilterBar<T>({ fields, values, onChange, onReset, active, shown, total }: {
+export function FilterBar<T>({ fields, values, onChange, onReset, active, shown, total, extra }: {
   fields: FilterField<T>[];
   values: FilterValues;
   onChange: (key: string, value: string) => void;
@@ -10,6 +10,7 @@ export function FilterBar<T>({ fields, values, onChange, onReset, active, shown,
   active: boolean;
   shown: number;
   total: number;
+  extra?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -63,6 +64,7 @@ export function FilterBar<T>({ fields, values, onChange, onReset, active, shown,
           </div>
         );
       })}
+      {extra}
       {active && open && (
         <div className="filter-summary">
           <span role="status">מוצגים {shown} מתוך {total}</span>
