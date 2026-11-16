@@ -1,5 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
-import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, PurchaseLineStatus, SaleMode, Species } from '@seasonal-manager/shared-types';
+import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, PurchaseLineStatus, SaleMode, SaleRow, Species } from '@seasonal-manager/shared-types';
 
 const num: ValueTransformer = {
   to: (v?: number | null) => v,
@@ -167,6 +167,19 @@ export class SaleEntity {
   @Column({ type: 'text', nullable: true }) notes?: string | null;
 }
 
+/** Immutable cancellation snapshot. No box FK: purchase arrival can later be undone without losing history. */
+@Entity('cancelled_order')
+export class CancelledOrderEntity {
+  @PrimaryGeneratedColumn() id!: number;
+  @Index() @Column() userId!: number;
+  @Column({ type: 'uuid' }) transactionId!: string;
+  @Column() seasonId!: number;
+  @Column() customerId!: number;
+  @Column({ type: 'timestamptz' }) cancelledAt!: Date;
+  @Column({ type: 'jsonb' }) rows!: SaleRow[];
+  @Column({ type: 'jsonb' }) originalRecords!: Record<string, unknown>[];
+}
+
 @Entity('payment')
 export class PaymentEntity {
   @Index() @Column({ type: 'int', nullable: true }) seasonId!: number | null;
@@ -202,5 +215,5 @@ export class ExpenseEntity {
 export const ALL_ENTITIES = [
   UserEntity,
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
-  BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
+  BoxEntity, CustomerEntity, SaleEntity, CancelledOrderEntity, PaymentEntity, ExpenseEntity,
 ];
