@@ -17,14 +17,14 @@ const orderFilters: FilterField<SaleGroupRow>[] = [
   { kind: 'date', key: 'createdAt', label: 'תאריך', date: (o) => o.createdAt.slice(0, 10) },
 ];
 
-const cancelPreview: DeletePreview = { action: 'delete', info: ['ההזמנה תימחק והקרטונים יחזרו למלאי.', 'תשלומים שרשמת ללקוח לא ישתנו.'] };
+const cancelPreview: DeletePreview = { action: 'delete', info: ['ההזמנה תישמר כמבוטלת והקרטונים יחזרו למלאי. החוב בגינה יבוטל.', 'תשלומים שרשמת ללקוח לא ישתנו.'] };
 
 const cancelCompletedPreview: DeletePreview = {
   action: 'delete',
   info: [
     'המכירה סומנה כבוצעה. הביטול מתאים רק אם הסחורה לא נמסרה בפועל.',
     'הקרטונים יחזרו למלאי והיתרה של הלקוח תקטן בסכום ההזמנה.',
-    'המכירה תוסר מרשימת ההזמנות (אין שמירה של היסטוריית ביטולים).',
+    'המכירה תישמר בהיסטוריה כמבוטלת, ללא השפעה על החוב והמלאי.',
     'תשלומים שרשמת ללקוח לא ישתנו.',
   ],
 };
@@ -70,4 +70,4 @@ export function OrdersPage({ season }: { season: Season }) {
       )}
     </section>
   );
-}
+                             }

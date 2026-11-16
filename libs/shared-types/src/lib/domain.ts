@@ -43,6 +43,7 @@ export enum SaleMode {
 export enum OrderStatus {
   Draft = 'draft',
   Active = 'active',
+  Cancelled = 'cancelled',
 }
 
 export enum PurchaseStatus {
@@ -292,6 +293,7 @@ export interface CreateSaleInput {
 }
 
 export interface SaleRow {
+  cancelledAt?: string;
   revision?: number;
   id: number;
   groupId: string;
@@ -317,6 +319,7 @@ export interface SaleGroupItem {
 }
 
 export interface SaleGroupRow {
+  cancelledAt?: string;
   revision?: number;
   groupId: string;
   /** Id of one sale row in the group, used for group-level actions such as notes. */
@@ -708,6 +711,7 @@ export interface BusinessBackupData {
   boxes: Box[];
   customers: Customer[];
   sales: Sale[];
+  cancelledOrders?: unknown[];
   payments: Payment[];
   expenses: ExpenseRow[];
 }
@@ -729,6 +733,7 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
       revision: row.revision,
       id: row.id,
       createdAt: row.createdAt,
+      cancelledAt: row.cancelledAt,
       customerName: row.customerName,
       mode: row.mode,
       status: row.status,

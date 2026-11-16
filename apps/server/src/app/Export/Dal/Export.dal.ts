@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { BoxEntity, CustomerEntity, ExpenseEntity, GoodsReceiptEntity, PaymentEntity, ProductCategoryEntity, ProductEntity, SaleEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
+import { BoxEntity, CancelledOrderEntity, CustomerEntity, ExpenseEntity, GoodsReceiptEntity, PaymentEntity, ProductCategoryEntity, ProductEntity, SaleEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 
 @Injectable()
@@ -32,8 +32,9 @@ export class ExportDal {
       this.sales.find(byUser),
       this.payments.find(byUser),
       this.expenses.find(byUser),
-    ]).then(([categories, seasons, suppliers, products, goodsReceipts, boxes, customers, sales, payments, expenses]) => ({
-      categories, seasons, suppliers, products, goodsReceipts, boxes, customers, sales, payments, expenses,
+      this.sales.manager.getRepository(CancelledOrderEntity).find(byUser),
+    ]).then(([categories, seasons, suppliers, products, goodsReceipts, boxes, customers, sales, payments, expenses, cancelledOrders]) => ({
+      categories, seasons, suppliers, products, goodsReceipts, boxes, customers, sales, payments, expenses, cancelledOrders,
     }));
   }
 }

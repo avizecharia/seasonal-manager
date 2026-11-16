@@ -1,5 +1,5 @@
 import { useParams } from 'react-router-dom';
-import { Season } from '@seasonal-manager/shared-types';
+import { OrderStatus, Season } from '@seasonal-manager/shared-types';
 import { useAsync } from '@seasonal-manager/client-utils';
 import { fetchSales } from '../../Transactions/Sale/Service/Sale.servise';
 import { formatDate } from '@seasonal-manager/client-utils';
@@ -15,6 +15,7 @@ export function OrderDocPage({ season }: { season: Season }) {
 
   const lines = sales.filter((s) => s.groupId === groupId);
   if (lines.length === 0) return <div className="status error">ההזמנה לא נמצאה</div>;
+  if (lines.some((line) => line.status === OrderStatus.Cancelled)) return <div className="status error">ההזמנה מבוטלת. לא ניתן להפיק קבלה.</div>;
   const total = lines.reduce((sum, l) => sum + l.lineTotal, 0);
 
   return (

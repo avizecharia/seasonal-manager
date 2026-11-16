@@ -18,6 +18,7 @@ interface OrderActions {
 /** The buttons an order can have in its current state; shared by the row and the details popup. */
 function OrderButtons({ order, actions, afterAction, stop }: { order: SaleGroupRow; actions: OrderActions; afterAction?: () => void; stop?: boolean }) {
   const status = orderGroupStatus(order);
+  if (status === 'cancelled') return null;
   const run = (fn: (id: number) => unknown) => async () => { await fn(order.id); afterAction?.(); };
   const buttons: ReactNode[] = [];
   if (status === 'draft') buttons.push(<ActionButton key="activate" className="secondary" stopPropagation={stop} action={run(actions.onActivate)} successMessage="ההזמנה הופעלה">הפעל</ActionButton>);
@@ -65,6 +66,8 @@ export function OrderTable({ orders, onChanged, season, ...actions }: { orders: 
                 <div className="row"><span>סוג</span><span>{SALE_MODE_LABELS[selected.mode]}</span></div>
                 <div className="row"><span>סטטוס</span><span>{ORDER_STATUS_LABELS[orderGroupStatus(selected)]}</span></div>
               </div>
+              {selected.cancelledAt && <p>בוטלה בתאריך {formatDate(selected.cancelledAt)}. הסכומים נשמרים להיסטוריה ואינם כלולים בחוב.</p>}
+              {selected.cancelledAt && selected.notes && <p>הערות: {selected.notes}</p>}
               <ul className="line-items">
                 {selected.items.map((item) => (
                   <li key={[item.productName, item.gradeLabel, item.unitPrice].join('|')}>
@@ -75,8 +78,8 @@ export function OrderTable({ orders, onChanged, season, ...actions }: { orders: 
               <p>סה"כ: <strong>{formatMoney(selected.total)}</strong></p>
             </>
           }
-          edit={season && orderGroupStatus(selected) !== 'completed' ? () => <OrderEditForm id={selected.id} season={season} onSaved={() => { onChanged?.(); close(); }} /> : undefined}
-          notes={{ value: selected.notes, save: (notes) => saveSaleNotes(selected.id, notes), onSaved: onChanged }}
+          edit={season && ['active', 'draft'].includes(orderGroupStatus(selected)) ? () => <OrderEditForm id={selected.id} season={season} onSaved={() => { onChanged?.(); close(); }} /> : undefined}
+          notes={orderGroupStatus(selected) === 'cancelled' ? undefined : { value: selected.notes, save: (notes) => saveSaleNotes(selected.id, notes), onSaved: onChanged }}
           actions={<OrderButtons order={selected} actions={{ ...actions, onCancelRequest: (o) => { close(); actions.onCancelRequest(o); } }} afterAction={close} />}
         />
       )}
