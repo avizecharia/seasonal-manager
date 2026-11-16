@@ -30,5 +30,5 @@ const daysUntil = (today: string, date: string) => Math.round((Date.parse(`${dat
 export const toDueChecks = (payments: PaymentEntity[], today: string): DueCheck[] =>
   payments
     .filter((p) => isPendingCheck(p) && daysUntil(today, p.dueDate as string) <= DUE_CHECK_ALERT_DAYS)
-    .map((p) => ({ id: p.id, customerName: p.customer?.name ?? '', amount: p.amount, dueDate: p.dueDate as string, daysLeft: daysUntil(today, p.dueDate as string) }))
+    .map((p) => ({ id: p.id, direction: p.direction, partyName: p.direction === PaymentDirection.ToSupplier ? p.supplier?.name ?? '' : p.customer?.name ?? '', customerName: p.customer?.name ?? '', amount: p.amount, dueDate: p.dueDate as string, daysLeft: daysUntil(today, p.dueDate as string) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
