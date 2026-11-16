@@ -444,6 +444,8 @@ export interface PurchaseLineRecord {
   arrivedBoxCount: number;
   status: PurchaseLineStatus;
   arrivedAt: string | null;
+  /** Date the user marked the remaining cartons as not arriving; null when never explicitly closed (including older rows). */
+  remainderClosedAt: string | null;
 }
 
 export const GOODS_TYPE_LABELS: Record<GoodsType, string> = {
@@ -735,5 +737,6 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
   }
   return [...groups.values()];
 }
+
 
 
