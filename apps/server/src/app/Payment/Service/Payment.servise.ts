@@ -31,7 +31,7 @@ export class PaymentService {
   }
 
   async dueChecks(): Promise<DueCheck[]> {
-    return toDueChecks(await this.dal.findCustomerPayments(), todayInIsrael());
+    return toDueChecks(await this.dal.findAllPayments(), todayInIsrael());
   }
 
   async createSupplierPayment(input: CreateSupplierPaymentInput): Promise<{ id: number }> {
@@ -42,7 +42,7 @@ export class PaymentService {
   }
 
   async redeem(id: number): Promise<void> {
-    const payment = ensureOwned(await this.dal.findCustomerPayment(id), 'התשלום לא נמצא');
+    const payment = ensureOwned(await this.dal.findAny(id), 'התשלום לא נמצא');
     if (payment.method !== PaymentMethod.Check || !payment.dueDate) throw new BadRequestException('רק צ׳ק דחוי אפשר לסמן כנפרע');
     if (payment.redeemedAt) throw new ConflictException('הצ׳ק כבר סומן כנפרע');
     await this.dal.markRedeemed(id, todayInIsrael());
@@ -58,4 +58,4 @@ export class PaymentService {
     ensureOwned(await this.dal.customerExists(input.customerId), 'הלקוח לא נמצא');
     return toPaymentRow(await this.dal.createFromCustomer(input), todayInIsrael());
   }
-}
+                                                                                                    }
