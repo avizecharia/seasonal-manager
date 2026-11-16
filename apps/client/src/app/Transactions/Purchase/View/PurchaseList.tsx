@@ -1,11 +1,11 @@
 import { PurchaseForm } from './PurchaseForm';
 import { Season } from '@seasonal-manager/shared-types';
-import { Fragment, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { ConfirmDialog, EntityDetailsFlow, messageOf } from '@seasonal-manager/client-utils';
+import { Column, DataTable, ConfirmDialog, EntityDetailsFlow, messageOf } from '@seasonal-manager/client-utils';
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
 import { usePurchases } from '../Control/Purchase.controll';
@@ -178,55 +178,18 @@ export function PurchaseList({ seasonId, actions, season }: { seasonId: number; 
   return (
     <>
       {message && !open && <div className="notice" role="status">{message}</div>}
-      <table className="table purchases-table">
-        <thead>
-          <tr><th>ספק</th><th>סוג</th><th>עלות</th><th>שורות</th><th>סטטוס</th><th>פעולות</th></tr>
-        </thead>
-        <tbody>
-          {purchases.map((p) => {
-            const resolved = p.lines.filter((l) => l.status !== PurchaseLineStatus.Pending).length;
-            return (
-              <Fragment key={p.id}>
-                <tr onClick={() => toggle(p)}>
-                  <td>{p.supplierName}</td>
-                  <td>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</td>
-                  <td>{purchaseCostLabel(p)}</td>
-                  <td>{p.lines.length ? `${resolved}/${p.lines.length}` : '-'}</td>
-                  <td>{PURCHASE_STATUS_LABELS[p.status]}</td>
-                  <td>
-                    <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); toggle(p); }}>פרטים ומעקב הגעה</button>
-                    {p.status === PurchaseStatus.Draft && (
-                      <button
-                        type="button"
-                        className="link"
-                        disabled={activating} onClick={(e) => { e.stopPropagation(); activate(p.id); }}
-                      >הפעל</button>
-                    )}
-                    {p.status === PurchaseStatus.Fulfilled && (
-                      <Link to={PURCHASE_DOC_PATH(seasonId, p.id)} className="link" onClick={(e) => e.stopPropagation()}>הפק קבלה</Link>
-                    )}
-                  </td>
-                </tr>
-              </Fragment>
-            );
-          })}
-          {purchases.length === 0 && <tr><td colSpan={6}>אין רכישות בעונה הזו</td></tr>}
-        </tbody>
-      </table>
-      <div className="cards purchase-cards">
-        {purchases.map((p) => (
-          <article className="card" key={p.id} onClick={() => toggle(p)}>
-            <div className="top"><strong>{p.supplierName}</strong><span className="badge">{PURCHASE_STATUS_LABELS[p.status]}</span></div>
-            <div className="row"><span>סוג</span><span>{p.type === GoodsType.Regular ? 'קנייה רגילה' : 'קונסיגנציה'}</span></div>
-            <div className="row"><span>עלות</span><span>{purchaseCostLabel(p)}</span></div>
-            <div className="row"><span>מוצרים שטופלו</span><span>{p.lines.filter((l) => l.status !== PurchaseLineStatus.Pending).length}/{p.lines.length}</span></div>
-            <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); toggle(p); }}>פרטים ומעקב הגעה</button>
-            {p.status === PurchaseStatus.Draft && <button type="button" className="secondary" disabled={activating} onClick={(e) => { e.stopPropagation(); activate(p.id); }}>הפעל</button>}
-            {p.status === PurchaseStatus.Fulfilled && <Link to={PURCHASE_DOC_PATH(seasonId, p.id)} className="purchase-doc-link" onClick={(e) => e.stopPropagation()}>הפק קבלה</Link>}
-          </article>
-        ))}
-        {purchases.length === 0 && <div className="status">אין רכישות בעונה הזו</div>}
-      </div>
+      <DataTable rows={purchases} rowKey={(p) => p.id} emptyText="אין רכישות בעונה הזו" onRowClick={toggle} columns={[
+        {key:'supplier',header:'ספק',primary:true,render:(p)=>p.supplierName},
+        {key:'type',header:'סוג',render:(p)=>p.type===GoodsType.Regular?'קנייה רגילה':'קונסיגנציה'},
+        {key:'cost',header:'עלות',render:purchaseCostLabel},
+        {key:'lines',header:'מוצרים שטופלו',render:(p)=>`${p.lines.filter(l=>l.status!==PurchaseLineStatus.Pending).length}/${p.lines.length}`},
+        {key:'status',header:'סטטוס',badge:true,render:(p)=><span className="badge">{PURCHASE_STATUS_LABELS[p.status]}</span>},
+        {key:'actions',header:'פעולות',render:(p)=><>
+          <button type="button" className="secondary" aria-haspopup="dialog" onClick={(e)=>{e.stopPropagation();toggle(p);}}>פרטים ומעקב הגעה</button>
+          {p.status===PurchaseStatus.Draft&&<button type="button" className="link" disabled={activating} onClick={(e)=>{e.stopPropagation();activate(p.id);}}>הפעל</button>}
+          {p.status===PurchaseStatus.Fulfilled&&<Link to={PURCHASE_DOC_PATH(seasonId,p.id)} className="purchase-doc-link" onClick={(e)=>e.stopPropagation()}>הפק קבלה</Link>}
+        </>},
+      ] satisfies Column<PurchaseRecord>[]} />
       {open && (
         <EntityDetailsFlow
           title={`פרטים ומעקב הגעה - ${open.supplierName}`}
@@ -264,4 +227,4 @@ export function PurchaseList({ seasonId, actions, season }: { seasonId: number; 
       )}
     </>
   );
-}
+                }
