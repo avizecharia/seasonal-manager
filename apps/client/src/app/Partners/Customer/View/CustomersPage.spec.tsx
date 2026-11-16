@@ -25,4 +25,14 @@ describe('CustomersPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('status').textContent).toContain('הלקוח נשמר בהצלחה');
   });
+
+  it('כרטיס הלקוח ברשימה לא מציג סכומים', async () => {
+    mockFetch(() => new Response('{}'));
+    render(<CustomersPage season={season} />);
+    expect((await screen.findAllByText('לקוח בדיקה')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('יתרה')).toBeNull();
+    expect(screen.queryByText("צ'קים שטרם נפרעו")).toBeNull();
+    expect(screen.queryByText(/500/)).toBeNull();
+  });
 });
+
