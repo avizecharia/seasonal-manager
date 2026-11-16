@@ -67,8 +67,10 @@ export function SaleForm({ season, onSaved, edit }: { season: Season; onSaved: (
             onSelect={(g) => form.setLine(i, { groupKey: g.key })}
             onClear={() => form.setLine(i, { groupKey: '' })}
           />
-          <input aria-label={`כמות קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={line.quantity} onChange={(e) => form.setLine(i, { quantity: e.target.value })} />
-          <input aria-label={`מחיר ליחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="מחיר (אם שונה)" value={line.overridePrice} onChange={(e) => form.setLine(i, { overridePrice: e.target.value })} />
+          <label className="cost-field"><span className="cost-label">מספר קרטונים</span>
+          <input aria-label={`כמות קרטונים בשורה ${i + 1}`} inputMode="numeric" placeholder="קרטונים" value={line.quantity} onChange={(e) => form.setLine(i, { quantity: e.target.value })} /></label>
+          <label className="cost-field"><span className="cost-label">מחיר ליחידה (₪)</span>
+          <input aria-label={`מחיר ליחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="מחיר (אם שונה)" value={line.overridePrice} onChange={(e) => form.setLine(i, { overridePrice: e.target.value })} /></label>
           {lastCostOf(line, groups) != null && <span className="line-help">עלות אחרונה: {formatMoney(lastCostOf(line, groups) as number)}</span>}
           {lines.length > 1 && <button type="button" className="link icon-action" aria-label="הסר" title="הסר" onClick={() => form.removeLine(i)}><TrashIcon /></button>}
         </div>
