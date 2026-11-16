@@ -1,4 +1,4 @@
-import { SupplierSettlement } from '@seasonal-manager/shared-types';
+import { PaymentMethod, SupplierSettlement } from '@seasonal-manager/shared-types';
 import { PaymentSeasonPicker } from '../../../Payment/View/PaymentSeasonPicker';
 import { ComboBox } from '@seasonal-manager/client-utils';
 import { PAYMENT_METHODS } from '../../../Payment/Helpers/Payment.helpers';
@@ -35,6 +35,12 @@ export function SupplierPaymentForm({ suppliers, onCreated, supplierId }: { supp
       <label>תאריך תשלום
         <input type="date" value={values.paidAt} onChange={(e) => setField('paidAt', e.target.value)} />
       </label>
+      {values.method === PaymentMethod.Check && <label className="inline">
+        <input type="checkbox" checked={values.deferredCheck} onChange={(e) => setField('deferredCheck', e.target.checked)} /> צ'ק דחוי (עם תאריך פירעון עתידי)
+      </label>}
+      {values.method === PaymentMethod.Check && values.deferredCheck && <label>תאריך פירעון
+        <input type="date" value={values.dueDate} onChange={(e) => setField('dueDate', e.target.value)} />
+      </label>}
       {errors.length > 0 && <ul className="errors" role="alert">{errors.map((message) => <li key={message}>{message}</li>)}</ul>}
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'שמור תשלום לספק'}</button>
     </form>
