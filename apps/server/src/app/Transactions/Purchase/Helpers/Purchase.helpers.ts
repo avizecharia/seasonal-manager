@@ -28,6 +28,7 @@ export function toPurchaseLineRecord(l: PurchaseLineEntity): PurchaseLineRecord 
     arrivedBoxCount: l.arrivedBoxCount,
     status: l.status,
     arrivedAt: l.arrivedAt ?? null,
+    remainderClosedAt: l.remainderClosedAt ?? null,
   };
 }
 
@@ -47,3 +48,4 @@ export function toPurchaseRecord(p: PurchaseEntity): PurchaseRecord {
     notes: p.notes ?? null,
   };
 }
+
