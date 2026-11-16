@@ -59,7 +59,7 @@ describe('PurchaseList', () => {
     const actions = { purchases: [purchase({ status: PurchaseStatus.Fulfilled, fulfilledAt: '2026-09-21' }, lines)], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
     render_list(actions);
     fireEvent.click((await screen.findAllByText('ספק א'))[0]);
-    expect((await screen.findAllByText('הגיע (6/10)'))[0]).toBeTruthy();
+    expect((await screen.findAllByText('הגיע (6/10) - השאר לא יגיע'))[0]).toBeTruthy();
     expect(screen.getAllByText('לא יגיע').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('כמות שהגיעה עבור אתרוג')).toBeNull();
     expect(screen.getAllByText('הפק קבלה')[0].closest('a')?.getAttribute('href')).toBe('/season/1/purchases/7/doc');
@@ -87,5 +87,23 @@ describe('PurchaseList', () => {
     fireEvent.click((await screen.findAllByText('הגיע'))[0]);
     expect((await screen.findAllByText(/אי אפשר לסמן שהגיעו יותר/))[0]).toBeTruthy();
   });
+
+  it('הגעה חלקית: מציג כמה ממתינים, ברירת המחדל היא היתרה, ואפשר לסגור את השאר', async () => {
+    const actions = {
+      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' }, [line({ arrivedBoxCount: 6, arrivedAt: '2026-09-20' })])], error: null, reload: vi.fn(),
+      activate: vi.fn(), arriveLine: vi.fn(async () => ({ boxesCreated: 4 })), markNotArriving: vi.fn(async () => undefined), addLine: vi.fn(), removeLine: vi.fn(),
+    };
+    render_list(actions);
+    fireEvent.click(screen.getAllByText('ספק א')[0]);
+    expect((await screen.findAllByText('הגיעו 6/10, ממתינים 4'))[0]).toBeTruthy();
+    const qty = (await screen.findAllByLabelText('כמות שהגיעה עבור אתרוג'))[0] as HTMLInputElement;
+    expect(qty.value).toBe('4');
+    fireEvent.click(screen.getAllByText('הגיע')[0]);
+    await waitFor(() => expect(actions.arriveLine).toHaveBeenCalledWith(7, 11, 4));
+    fireEvent.click(screen.getAllByText('השאר לא יגיע')[0]);
+    await waitFor(() => expect(actions.markNotArriving).toHaveBeenCalledWith(7, 11));
+    expect(screen.getAllByText('בטל הגעה').length).toBeGreaterThan(0);
+  });
 });
+
 
