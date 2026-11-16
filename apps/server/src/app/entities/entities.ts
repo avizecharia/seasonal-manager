@@ -98,6 +98,8 @@ export class PurchaseLineEntity {
   @Column({ default: 0 }) arrivedBoxCount!: number;
   @Column({ type: 'varchar', default: PurchaseLineStatus.Pending }) status!: PurchaseLineStatus;
   @Column({ type: 'date', nullable: true }) arrivedAt?: string | null;
+  /** Set only when the user explicitly marked the not-yet-arrived remainder as "won't arrive". NULL on older rows: whether the rest was cancelled was never recorded. */
+  @Column({ type: 'date', nullable: true }) remainderClosedAt?: string | null;
 }
 
 @Entity('goods_receipt')
@@ -197,3 +199,4 @@ export const ALL_ENTITIES = [
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, PaymentEntity, ExpenseEntity,
 ];
+
