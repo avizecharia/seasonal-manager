@@ -212,6 +212,15 @@ d('API מול PostgreSQL', () => {
       const second = record.lines.find((l: { productId: number }) => l.productId === 2);
       expect((await fetch(`${base}/purchases/${created.id}/lines/${first.id}/arrive`, { method: 'POST', headers: json, body: JSON.stringify({ boxCount: 6 }) })).status).toBe(201);
       expect((await fetch(`${base}/purchases/${created.id}/lines/${second.id}/not-arriving`, { method: 'POST' })).status).toBe(204);
+      const midway = await settlement('משה כהן - מושב');
+      expect(midway.owedAmount - before.owedAmount).toBe(90);
+      // 6 of 10 arrived: the remaining 4 stay pending until they arrive or are marked as not arriving, and no debt is added for them.
+      const stillOpen = (await (await fetch(`${base}/purchases?seasonId=1`)).json()).find((p: { id: number }) => p.id === created.id);
+      expect(stillOpen.status).toBe('active');
+      expect((await fetch(`${base}/purchases/${created.id}/lines/${first.id}/not-arriving`, { method: 'POST' })).status).toBe(204);
+      const closed = (await (await fetch(`${base}/purchases?seasonId=1`)).json()).find((p: { id: number }) => p.id === created.id);
+      expect(closed.status).toBe('fulfilled');
+      expect(closed.lines.find((l: { id: number }) => l.id === first.id)).toMatchObject({ status: 'arrived', arrivedBoxCount: 6 });
       const after = await settlement('משה כהן - מושב');
       expect(after.owedAmount - before.owedAmount).toBe(90);
       expect(after.balance - before.balance).toBe(90);
