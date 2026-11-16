@@ -42,6 +42,7 @@ export function toAvailabilityRows(boxes: BoxEntity[], soldBoxIds: Set<number>, 
 function toInventoryRow(box: BoxEntity, costByProduct?: Map<number, number>): InventoryRow {
   return {
     boxId: box.id,
+    productId: box.productId,
     productName: box.product.name,
     gradeLabel: box.product.grade ? gradeLabel(box.product.grade) : undefined,
     speciesLabel: box.product.species ? speciesLabel(box.product.species) : undefined,
