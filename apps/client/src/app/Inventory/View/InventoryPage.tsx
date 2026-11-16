@@ -1,16 +1,22 @@
 import { useState } from 'react';
-import { Filterable, FilterField } from '@seasonal-manager/client-utils';
+import { Filterable, FilterField, optionsFromRows } from '@seasonal-manager/client-utils';
 import { InventoryRow, ProductAvailabilityRow, Season } from '@seasonal-manager/shared-types';
 import { InventoryView } from './InventoryTable';
 import { AvailabilityView } from './AvailabilityTable';
 import { useAvailability, useInventory } from '../Control/Inventory.controll';
 
 const inventoryFilters: FilterField<InventoryRow>[] = [
-  { kind: 'text', key: 'product', label: 'מוצר', placeholder: 'שם מוצר או ספק...', text: (r) => `${r.productName} ${r.supplierName}` },
+  { kind: 'text', key: 'product', label: 'מוצר', placeholder: 'שם מוצר...', text: (r) => r.productName },
+  { kind: 'select', key: 'supplier', label: 'ספק', allLabel: 'הכל', options: optionsFromRows((r: InventoryRow) => r.supplierName), value: (r) => r.supplierName },
+  { kind: 'select', key: 'grade', label: 'דרגה', allLabel: 'הכל', options: optionsFromRows((r: InventoryRow) => r.gradeLabel ?? ''), value: (r) => r.gradeLabel ?? '' },
+  { kind: 'select', key: 'category', label: 'קטגוריה', allLabel: 'הכל', options: optionsFromRows((r: InventoryRow) => r.speciesLabel ?? ''), value: (r) => r.speciesLabel ?? '' },
 ];
 
 const availabilityFilters: FilterField<ProductAvailabilityRow>[] = [
   { kind: 'text', key: 'product', label: 'מוצר', placeholder: 'שם מוצר...', text: (r) => r.productName },
+  { kind: 'select', key: 'supplier', label: 'ספק', allLabel: 'הכל', options: optionsFromRows((r: ProductAvailabilityRow) => r.supplierName ?? ''), value: (r) => r.supplierName ?? '' },
+  { kind: 'select', key: 'grade', label: 'דרגה', allLabel: 'הכל', options: optionsFromRows((r: ProductAvailabilityRow) => r.gradeLabel ?? ''), value: (r) => r.gradeLabel ?? '' },
+  { kind: 'select', key: 'category', label: 'קטגוריה', allLabel: 'הכל', options: optionsFromRows((r: ProductAvailabilityRow) => r.speciesLabel ?? ''), value: (r) => r.speciesLabel ?? '' },
 ];
 
 export function InventoryPage({ season }: { season: Season }) {
