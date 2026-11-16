@@ -384,6 +384,7 @@ export interface Payment {
 
 export interface InventoryRow {
   boxId: number;
+  productId?: number;
   productName: string;
   gradeLabel?: string;
   speciesLabel?: string;
