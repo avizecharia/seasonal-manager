@@ -244,22 +244,44 @@ d('API מול PostgreSQL', () => {
       const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'אתרוג זמינות', carryOver: false, grade: 'a', basePrice: 80 }) })).json()).id;
       await mkArrived(1, supplierId, 'regular', { unitCost: 40 }, { productId, boxCount: 3, itemsPerBox: 10 });
       const row = () => availability().then((rows: { productName: string }[]) => rows.find((r) => r.productName === 'אתרוג זמינות'));
-      expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 30, reserved: 0, available: 30 });
+      expect(await row()).toMatchObject({ productId, productName: 'אתרוג זמינות', supplierName: 'משה כהן - מושב', gradeLabel: 'א', physical: 30, reserved: 0, available: 30 });
 
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח זמינות' }) })).json()).id;
       const box = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).find((r: { productName: string }) => r.productName === 'אתרוג זמינות');
       const sale = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: box.boxId }] }) });
       expect(sale.status).toBe(201);
-      expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 30, reserved: 10, available: 20 });
+      expect(await row()).toMatchObject({ productId, productName: 'אתרוג זמינות', supplierName: 'משה כהן - מושב', gradeLabel: 'א', physical: 30, reserved: 10, available: 20 });
 
       const order = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
       expect((await fetch(`${base}/sales/${order.id}`, { method: 'DELETE' })).status).toBe(204);
-      expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 30, reserved: 0, available: 30 });
+      expect(await row()).toMatchObject({ productId, productName: 'אתרוג זמינות', supplierName: 'משה כהן - מושב', gradeLabel: 'א', physical: 30, reserved: 0, available: 30 });
 
       await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: box.boxId }] }) });
       const order2 = (await (await fetch(`${base}/sales?seasonId=1`)).json()).reduce((a: { id: number }, b: { id: number }) => (b.id > a.id ? b : a));
       expect((await fetch(`${base}/sales/${order2.id}/pickup`, { method: 'PATCH' })).status).toBe(204);
-      expect(await row()).toEqual({ productName: 'אתרוג זמינות', physical: 20, reserved: 0, available: 20 });
+      expect(await row()).toMatchObject({ productId, productName: 'אתרוג זמינות', supplierName: 'משה כהן - מושב', gradeLabel: 'א', physical: 20, reserved: 0, available: 20 });
+    });
+
+    it('שורת זמינות נושאת מוצר/ספק/דרגה/קטגוריה, מוצרים באותו שם מופרדים, ומוצר שמור במלואו שומר על הספק', async () => {
+      const supplierB = (await (await fetch(`${base}/suppliers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'ספק זמינות נוסף' }) })).json()).id;
+      const mk = async (supplierId: number, grade: string, species: string | null, boxCount: number, itemsPerBox: number) => {
+        const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'תפוח זמינות', carryOver: false, grade, ...(species ? { species } : {}), basePrice: 50 }) })).json()).id;
+        await mkArrived(1, supplierId, 'regular', { unitCost: 30 }, { productId, boxCount, itemsPerBox });
+        return productId;
+      };
+      const pA = await mk(1, 'a', null, 2, 10);
+      const pB = await mk(supplierB, 'b', 'הדר', 1, 5);
+      const byId = async (id: number) => (await availability()).find((r: { productId?: number }) => r.productId === id);
+
+      expect(await byId(pA)).toMatchObject({ productId: pA, productName: 'תפוח זמינות', supplierName: 'משה כהן - מושב', gradeLabel: 'א', physical: 20, reserved: 0, available: 20 });
+      expect(await byId(pB)).toMatchObject({ productId: pB, productName: 'תפוח זמינות', supplierName: 'ספק זמינות נוסף', gradeLabel: 'ב', speciesLabel: 'הדר', physical: 5, reserved: 0, available: 5 });
+
+      const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח שמירה' }) })).json()).id;
+      const boxB = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).find((r: { productId?: number; supplierName?: string }) => r.productId === pB && r.supplierName === 'ספק זמינות נוסף');
+      const sale = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: boxB.boxId }] }) });
+      expect(sale.status).toBe(201);
+      expect(await byId(pB)).toMatchObject({ productId: pB, productName: 'תפוח זמינות', supplierName: 'ספק זמינות נוסף', gradeLabel: 'ב', speciesLabel: 'הדר', physical: 5, reserved: 5, available: 0 });
+      expect(await byId(pA)).toMatchObject({ productId: pA, physical: 20, reserved: 0, available: 20 });
     });
   });
 
@@ -315,13 +337,13 @@ d('API מול PostgreSQL', () => {
       const supplierId = 1;
       const productId = (await (await fetch(`${base}/products`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, name: 'לולב מחזור', carryOver: false, grade: 'a', basePrice: 50 }) })).json()).id;
       await mkArrived(1, supplierId, 'regular', { unitCost: 20 }, { productId, boxCount: 2, itemsPerBox: 10 });
-      expect(await row()).toEqual({ productName: 'לולב מחזור', physical: 20, reserved: 0, available: 20 });
+      expect(await row()).toMatchObject({ productId, productName: 'לולב מחזור', supplierName: 'משה כהן - מושב', gradeLabel: 'א', physical: 20, reserved: 0, available: 20 });
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח מחזור' }) })).json()).id;
       const boxes = (await (await fetch(`${base}/inventory?seasonId=1`)).json()).filter((r: { productName: string }) => r.productName === 'לולב מחזור');
 
       const draft = await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', status: 'draft', lines: [{ boxId: boxes[0].boxId }] }) });
       expect(draft.status).toBe(201);
-      expect(await row()).toEqual({ productName: 'לולב מחזור', physical: 20, reserved: 0, available: 20 });
+      expect(await row()).toMatchObject({ productId, productName: 'לולב מחזור', supplierName: 'משה כהן - מושב', gradeLabel: 'א', physical: 20, reserved: 0, available: 20 });
       const draftRow = (await sales()).find((s: { customerName: string }) => s.customerName === 'לקוח מחזור');
       expect(draftRow).toMatchObject({ mode: 'pre_order', status: 'draft' });
       const groups = await (await fetch(`${base}/sales/groups?seasonId=1`)).json();
@@ -337,7 +359,7 @@ d('API מול PostgreSQL', () => {
       expect(draft2.status).toBe(201);
       const draft2Row = await lastOrder();
       expect((await fetch(`${base}/sales/${draft2Row.id}/activate`, { method: 'PATCH' })).status).toBe(204);
-      expect(await row()).toEqual({ productName: 'לולב מחזור', physical: 10, reserved: 10, available: 0 });
+      expect(await row()).toMatchObject({ productId, productName: 'לולב מחזור', supplierName: 'משה כהן - מושב', gradeLabel: 'א', physical: 10, reserved: 10, available: 0 });
       expect((await fetch(`${base}/sales/${draft2Row.id}/pickup`, { method: 'PATCH' })).status).toBe(204);
       expect(await row()).toBeUndefined();
     });
