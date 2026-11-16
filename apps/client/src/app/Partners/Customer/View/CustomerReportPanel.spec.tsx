@@ -26,6 +26,7 @@ describe('דו"ח לקוח', () => {
     const urls: string[] = [];
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
       urls.push(String(url));
+      if (String(url).includes('/account')) return new Response(JSON.stringify({ customerId: 4, ordersTotal: 70, paid: 40, balance: 30, pendingChecks: 0, season: { waitingDeliveryTotal: 0, deliveredTotal: 70, total: 70 } }));
       return new Response(JSON.stringify(String(url).includes('last-season') ? report : [{ id: 4, name: 'דוד', balance: 30, pendingChecks: 0 }]));
     }) as unknown as typeof fetch;
     render(<CustomersPage season={season} />);
@@ -36,4 +37,5 @@ describe('דו"ח לקוח', () => {
     expect(urls).toContain('/api/customers/4/last-season-report?seasonId=1');
   });
 });
+
 
