@@ -204,6 +204,19 @@ export interface CustomerWithBalance extends Customer {
   pendingChecks: number;
 }
 
+/** Customer standing: the all-seasons account (same source as the old card balance) plus the selected season's order picture. */
+export interface CustomerAccount {
+  customerId: number;
+  /** All non-draft orders of every season, delivered or still waiting. */
+  ordersTotal: number;
+  /** Cleared payments only; checks not yet cashed are in pendingChecks. */
+  paid: number;
+  /** ordersTotal - paid. Positive = still owed by the customer, negative = credit. */
+  balance: number;
+  pendingChecks: number;
+  season: { waitingDeliveryTotal: number; deliveredTotal: number; total: number };
+}
+
 export interface CustomerSeasonReport {
   customerId: number;
   customerName: string;
@@ -722,4 +735,5 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
   }
   return [...groups.values()];
 }
+
 
