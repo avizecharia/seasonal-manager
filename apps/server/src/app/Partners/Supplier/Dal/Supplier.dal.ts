@@ -73,7 +73,7 @@ export class SupplierDal {
         m.count(PaymentEntity, { where: { supplierId: id, userId: currentUserId() } }),
       ]);
       if (products + receipts + purchases + payments > 0) {
-        await m.update(SupplierEntity, { id, userId: currentUserId() }, { archivedAt: new Date() });
+        await m.update(SupplierEntity, { id, userId: currentUserId() }, { archivedAt: Date.now() });
         return { archived: true };
       }
       await m.delete(SupplierEntity, { id, userId: currentUserId() });
@@ -121,5 +121,4 @@ export class SupplierDal {
     return rows.map((r) => ({ supplierId: Number(r.supplierId), total: Number(r.total) }));
   }
 }
-
 
