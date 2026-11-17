@@ -122,29 +122,46 @@ const securityEnv = (): { url: string; key: string } => {
   return { url, key };
 };
 
-const INTROSPECT_TIMEOUT_MS = 2500;
+/* Cold-start recovery: the security function can take several seconds to boot after idle
+   (measured ~5s, ~10s worst observed) while the warm p99 is <1s. One bounded retry rides out
+   a cold boot; the worst case stays ~17s, inside the platform's observed execution ceiling. */
+const SECURITY_TIMEOUT_MS = 8000;
+const SECURITY_RETRY_DELAY_MS = 1000;
 
-async function securityFetch(path: string, init: { method?: 'GET' | 'POST'; body?: unknown; token?: string; internal?: boolean }): Promise<Response> {
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** `retryOnTimeout` is allowed only where a repeated call after an unknown-outcome attempt is
+    provably safe: introspect is a read, and exchange converges through the auth write lock +
+    recorded legacy row (a completed-but-unseen first attempt replays as 'reused'). Browser
+    passthrough calls (signup/login/logout) never retry server-side: a 503 there can follow a
+    committed write, and the client surfaces the honest unavailable message instead. */
+async function securityFetch(path: string, init: { method?: 'GET' | 'POST'; body?: unknown; token?: string; internal?: boolean; retryOnTimeout?: boolean }): Promise<Response> {
   const { url, key } = securityEnv();
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), INTROSPECT_TIMEOUT_MS);
-  try {
-    return await fetch(`${url}${path}`, {
-      method: init.method ?? 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(init.internal ? { 'x-internal-key': key } : {}),
-        ...(init.token ? { 'x-session-token': init.token } : {}),
-      },
-      ...((init.method ?? 'POST') === 'POST' ? { body: init.body === undefined ? '{}' : JSON.stringify(init.body) } : {}),
-      signal: ctrl.signal,
-    });
-  } catch (e) {
-    if (e instanceof SecurityUnavailableError) throw e;
-    throw new SecurityUnavailableError(e instanceof Error ? e.name : 'security request failed');
-  } finally {
-    clearTimeout(timer);
+  const attempts = init.retryOnTimeout ? 2 : 1;
+  let lastError: unknown;
+  for (let i = 0; i < attempts; i++) {
+    if (i > 0) await sleep(SECURITY_RETRY_DELAY_MS);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), SECURITY_TIMEOUT_MS);
+    try {
+      return await fetch(`${url}${path}`, {
+        method: init.method ?? 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(init.internal ? { 'x-internal-key': key } : {}),
+          ...(init.token ? { 'x-session-token': init.token } : {}),
+        },
+        ...((init.method ?? 'POST') === 'POST' ? { body: init.body === undefined ? '{}' : JSON.stringify(init.body) } : {}),
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      // fetch rejects only when no HTTP response arrived (abort/network): the only retryable case.
+      lastError = e;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw new SecurityUnavailableError(lastError instanceof Error ? lastError.name : 'security request failed');
 }
 
 /** Returns the verified identity, or null when the token is unknown/revoked/expired. Throws SecurityUnavailableError when the answer is unknown. */
@@ -152,7 +169,7 @@ export const MAX_TOKEN_LENGTH = 512;
 
 export async function introspectRemote(token: string): Promise<{ userId: number; email: string } | null> {
   if (token.length > MAX_TOKEN_LENGTH) return null;
-  const res = await securityFetch('/api/internal/introspect', { body: { token }, internal: true });
+  const res = await securityFetch('/api/internal/introspect', { body: { token }, internal: true, retryOnTimeout: true });
   if (res.status === 401) return null;
   if (!res.ok) throw new SecurityUnavailableError(`introspect status ${res.status}`);
   const data = (await res.json()) as { userId?: number; email?: string };
@@ -166,7 +183,7 @@ export type ExchangeResult = { kind: 'minted'; token: string; email: string } | 
 
 export async function exchangeLegacySession(userId: number, legacyToken: string): Promise<ExchangeResult> {
   const legacyTokenHash = createHash('sha256').update(legacyToken).digest('hex');
-  const res = await securityFetch('/api/internal/exchange', { body: { userId, legacyTokenHash }, internal: true });
+  const res = await securityFetch('/api/internal/exchange', { body: { userId, legacyTokenHash }, internal: true, retryOnTimeout: true });
   if (res.status === 404 || res.status === 401) return { kind: 'dead' }; // unknown user / closed or replayed legacy token
   if (!res.ok) throw new SecurityUnavailableError(`exchange status ${res.status}`);
   const data = (await res.json()) as { token?: string; reused?: boolean; user?: { email?: string } };
@@ -206,3 +223,4 @@ export async function ensureLocalUserRow(dataSource: DataSource, userId: number,
     }
   }
        }
+
