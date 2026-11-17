@@ -2,3 +2,4 @@ export * from './lib/domain';
 export * from './lib/schemas';
 
 export * from './lib/grouping';
+export * from './lib/assistant';
