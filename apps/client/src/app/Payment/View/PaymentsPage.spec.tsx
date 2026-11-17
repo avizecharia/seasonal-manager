@@ -4,8 +4,8 @@ import { PaymentsPage } from './PaymentsPage';
 
 const customers = [{ id: 4, name: 'לקוח בדיקה', balance: 500, pendingChecks: 0 }];
 const existing = [
-  { id: 1, customerId: 4, customerName: 'לקוח בדיקה', direction: 'from_customer', partyName: 'לקוח בדיקה', method: 'check', amount: 200, paidAt: '2026-11-01', dueDate: '2099-01-01', pending: true, dueReached: false },
-  { id: 2, customerId: 4, customerName: 'לקוח בדיקה', direction: 'from_customer', partyName: 'לקוח בדיקה', method: 'cash', amount: 50, paidAt: '2026-11-02', pending: false, dueReached: false },
+  { id: 1, customerId: 4, customerName: 'לקוח בדיקה', direction: 'from_customer', partyName: 'לקוח בדיקה', method: 'check', amount: 200, paidAt: Date.parse('2026-11-01T00:00:00Z'), dueDate: Date.parse('2099-01-01T00:00:00Z'), pending: true, dueReached: false },
+  { id: 2, customerId: 4, customerName: 'לקוח בדיקה', direction: 'from_customer', partyName: 'לקוח בדיקה', method: 'cash', amount: 50, paidAt: Date.parse('2026-11-02T00:00:00Z'), pending: false, dueReached: false },
 ];
 
 function mockFetch(post: (body: unknown) => Response) {
@@ -98,7 +98,7 @@ describe('PaymentsPage', () => {
     fireEvent.change(screen.getByLabelText('תאריך קבלה'), { target: { value: '2026-11-11' } });
     fireEvent.click(screen.getByText('שמור תשלום'));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ seasonId: 1, customerId: 4, method: 'cash', amount: 300, paidAt: '2026-11-11' });
+    expect(sent[0]).toEqual({ seasonId: 1, customerId: 4, method: 'cash', amount: 300, paidAt: Date.parse('2026-11-11T00:00:00Z') });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await openForm();
     await pickCustomer();
@@ -108,7 +108,7 @@ describe('PaymentsPage', () => {
     fireEvent.change(screen.getByLabelText('תאריך פירעון'), { target: { value: '2026-12-31' } });
     fireEvent.click(screen.getByText('שמור תשלום'));
     await waitFor(() => expect(sent).toHaveLength(2));
-    expect(sent[1]).toMatchObject({ customerId: 4, method: 'check', amount: 120, dueDate: '2026-12-31' });
+    expect(sent[1]).toMatchObject({ customerId: 4, method: 'check', amount: 120, dueDate: Date.parse('2026-12-31T00:00:00Z') });
   });
 
   it('תיבת הצ׳ק דחוי מוצגת רק באמצעי צ׳ק, והעברה בנקאית נשלחת בלי תאריך פירעון', async () => {
