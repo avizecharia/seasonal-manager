@@ -1,5 +1,5 @@
 import { ProductAvailabilityRow, SeasonSummary } from '@seasonal-manager/shared-types';
-import { COMPOSE_SCHEMA, COMPOSE_SYSTEM_PROMPT, FALLBACK_TEXT, FETCH_FAILED_TEXT, REFS, formatNumber, parseCompose, providerText, renderInventory, renderSummary } from '../Assistant/Helpers/Assistant.compose';
+import { COMPOSE_SCHEMA, COMPOSE_SYSTEM_PROMPT, FALLBACK_TEXT, FETCH_FAILED_TEXT, REFS, REFUSAL_OTHER, REFUSAL_SUPPLIER_PRICE, formatNumber, parseCompose, providerText, renderInventory, renderSummary } from '../Assistant/Helpers/Assistant.compose';
 import { CallCap, Reservation, TokenLedger } from '../Assistant/Helpers/Assistant.ledger';
 import { INVENTORY_MAX_ROWS, INVENTORY_TEXT_MAX, SEASON_SUMMARY_FIELDS, cleanLabel, pickSummary, prepareInventory } from '../Assistant/Helpers/Assistant.tools';
 import { COMPOSE_HISTORY, GroqAssistantEngine, readGroqConfig } from '../Assistant/Helpers/GroqAssistant.engine';
@@ -40,7 +40,8 @@ function setup(content: unknown, opts: { summary?: unknown; inventory?: unknown;
   return { ledger, fetchMock, sum, inv, engine };
 }
 const bodyOf = (m: jest.Mock) => JSON.parse((m.mock.calls[0] as unknown as [string, { body: string }])[1].body);
-const ok = (lead: string, refs: string[], tail = '') => ({ lead, refs, tail });
+const ok = (lead: string, refs: string[], tail = '', extra: Record<string, unknown> = {}) => ({ intent: 'show_data', lead, refs, product_query: '', tail, ...extra });
+const chat = (lead: string, tail = '') => ({ intent: 'chat', lead, refs: [], product_query: '', tail });
 const textOf = (r: unknown) => (typeof r === 'string' ? r : (r as { text: string }).text);
 
 describe('prepareInventory: שדות מותרים בלבד, גבולות ואי-עקביות', () => {
@@ -75,37 +76,42 @@ describe('prepareInventory: שדות מותרים בלבד, גבולות ואי-
 
 describe('parseCompose: רק JSON קפדני, ובלי טענות עסקיות בטקסט החופשי', () => {
   it('מקבל תשובה תקינה, כולל שיחה בלי נתונים', () => {
-    expect(parseCompose(JSON.stringify(ok('הנה מה שביקשת', ['summary.profit'], 'לבדוק גם את המלאי?')))).toEqual({ lead: 'הנה מה שביקשת', refs: ['summary.profit'], tail: 'לבדוק גם את המלאי?' });
-    expect(parseCompose(JSON.stringify(ok('אי אפשר להציג את זה בשלב הזה.', [])))).not.toBeNull();
+    expect(parseCompose(JSON.stringify(ok('הנה מה שביקשת', ['summary.profit'], 'לבדוק גם את המלאי?')))).toEqual({ intent: 'show_data', lead: 'הנה מה שביקשת', refs: ['summary.profit'], productQuery: '', tail: 'לבדוק גם את המלאי?' });
+    expect(parseCompose(JSON.stringify(chat('אפשר לעזור בסיכום העונה או במלאי.')))).not.toBeNull();
     expect(parseCompose(JSON.stringify(ok('', ['inventory.table'])))).not.toBeNull();
   });
   it.each([
     ['לא JSON', 'hello'],
     ['לא מחרוזת', undefined],
     ['מערך', '[]'],
-    ['שדה נוסף', JSON.stringify({ ...ok('שלום', []), extra: 1 })],
-    ['שדה חסר', JSON.stringify({ lead: 'שלום', refs: [] })],
-    ['סוג לא נכון', JSON.stringify({ lead: 1, refs: [], tail: '' })],
+    ['שדה נוסף', JSON.stringify({ ...chat('שלום'), extra: 1 })],
+    ['שדה חסר', JSON.stringify({ intent: 'chat', lead: 'שלום', refs: [], tail: '' })],
+    ['סוג לא נכון', JSON.stringify({ intent: 'chat', lead: 1, refs: [], product_query: '', tail: '' })],
+    ['כוונה לא מוכרת', JSON.stringify({ ...chat('שלום'), intent: 'do_anything' })],
+    ['שיחה עם נתונים', JSON.stringify({ ...chat('שלום'), refs: ['summary.profit'] })],
+    ['הצגת נתונים בלי הפניות', JSON.stringify(ok('הנה', []))],
+    ['שאילתת מוצר בלי טבלת מלאי', JSON.stringify(ok('הנה', ['summary.profit'], '', { product_query: 'תפוח' }))],
+    ['שאילתת מוצר עם סוגריים', JSON.stringify(ok('הנה', ['inventory.table'], '', { product_query: '[x]' }))],
     ['הפניה לא מוכרת', JSON.stringify(ok('הנה', ['summary.supplier']))],
     ['הפניה כפולה', JSON.stringify(ok('הנה', ['summary.profit', 'summary.profit']))],
-    ['הכול ריק', JSON.stringify(ok('', []))],
-    ['ספרה בטקסט', JSON.stringify(ok('הרווח הוא 5', []))],
-    ['ספרה הינדית', JSON.stringify(ok('יש ٥', []))],
-    ['מספר במילים', JSON.stringify(ok('הנה שלושה תפוחים', []))],
-    ['מספר במילים עם תחילית', JSON.stringify(ok('והמלאי אלף', []))],
+    ['הכול ריק', JSON.stringify(chat(''))],
+    ['ספרה בטקסט', JSON.stringify(chat('הרווח הוא 5'))],
+    ['ספרה הינדית', JSON.stringify(chat('יש ٥'))],
+    ['מספר במילים', JSON.stringify(chat('הנה שלושה תפוחים'))],
+    ['מספר במילים עם תחילית', JSON.stringify(chat('והמלאי אלף'))],
     ['הערכה', JSON.stringify(ok('המלאי מספיק', ['inventory.table']))],
     ['הערכה בסיומת', JSON.stringify(ok('הנה', ['summary.profit'], 'הרווח גבוה?'))],
-    ['קיום', JSON.stringify(ok('אין מלאי', []))],
-    ['סימון הפניה בטקסט', JSON.stringify(ok('[summary.profit]', []))],
-    ['מרקדאון', JSON.stringify(ok('**הנה**', []))],
-    ['סימן מטבע', JSON.stringify(ok('זה ₪', []))],
+    ['קיום', JSON.stringify(chat('אין מלאי'))],
+    ['סימון הפניה בטקסט', JSON.stringify(chat('[summary.profit]'))],
+    ['מרקדאון', JSON.stringify(chat('**הנה**'))],
+    ['סימן מטבע', JSON.stringify(chat('זה ₪'))],
     ['סיומת בלי סימן שאלה', JSON.stringify(ok('הנה', ['summary.all'], 'רוצה עוד.'))],
-    ['ארוך מדי', JSON.stringify(ok('א'.repeat(201), []))],
+    ['ארוך מדי', JSON.stringify(chat('א'.repeat(201)))],
   ])('דוחה: %s', (_n, content) => {
     expect(parseCompose(content as never)).toBeNull();
   });
   it('הסכמה קפדנית: כל השדות חובה, בלי שדות נוספים, וההפניות הן האפשרויות המוכרות', () => {
-    expect(COMPOSE_SCHEMA).toMatchObject({ additionalProperties: false, required: ['lead', 'refs', 'tail'] });
+    expect(COMPOSE_SCHEMA).toMatchObject({ additionalProperties: false, required: ['intent', 'lead', 'refs', 'product_query', 'tail'] });
     expect(COMPOSE_SCHEMA.properties.refs.items.enum).toEqual([...REFS]);
   });
 });
@@ -131,7 +137,7 @@ describe('הצגה בשרת: ערכים, תוויות ושמות מגיעים מ
     expect(formatNumber(-0.5)).toBe('\u2066-0.5\u2069');
   });
   it('הגרסה למודל מכילה סימונים בלבד ולא ערכים', () => {
-    expect(providerText({ lead: 'הנה', refs: ['summary.profit', 'inventory.table'], tail: 'עוד משהו?' })).toBe('הנה [summary.profit] [inventory.table] עוד משהו?');
+    expect(providerText({ intent: 'show_data', productQuery: '', lead: 'הנה', refs: ['summary.profit', 'inventory.table'], tail: 'עוד משהו?' })).toBe('הנה [summary.profit] [inventory.table] עוד משהו?');
   });
 });
 
@@ -167,17 +173,28 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
     expect(inv).toHaveBeenCalledWith(QA_USER, SEASON);
   });
 
-  it('שיחה בלי נתונים: לא נקרא שום מקור נתונים', async () => {
-    const { engine, sum, inv } = setup(ok('אי אפשר להציג ספקים או מחירים בשלב הזה.', [], 'לבדוק את המלאי?'));
+  it('שאלה על ספק ומחיר: הסבר קבוע וברור, גם אם הטקסט של המודל היה נפסל, ובלי קריאה למקור נתונים', async () => {
+    const { engine, sum, inv } = setup({ intent: 'unsupported_supplier_price', lead: 'אין לי ספקים 5', refs: [], product_query: '', tail: 'x' });
     const out = await engine.reply([{ role: 'user', content: 'מי הספק?' }], ctx);
-    expect(textOf(out)).toBe('אי אפשר להציג ספקים או מחירים בשלב הזה.\n\nלבדוק את המלאי?');
+    expect(out).toEqual({ text: REFUSAL_SUPPLIER_PRICE, providerText: '[הסבר: אין גישה לספקים ולמחירים]' });
     expect(sum).not.toHaveBeenCalled();
     expect(inv).not.toHaveBeenCalled();
   });
-
+  it('בקשה לא נתמכת אחרת: הסבר קבוע, שונה מהודעת תקלת הניסוח', async () => {
+    const { engine } = setup({ intent: 'unsupported_other', lead: '', refs: [], product_query: '', tail: '' });
+    const out = (await engine.reply([{ role: 'user', content: 'מחק הזמנה' }], ctx)) as { text: string };
+    expect(out.text).toBe(REFUSAL_OTHER);
+    expect(out.text).not.toBe(FALLBACK_TEXT);
+    expect(REFUSAL_SUPPLIER_PRICE).not.toBe(FALLBACK_TEXT);
+  });
+  it('שיחה כללית: רק הניסוח של המודל, בלי מקור נתונים', async () => {
+    const { engine, inv } = setup(chat('שמח לעזור.', 'לבדוק את המלאי?'));
+    expect(textOf(await engine.reply([{ role: 'user', content: 'היי' }], ctx))).toBe('שמח לעזור.\n\nלבדוק את המלאי?');
+    expect(inv).not.toHaveBeenCalled();
+  });
   it.each([
     ['לא JSON', 'המלאי הוא 550'],
-    ['מספר בטקסט', ok('הרווח הוא 150000', [])],
+    ['מספר בטקסט', chat('הרווח הוא 150000')],
     ['הפניה לא מוכרת', ok('הנה', ['inventory.supplier'])],
     ['שדה נוסף', { ...ok('הנה', []), data: '550' }],
   ])('פלט לא תקין (%s): תשובה קבועה, קריאה אחת בלבד, בלי ניסיון חוזר ובלי נתונים', async (_n, content) => {
