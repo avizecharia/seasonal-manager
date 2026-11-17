@@ -43,4 +43,13 @@ describe('CustomerAccountPanel', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'נסה שוב' })).toBeTruthy();
   });
+
+  it('404 מדווח onGone לאימות מחיקה ועדיין מציג נסה שוב עד שהאימות מסתיים', async () => {
+    mockAccount({ message: 'x' }, 404);
+    const onGone = vi.fn();
+    render(<CustomerAccountPanel customerId={4} season={season} onGone={onGone} />);
+    await vi.waitFor(() => expect(onGone).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'נסה שוב' })).toBeTruthy();
+  });
 });
