@@ -14,7 +14,7 @@ const productFilters: FilterField<ProductRow>[] = [
 
 export function ProductsPage({ season }: { season: Season }) {
   const [showArchived, setShowArchived] = useState(false);
-  const { products, error, reload } = useProducts(season.id, showArchived);
+  const { products, error, refreshError, reload, update } = useProducts(season.id, showArchived);
   const fields = useMemo<FilterField<ProductRow>[]>(() => {
     const suppliers = [...new Set((products ?? []).map((p) => p.supplierName))].sort((a, b) => a.localeCompare(b, 'he'));
     const supplier: FilterField<ProductRow> = { kind: 'select', key: 'supplier', label: 'ספק', allLabel: 'הכל', options: suppliers.map((name) => ({ value: name, label: name })), value: (p) => p.supplierName };
@@ -33,7 +33,8 @@ export function ProductsPage({ season }: { season: Season }) {
         renderForm={(onCreated) => <ProductForm season={season} onCreated={onCreated} />}
       />
       {notice && <div className="notice" role="status">{notice}</div>}
-      {error && <div className="status error">שגיאה בטעינת המוצרים</div>}
+      {error && !products && <div className="status error">שגיאה בטעינת המוצרים <button type="button" className="secondary" onClick={reload}>נסה שוב</button></div>}
+      {refreshError && products && <div className="notice" role="status">הרשימה לא התרעננה - מוצגים הנתונים האחרונים <button type="button" className="link" onClick={reload}>נסה שוב</button></div>}
       {!error && products === null && <div className="status">טוען...</div>}
       {products && (
         <Filterable
@@ -55,10 +56,17 @@ export function ProductsPage({ season }: { season: Season }) {
           seasonId={season.id}
           onClose={() => setSelected(null)}
           onChanged={reload}
-          onDeleted={(result) => { reload(); setNotice(result.archived ? 'המוצר הועבר לארכיון' : 'המוצר נמחק'); }}
+          onDeleted={(result) => {
+            // The server confirmed the delete - remove the row now, so it can't look active even if the reload fails.
+            const id = selected.id;
+            update((list) => list?.flatMap((p) => (p.id !== id ? [p] : result.archived && showArchived ? [{ ...p, archivedAt: new Date().toISOString() }] : [])) ?? list);
+            reload();
+            setNotice(result.archived ? 'המוצר הועבר לארכיון' : 'המוצר נמחק');
+          }}
+          onGone={() => { reload(); setSelected(null); setNotice('המוצר כבר נמחק - הרשימה עודכנה'); }}
           onEdited={() => setNotice('המוצר עודכן בהצלחה')}
         />
       )}
     </section>
   );
-      }
+                                                                                      }
