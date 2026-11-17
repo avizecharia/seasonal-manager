@@ -1,4 +1,4 @@
-import { NoticeHost } from '@seasonal-manager/client-utils';
+import { NoticeHost, useAction } from '@seasonal-manager/client-utils';
 import { ReactNode, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AuthUser, Season } from '@seasonal-manager/shared-types';
@@ -22,13 +22,14 @@ import { downloadBackup } from './Export/Helpers/Export.helpers';
 
 const iconProps = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return <button type="button" className="icon-btn" aria-label={label} data-label={label} onClick={onClick}>{children}</button>;
+function IconButton({ label, onClick, children, disabled }: { label: string; onClick: () => void; children: ReactNode; disabled?: boolean }) {
+  return <button type="button" className="icon-btn" aria-label={label} data-label={label} disabled={disabled} onClick={onClick}>{children}</button>;
 }
 
 export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
   const { season, choose } = useSeasonSession();
   const [notice, setNotice] = useState('');
+  const backup = useAction();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   useEffect(() => { document.querySelector('.tabs a.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }, [pathname, season]);
@@ -53,7 +54,7 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
             </IconButton>
           )}
           {season && (
-            <IconButton label="גיבוי" onClick={() => downloadBackup().catch(() => setNotice('שגיאה בהורדת הגיבוי'))}>
+            <IconButton label={backup.pending ? 'מוריד גיבוי...' : 'גיבוי'} disabled={backup.pending} onClick={() => { void backup.run(downloadBackup, 'הגיבוי הורד'); }}>
               <svg {...iconProps}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg>
             </IconButton>
           )}
@@ -93,5 +94,4 @@ export function App() {
 }
 
 export default App;
-
 

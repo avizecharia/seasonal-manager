@@ -1,6 +1,6 @@
 import { PartnerSeasonAccount } from '../../../Payment/View/PartnerSeasonAccount';
 import { CUSTOMER_TYPE_LABELS, CustomerWithBalance, DeleteResult, Season } from '@seasonal-manager/shared-types';
-import { EntityDetailsFlow } from '@seasonal-manager/client-utils';
+import { ActionButton, EntityDetailsFlow } from '@seasonal-manager/client-utils';
 import { fetchCustomerDeletePreview, removeCustomer, restoreArchivedCustomer, saveCustomerNotes } from '../Service/Customer.servise';
 import { CustomerAccountPanel } from './CustomerAccountPanel';
 import { CustomerEditForm } from './CustomerEditForm';
@@ -58,9 +58,9 @@ export function CustomerDetails({ customer, season, onClose, onChanged, onDelete
           {onPay && !archived && <button type="button" className="secondary" onClick={() => { onClose(); onPay(customer.id); }}>קבלת תשלום</button>}
           <button type="button" className="secondary" onClick={() => { onClose(); onPurchases(customer.id); }}>רכישות העונה</button>
           <button type="button" className="secondary" onClick={() => { onClose(); onReport(customer.id); }}>דו״ח עונה קודמת</button>
-          {archived && <button type="button" className="secondary" onClick={restore}>שחזר מהארכיון</button>}
+          {archived && <ActionButton className="secondary" action={restore} pendingLabel="משחזר..." successMessage="שוחזר מהארכיון">שחזר מהארכיון</ActionButton>}
         </>
       }
     />
   );
-}
+      }

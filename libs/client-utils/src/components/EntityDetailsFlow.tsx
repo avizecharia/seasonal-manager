@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useRef, useState } from 'react';
 import { DeletePreview, DeleteResult } from '@seasonal-manager/shared-types';
 import { messageOf } from '../helpers/Errors';
 import { showNotice } from '../helpers/Notice';
@@ -76,6 +76,7 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
   const [preview, setPreview] = useState<DeletePreview | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const deleteInFlight = useRef(false);
 
   const askDelete = async () => {
     setError('');
@@ -89,6 +90,8 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
   };
 
   const confirmDelete = async () => {
+    if (deleteInFlight.current) return;
+    deleteInFlight.current = true;
     setBusy(true);
     setError('');
     try {
@@ -98,6 +101,8 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
     } catch (err) {
       setError(messageOf(err).join(' '));
       setBusy(false);
+    } finally {
+      deleteInFlight.current = false;
     }
   };
 

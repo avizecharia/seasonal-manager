@@ -1,7 +1,7 @@
 import { DueCheck, PaymentDirection, PaymentRow } from '@seasonal-manager/shared-types';
 import { PaymentEntity } from '../../entities/entities';
 
-export const todayInIsrael = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+export { todayInIsrael } from '../../Shared/Helpers/BusinessDate.helpers';
 
 export const isPendingCheck = (payment: Pick<PaymentEntity, 'dueDate' | 'redeemedAt'>) => !!payment.dueDate && !payment.redeemedAt;
 

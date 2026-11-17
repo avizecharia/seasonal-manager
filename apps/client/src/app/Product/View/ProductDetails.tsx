@@ -1,5 +1,5 @@
 import { DeleteResult, ProductRow, gradeLabel, speciesLabel } from '@seasonal-manager/shared-types';
-import { Column, DataTable, EntityDetailsFlow, formatMoney, useAsync } from '@seasonal-manager/client-utils';
+import { ActionButton, Column, DataTable, EntityDetailsFlow, formatMoney, useAsync } from '@seasonal-manager/client-utils';
 import { ProductBuyer } from '@seasonal-manager/shared-types';
 import { fetchProductBuyers, fetchProductDeletePreview, removeProduct, restoreArchivedProduct, saveProductNotes } from '../Service/Product.servise';
 import { ProductEditForm } from './ProductEditForm';
@@ -63,7 +63,7 @@ export function ProductDetails({ product, seasonId, onClose, onChanged, onDelete
             }
       }
       notes={{ value: product.notes, save: (notes) => saveProductNotes(product.id, notes), onSaved: onChanged }}
-      actions={archived ? <button type="button" className="secondary" onClick={restore}>שחזר מהארכיון</button> : undefined}
+      actions={archived ? <ActionButton className="secondary" action={restore} pendingLabel="משחזר..." successMessage="שוחזר מהארכיון">שחזר מהארכיון</ActionButton> : undefined}
     />
   );
 }

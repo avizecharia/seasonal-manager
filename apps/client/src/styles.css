@@ -135,7 +135,7 @@ tr.clickable, .cards .card { cursor: pointer; }
 .receipt-doc .no-print { margin-top: 24px; }
 
 @media print {
-  .app-header, .tabs, .notice, .no-print, .alerts-banner { display: none !important; }
+  .app-header, .tabs, .notice, .toast, .no-print, .alerts-banner { display: none !important; }
   .receipt-doc { border: none; padding: 0; }
 }
 
@@ -252,3 +252,15 @@ input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inse
   [data-testid="data-table"] > table { display: table !important; }
   [data-testid="card-list"] .cards { display: block !important; }
 }
+
+/* Receipts have no mobile card twin: their line items must remain visible. */
+.receipt-doc table { display: table; width: 100%; table-layout: fixed; }
+.receipt-doc th, .receipt-doc td { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .receipt-doc { padding: 16px 12px; }
+  .receipt-doc-meta { flex-wrap: wrap; gap: 12px 20px; }
+  .receipt-doc th, .receipt-doc td { padding: 7px 4px; font-size: .82rem; }
+}
+@media print {
+  .receipt-doc table { display: table !important; }
+                }

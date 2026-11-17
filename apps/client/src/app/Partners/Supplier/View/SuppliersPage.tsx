@@ -43,7 +43,7 @@ export function SuppliersPage() {
           settlement={selected}
           onClose={() => setSelected(null)}
           onChanged={reload}
-          onDeleted={(result) => setNotice(result.archived ? 'הספק הועבר לארכיון' : 'הספק נמחק')}
+          onDeleted={(result) => { reload(); setNotice(result.archived ? 'הספק הועבר לארכיון' : 'הספק נמחק'); }}
           onEdited={() => setNotice('הספק עודכן בהצלחה')}
         />
       )}

@@ -55,7 +55,7 @@ export function CustomersPage({ season }: { season: Season }) {
           season={season}
           onClose={() => setSelected(null)}
           onChanged={reload}
-          onDeleted={(result) => setNotice(result.archived ? 'הלקוח הועבר לארכיון' : 'הלקוח נמחק')}
+          onDeleted={(result) => { reload(); setNotice(result.archived ? 'הלקוח הועבר לארכיון' : 'הלקוח נמחק'); }}
           onEdited={() => setNotice('הלקוח עודכן בהצלחה')}
           onReport={customerReport.open}
           onPurchases={purchases.open}
@@ -81,4 +81,3 @@ export function CustomersPage({ season }: { season: Season }) {
     </section>
   );
 }
-

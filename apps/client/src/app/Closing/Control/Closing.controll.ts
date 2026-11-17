@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ClosingResult } from '@seasonal-manager/shared-types';
 import { ApiError } from '@seasonal-manager/client-utils';
 import { useAsync } from '@seasonal-manager/client-utils';
@@ -11,9 +11,12 @@ export function useClosing(seasonId: number) {
   const [selected, setSelected] = useState<number[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
   const [result, setResult] = useState<ClosingResult | null>(null);
 
   async function approve() {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setErrors([]);
     setSaving(true);
     try {
@@ -23,6 +26,7 @@ export function useClosing(seasonId: number) {
     } catch (err) {
       setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה בסגירה']);
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -30,4 +34,3 @@ export function useClosing(seasonId: number) {
   const allIds = proposal.data?.items.map((i) => i.boxId) ?? [];
   return { proposal: proposal.data, error: proposal.error, selected, errors, saving, result, approve, toggle: (id: number) => setSelected((s) => toggleSelection(s, id)), selectAll: () => setSelected(allIds) };
 }
-
