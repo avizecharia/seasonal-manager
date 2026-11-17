@@ -8,7 +8,7 @@ import { IsNull, Repository } from 'typeorm';
 import { ProductEntity, PurchaseEntity, PurchaseLineEntity, SeasonEntity, SupplierEntity } from '../../../entities/entities';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
-const today = () => new Date().toISOString().slice(0, 10);
+import { todayInIsrael } from '../../../Shared/Helpers/BusinessDate.helpers';
 
 @Injectable()
 export class PurchaseService {
@@ -103,19 +103,20 @@ export class PurchaseService {
       if (input.boxCount > remaining) throw new BadRequestException(line.arrivedBoxCount ? `נותרו ${remaining} קרטונים להגעה - אי אפשר לסמן שהגיעו יותר` : `הוזמנו ${line.boxCount} קרטונים - אי אפשר לסמן שהגיעו יותר`);
       if (input.boxCount !== remaining) throw new BadRequestException('יש לערוך את הכמות ברכישה לפני הקליטה. קולטים את מלוא הכמות הרשומה בלבד');
 
+      const arrivalDay = todayInIsrael();
       const receipt = await tx.saveReceipt({
         seasonId: purchase.seasonId,
         supplierId: purchase.supplierId,
         type: purchase.type,
         consignmentPercent: purchase.type === GoodsType.Consignment ? purchase.consignmentPercent ?? null : null,
         unitCost: purchase.type === GoodsType.Regular ? line.unitCost ?? null : null,
-        receivedAt: today(),
+        receivedAt: arrivalDay,
         purchaseId: purchase.id,
       });
       await tx.insertBoxes(buildArrivalBoxes(purchase.seasonId, line, receipt.id, input.boxCount));
       line.arrivedBoxCount += input.boxCount;
       line.status = line.arrivedBoxCount >= line.boxCount ? PurchaseLineStatus.Arrived : PurchaseLineStatus.Pending;
-      line.arrivedAt = today();
+      line.arrivedAt = arrivalDay;
       await tx.saveLine(line);
       await this.fulfillIfResolved(purchase, tx);
       return { boxesCreated: input.boxCount };
@@ -173,7 +174,7 @@ export class PurchaseService {
       const line = this.requireLine(purchase, lineId);
       if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
       // Part of the line already arrived: the user explicitly closes the rest. The line stays at the arrived quantity and the closure is recorded.
-      if (line.arrivedBoxCount > 0) line.remainderClosedAt = today();
+      if (line.arrivedBoxCount > 0) line.remainderClosedAt = todayInIsrael();
       line.status = line.arrivedBoxCount > 0 ? PurchaseLineStatus.Arrived : PurchaseLineStatus.NotArriving;
       await tx.saveLine(line);
       await this.fulfillIfResolved(purchase, tx);
@@ -215,4 +216,4 @@ export class PurchaseService {
       if (product.supplierId !== supplierId) throw new BadRequestException(`המוצר "${product.name}" שייך לספק אחר`);
     }
   }
-}
+                               }
