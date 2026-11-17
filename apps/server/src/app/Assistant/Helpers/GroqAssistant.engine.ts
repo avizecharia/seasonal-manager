@@ -119,6 +119,8 @@ export class GroqAssistantEngine implements AssistantEngine {
     const parsed = parseComposeDetailed(content);
     if ('reason' in parsed) return reject(parsed.reason);
     const out = (parsed as { out: ComposeOutput }).out;
+    const dropped = (parsed as { dropped: string[] }).dropped;
+    if (dropped.length > 0) this.log.warn(`compose prose dropped reason=${dropped.join(',')}`);
     const latest = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
     const placed = placeParts(out.parts, latest);
     if ('reason' in placed) return reject(placed.reason);
