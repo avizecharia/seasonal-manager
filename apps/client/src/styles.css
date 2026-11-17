@@ -238,12 +238,12 @@ input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inse
 
 .filter-bar .archive-toggle { flex-direction: row; align-items: center; align-self: center; gap: 6px; font-weight: 400; flex: 0 0 auto; min-width: 0; margin: 0; }
 .filter-bar .archive-toggle input { width: auto; }
-.inventory-groups { display: block; }
-.inventory-groups > [data-virtual-index] { margin-bottom: 18px; }
-.inventory-group-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px; }
-.inventory-group-title { font-weight: 700; font-size: 1.05rem; }
-.inventory-group-supplier { color: #5a665c; }
-.inventory-group-stat { white-space: nowrap; }
+.inventory-carton-details { display: flex; flex-direction: column; gap: 6px; }
+.inventory-carton-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.inventory-carton-detail > span:first-child { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .inventory-carton-detail { justify-content: flex-end; }
+}
 .stock-physical { color: #26418f; font-weight: 700; }
 .stock-reserved { color: #b3382c; font-weight: 700; }
 .stock-available { color: var(--green); font-weight: 700; }
@@ -263,4 +263,4 @@ input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inse
 }
 @media print {
   .receipt-doc table { display: table !important; }
-                }
+}
