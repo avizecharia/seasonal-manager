@@ -210,7 +210,7 @@ d('API מול PostgreSQL', () => {
       const [box] = await ds.query(`SELECT b.id, p."basePrice" FROM box b JOIN product p ON p.id = b."productId" WHERE b."seasonId" = 1 LIMIT 1`);
       await ds.query(`INSERT INTO sale ("userId","seasonId","customerId","boxId","mode",quantity) VALUES (1,1,$1,$2,'on_spot',2)`, [customerId, box.id]);
       await ds.query(`INSERT INTO sale ("userId","seasonId","customerId","boxId","mode",quantity,"overridePrice") VALUES (1,1,$1,$2,'on_credit',1,10)`, [customerId, box.id]);
-      await ds.query(`INSERT INTO payment ("userId",direction,"customerId",amount,"paidAt") VALUES (1,'from_customer',$1,50,'2026-09-30')`, [customerId]);
+      await ds.query(`INSERT INTO payment ("userId",direction,"customerId",amount,"paidAt") VALUES (1,'from_customer',$1,50,$2)`, [customerId, Date.parse('2026-09-30T00:00:00Z')]);
       const expected = 2 * Number(box.basePrice) + 10 - 50;
       const found = (await listCustomers()).find((c: { id: number }) => c.id === customerId);
       expect(found.balance).toBe(expected);
@@ -382,13 +382,13 @@ d('API מול PostgreSQL', () => {
 
   describe('תשלומי לקוח וצ׳קים דחויים', () => {
     const json = { 'content-type': 'application/json' };
-    const pay = (body: { dueDate?: string } & Record<string, unknown>) =>
+    const pay = (body: { dueDate?: number } & Record<string, unknown>) =>
       fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, method: body.dueDate ? 'check' : 'cash', ...body }) });
     const customer = async (name: string) =>
       (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name }) })).json()).id as number;
     const find = async (id: number) => (await (await fetch(`${base}/customers`)).json()).find((c: { id: number }) => c.id === id);
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
-    const inDays = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+    const today = Date.parse(`${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' })}T00:00:00Z`);
+    const inDays = (days: number) => today + days * 86400000;
 
     it('תשלום במזומן מוריד את היתרה, וצ׳ק דחוי מוריד אותה ונרשם כצ׳ק שטרם נפרע', async () => {
       const id = await customer('לקוח תשלומים');
@@ -486,7 +486,7 @@ d('API מול PostgreSQL', () => {
     it('הכנסות, עלות, חוב קונסיגנציה והוצאות נכנסים לרווח, והוצאה חדשה מקטינה אותו', async () => {
       const before = await summary();
       expect(before.profit).toBeCloseTo(before.revenue - before.goodsCost - before.consignmentOwed - before.expenses, 2);
-      await fetch(`${base}/expenses`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, description: 'בדיקת סיכום', amount: 100, spentAt: '2026-11-12' }) });
+      await fetch(`${base}/expenses`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, description: 'בדיקת סיכום', amount: 100, spentAt: Date.parse('2026-11-12T00:00:00Z') }) });
       const after = await summary();
       expect(after.expenses - before.expenses).toBeCloseTo(100, 2);
       expect(before.profit - after.profit).toBeCloseTo(100, 2);
