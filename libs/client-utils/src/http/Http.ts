@@ -90,4 +90,4 @@ export async function patchJson<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) return throwApiError(res);
   return res.json();
-               }
+}
