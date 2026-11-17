@@ -88,4 +88,4 @@ export function CustomersPage({ season }: { season: Season }) {
       ))}
     </section>
   );
-          }
+}
