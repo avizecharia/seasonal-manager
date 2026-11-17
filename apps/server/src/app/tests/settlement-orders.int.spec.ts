@@ -220,7 +220,7 @@ d('API מול PostgreSQL', () => {
       expect(await settlement('מטעי הגליל')).toEqual(before);
 
       const supplierId = before.supplierId;
-      const paid = await fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, amount: 100, paidAt: '2026-11-12' }) });
+      const paid = await fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, supplierId, amount: 100, paidAt: Date.parse('2026-11-12T00:00:00Z') }) });
       expect(paid.status).toBe(201);
       const afterPayment = await settlement('מטעי הגליל');
       expect(afterPayment.paidAmount - before.paidAmount).toBe(100);
@@ -229,9 +229,9 @@ d('API מול PostgreSQL', () => {
 
     it('תשלום לספק לא קיים או בסכום לא תקין נדחה', async () => {
       const post = (body: unknown) => fetch(`${base}/payments/supplier`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, ...(body as object) }) });
-      expect((await post({ supplierId: 999999, amount: 10, paidAt: '2026-11-12' })).status).toBe(404);
-      expect((await post({ supplierId: 1, amount: 0, paidAt: '2026-11-12' })).status).toBe(400);
-      expect((await post({ amount: 10, paidAt: '2026-11-12' })).status).toBe(400);
+      expect((await post({ supplierId: 999999, amount: 10, paidAt: Date.parse('2026-11-12T00:00:00Z') })).status).toBe(404);
+      expect((await post({ supplierId: 1, amount: 0, paidAt: Date.parse('2026-11-12T00:00:00Z') })).status).toBe(400);
+      expect((await post({ amount: 10, paidAt: Date.parse('2026-11-12T00:00:00Z') })).status).toBe(400);
     });
   });
 
@@ -378,11 +378,12 @@ d('API מול PostgreSQL', () => {
   describe('תשלומי עונה והתראות לשני הכיוונים', () => {
     it('תשלומים נספרים לפי שיוך עונה גם עם תאריך רחוק וצקים עתידיים; פירעון לא סופר פעמיים', async () => {
       const json = { 'content-type': 'application/json' };
-      const season = await (await fetch(`${base}/seasons`, { method: 'POST', headers: json, body: JSON.stringify({ categoryId: 1, year: 2097, name: 'עונת תשלומים QA', startDate: '2097-01-01', endDate: '2097-12-31' }) })).json();
+      const season = await (await fetch(`${base}/seasons`, { method: 'POST', headers: json, body: JSON.stringify({ categoryId: 1, year: 2097, name: 'עונת תשלומים QA', startDate: Date.parse('2097-01-01T00:00:00Z'), endDate: Date.parse('2097-12-31T00:00:00Z') }) })).json();
       expect(season.id).toBeTruthy();
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח תשלומי עונה' }) })).json()).id;
       const pay = async (supplier: boolean, amount: number, dueDate?: string) => {
-        const res = await fetch(`${base}/payments${supplier ? '/supplier' : ''}`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: season.id, ...(supplier ? {supplierId:1} : {customerId}), method: dueDate ? 'check' : 'cash', amount, paidAt: dueDate === '2099-01-01' ? '2098-12-01' : '2000-01-01', ...(dueDate ? {dueDate} : {}) }) });
+        const dueAnchor = dueDate ? Date.parse(`${dueDate}T00:00:00Z`) : undefined;
+        const res = await fetch(`${base}/payments${supplier ? '/supplier' : ''}`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: season.id, ...(supplier ? {supplierId:1} : {customerId}), method: dueDate ? 'check' : 'cash', amount, paidAt: Date.parse(dueDate === '2099-01-01' ? '2098-12-01T00:00:00Z' : '2000-01-01T00:00:00Z'), ...(dueAnchor ? { dueDate: dueAnchor } : {}) }) });
         expect(res.status).toBe(201); return res.json();
       };
       await pay(false, 12); const customerFuture = await pay(false, 34, '2099-01-01');
@@ -422,7 +423,7 @@ d('API מול PostgreSQL', () => {
       const sales = async () => (await (await fetch(`${base}/sales?seasonId=1`)).json()).filter((row: { customerName: string }) => row.customerName === 'לקוח היסטוריית ביטול');
       const account = async () => (await fetch(`${base}/customers/${customerId}/account?seasonId=1`)).json();
       expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: boxes.map((box: { boxId: number }) => ({ boxId: box.boxId })) }) })).status).toBe(201);
-      expect((await fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, method: 'cash', amount: 100, paidAt: '2026-11-12' }) })).status).toBe(201);
+      expect((await fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, method: 'cash', amount: 100, paidAt: Date.parse('2026-11-12T00:00:00Z') }) })).status).toBe(201);
       const before = await sales();
       expect(before).toHaveLength(2);
       expect(await account()).toMatchObject({ ordersTotal: 1000, paid: 100, balance: 900 });
@@ -434,7 +435,8 @@ d('API מול PostgreSQL', () => {
       for (const row of before) {
         expect(cancelled.find((c: { id: number }) => c.id === row.id)).toMatchObject({ ...row, status: 'cancelled' });
       }
-      expect(cancelled[0].cancelledAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(typeof cancelled[0].cancelledAt).toBe('number');
+      expect(Date.now() - cancelled[0].cancelledAt).toBeLessThan(60000);
       expect(await account()).toMatchObject({ ordersTotal: 0, paid: 100, balance: -100 });
       expect((await inventory(1)).filter((box: { productId: number }) => box.productId === productId)).toHaveLength(2);
       expect(await (await fetch(`${base}/payments`)).json()).toEqual(payments);
@@ -507,7 +509,7 @@ d('API מול PostgreSQL', () => {
       expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'pre_order', lines: [{ boxId: boxes[0].boxId }] }) })).status).toBe(201);
       const preOrder = await latestRow();
       expect((await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, mode: 'on_spot', lines: [{ boxId: boxes[1].boxId }] }) })).status).toBe(201);
-      expect((await fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, method: 'cash', amount: 100, paidAt: '2026-11-12' }) })).status).toBe(201);
+      expect((await fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId, method: 'cash', amount: 100, paidAt: Date.parse('2026-11-12T00:00:00Z') }) })).status).toBe(201);
 
       const before = await account();
       expect(before.season.waitingDeliveryTotal).toBeGreaterThan(0);
