@@ -1,7 +1,9 @@
-import { ReactNode, useRef, useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { DeletePreview, DeleteResult } from '@seasonal-manager/shared-types';
+import { isUncertainOutcome } from '../http/Http';
 import { messageOf } from '../helpers/Errors';
 import { showNotice } from '../helpers/Notice';
+import { useConfirmedAction } from '../hooks/UseConfirmedAction';
 import { Modal } from './Modal';
 import { NotesSection } from './NotesSection';
 
@@ -12,6 +14,11 @@ export interface DeleteFlow {
   preview: () => Promise<DeletePreview>;
   confirm: () => Promise<DeleteResult>;
   onDone: (result: DeleteResult) => void;
+  /**
+   * Optional status probe used after a connection drop, when preview is static text that cannot
+   * fail with 404. Must reject with a 404 when the record is no longer available. Default: preview.
+   */
+  probe?: () => Promise<unknown>;
 }
 
 export interface NotesConfig {
@@ -74,35 +81,32 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
 }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view');
   const [preview, setPreview] = useState<DeletePreview | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const deleteInFlight = useRef(false);
+  const [askError, setAskError] = useState('');
+
+  /**
+   * Delete and confirmation are one lifecycle (useConfirmedAction): a lost connection never shows success
+   * and never re-sends the delete silently - the next click first checks the record's current status, and
+   * only a fresh confirmation with the CURRENT impact preview re-sends. A 404 anywhere means the record
+   * is no longer available (it says nothing about WHO removed it), so it recovers with neutral wording.
+   */
+  const action = useConfirmedAction<DeletePreview, DeleteResult>({
+    preview: () => (deleteFlow ? deleteFlow.preview() : Promise.reject(new Error('no delete flow'))),
+    probe: deleteFlow?.probe,
+    confirm: () => (deleteFlow ? deleteFlow.confirm() : Promise.reject(new Error('no delete flow'))),
+    onDone: (result) => deleteFlow?.onDone(result ?? { archived: false }),
+    onNotice: showNotice,
+    successNotice: (result) => (result.archived ? 'הועבר לארכיון בהצלחה' : 'נמחק בהצלחה'),
+  });
 
   const askDelete = async () => {
-    setError('');
+    action.reset();
+    setAskError('');
     setPreview(null);
     setMode('confirm');
     try {
       setPreview(await deleteFlow!.preview());
     } catch (err) {
-      setError(messageOf(err).join(' '));
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (deleteInFlight.current) return;
-    deleteInFlight.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const result = await deleteFlow!.confirm();
-      deleteFlow!.onDone(result);
-      showNotice(result.archived ? 'הועבר לארכיון בהצלחה' : 'נמחק בהצלחה');
-    } catch (err) {
-      setError(messageOf(err).join(' '));
-      setBusy(false);
-    } finally {
-      deleteInFlight.current = false;
+      setAskError(isUncertainOutcome(err) ? 'אין חיבור כרגע - פרטי המחיקה ייטענו כשהחיבור יחזור. נסו שוב.' : messageOf(err).join(' '));
     }
   };
 
@@ -126,11 +130,11 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
       {mode === 'confirm' && deleteFlow && (
         <ConfirmDialog
           entityName={deleteFlow.entityName}
-          preview={preview}
-          busy={busy}
-          error={error}
-          onCancel={() => setMode('view')}
-          onConfirm={confirmDelete}
+          preview={action.freshPreview ?? preview}
+          busy={action.busy}
+          error={askError || action.error}
+          onCancel={() => { action.reset(); setMode('view'); }}
+          onConfirm={action.confirm}
         />
       )}
     </>
