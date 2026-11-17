@@ -8,11 +8,14 @@ export const TOKENS_PER_MINUTE_CAP = 6_000;
 export const TOKENS_PER_DAY_CAP = 100_000;
 const LOCK_KEY = 7311001;
 
-export type Reservation = { ok: true; id: number } | { ok: false; reason: 'minute' | 'day' | 'blocked'; retryAfterMs: number };
+export interface CallCap { sinceMs: number; maxCalls: number }
+
+export type Reservation = { ok: true; id: number } | { ok: false; reason: 'minute' | 'day' | 'blocked' | 'calls'; retryAfterMs: number };
 
 /** What the engine needs from the ledger. A fake in unit tests, Postgres in the app. */
 export interface TokenLedger {
-  reserve(tokens: number, now: number): Promise<Reservation>;
+  /** With a cap, no more than maxCalls attempts (done, failed, blocked or crashed all count) may exist since sinceMs. */
+  reserve(tokens: number, now: number, cap?: CallCap): Promise<Reservation>;
   settle(id: number, actualTokens: number): Promise<void>;
   /** The call failed or its result is unknown: the reservation stays counted in full. */
   fail(id: number): Promise<void>;
@@ -29,7 +32,7 @@ export class PostgresTokenLedger implements TokenLedger {
    * Minute window: each row counts as the larger of what was reserved and what was really used, so an overshoot is never forgotten.
    * Day window: rows that finished count their real usage, everything else counts what was reserved.
    */
-  reserve(tokens: number, now: number): Promise<Reservation> {
+  reserve(tokens: number, now: number, cap?: CallCap): Promise<Reservation> {
     return this.ds.transaction(async (m) => {
       await m.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
       await m.query('DELETE FROM assistant_token_ledger WHERE "atMs" < $1', [now - 2 * DAY_MS]);
@@ -43,6 +46,11 @@ export class PostgresTokenLedger implements TokenLedger {
       );
       const blocked = Number(row.blocked);
       if (blocked > now) return { ok: false, reason: 'blocked', retryAfterMs: blocked - now } as const;
+      if (cap) {
+        // Counted under the same lock as the insert below, so parallel requests cannot both pass the cap. Every row is one attempt, whatever its state.
+        const [{ calls }] = await m.query('SELECT COUNT(*)::int AS calls FROM assistant_token_ledger WHERE "atMs" >= $1', [cap.sinceMs]);
+        if (Number(calls) >= cap.maxCalls) return { ok: false, reason: 'calls', retryAfterMs: DAY_MS } as const;
+      }
       if (Number(row.day) + tokens > TOKENS_PER_DAY_CAP) return { ok: false, reason: 'day', retryAfterMs: DAY_MS } as const;
       if (Number(row.minute) + tokens > TOKENS_PER_MINUTE_CAP) {
         const oldest = Number(row.oldest_minute);
