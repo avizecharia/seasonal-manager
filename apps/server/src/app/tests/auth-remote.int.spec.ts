@@ -189,7 +189,7 @@ d('אימות מרוחק מול שרת אבטחה אמיתי ו-PostgreSQL', () 
     const opaque = 'expired-opaque-test-token';
     await secDs.query(`INSERT INTO "auth_session" ("tokenHash", "userId", "expiresAt") VALUES ($1, 1, $2)`, [
       createHash('sha256').update(opaque).digest('hex'),
-      new Date(Date.now() - 1000),
+      Date.now() - 1000,
     ]);
     expect((await authed('/seasons', `sid=${opaque}`)).status).toBe(401);
   });
