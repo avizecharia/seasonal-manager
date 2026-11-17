@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
+import { ASSISTANT_ENTITIES } from '../Assistant/Assistant.entities';
 import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, PurchaseLineStatus, SaleMode, SaleRow, Species } from '@seasonal-manager/shared-types';
 
 const num: ValueTransformer = {
@@ -222,4 +223,5 @@ export const ALL_ENTITIES = [
   UserEntity,
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, CancelledOrderEntity, PaymentEntity, ExpenseEntity,
+  ...ASSISTANT_ENTITIES,
 ];

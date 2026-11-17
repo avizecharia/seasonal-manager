@@ -19,7 +19,7 @@ suite('numeric date migration preserves UTC days/instants at approved millisecon
         for (const [label, migrations] of [['app', MIGRATIONS], ['sec', SECURITY_MIGRATIONS]] as const) {
           const schema = `${prefix}_${label}`;
           await admin.query(`CREATE SCHEMA "${schema}"`);
-          const ds = new DataSource({ type: 'postgres', url, migrations: [...migrations.slice(0, -1)], extra: { options: `-c search_path=${schema}` } });
+          const ds = new DataSource({ type: 'postgres', url, migrations: [...migrations.slice(0, migrations.findIndex((m) => m.name.startsWith('NumericEpochDates')))], extra: { options: `-c search_path=${schema}` } });
           stores.push(ds);
           await ds.initialize();
           await ds.runMigrations();
@@ -36,7 +36,7 @@ suite('numeric date migration preserves UTC days/instants at approved millisecon
               await q.query(`INSERT INTO auth_session ("tokenHash","userId","createdAt","expiresAt","revokedAt") VALUES ('preserved-token',99,'2026-07-01 21:45:12.123789','2026-07-01 21:45:12.123789',$1)`, [instant]);
               await q.query(`INSERT INTO legacy_exchange ("legacyTokenHash","userId","sessionTokenHash","exchangedAt","closedAt") VALUES ('preserved-legacy',99,'preserved-token','2026-07-01 21:45:12.123789','2026-07-01 21:45:12.123789')`);
             }
-            const Migration = migrations[migrations.length - 1];
+            const Migration = migrations.find((m) => m.name.startsWith('NumericEpochDates')) as (typeof migrations)[number];
             const migration = new Migration();
             for (let cycle = 0; cycle < 2; cycle++) {
               await migration.up(q);

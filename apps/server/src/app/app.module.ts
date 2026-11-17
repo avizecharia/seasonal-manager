@@ -2,6 +2,10 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { buildDataSourceOptions } from './database/data-source';
 import { ALL_ENTITIES } from './entities/entities';
+import { AssistantController } from './Assistant/Control/Assistant.controll';
+import { AssistantDal } from './Assistant/Dal/Assistant.dal';
+import { ASSISTANT_ENGINE, DisabledAssistantEngine } from './Assistant/Helpers/Assistant.engine';
+import { AssistantService } from './Assistant/Service/Assistant.servise';
 import { AuthController } from './Auth/Control/Auth.controll';
 import { AuthDal } from './Auth/Dal/Auth.dal';
 import { AuthMiddleware } from './Auth/Helpers/Auth.middleware';
@@ -48,8 +52,9 @@ import { SupplierService } from './Partners/Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
+  controllers: [AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
   providers: [
+    AssistantService, AssistantDal, { provide: ASSISTANT_ENGINE, useClass: DisabledAssistantEngine },
     AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
     InventoryService, InventoryDal, PurchaseService, PurchaseDal, ExportService, ExportDal,
