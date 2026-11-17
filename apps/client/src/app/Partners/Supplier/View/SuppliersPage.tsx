@@ -12,7 +12,7 @@ const supplierFilters: FilterField<SupplierSettlement>[] = [
 
 export function SuppliersPage() {
   const [showArchived, setShowArchived] = useState(false);
-  const { settlements, error, reload } = useSettlements(showArchived);
+  const { settlements, error, refreshError, reload, update } = useSettlements(showArchived);
   const [selected, setSelected] = useState<SupplierSettlement | null>(null);
   const [notice, setNotice] = useState('');
   return (
@@ -31,7 +31,8 @@ export function SuppliersPage() {
         הצג גם ספקים בארכיון
       </label>
       {notice && <div className="notice" role="status">{notice}</div>}
-      {error && <div className="status error">שגיאה בטעינת הספקים</div>}
+      {error && !settlements && <div className="status error">שגיאה בטעינת הספקים <button type="button" className="secondary" onClick={reload}>נסה שוב</button></div>}
+      {refreshError && settlements && <div className="notice" role="status">הרשימה לא התרעננה - מוצגים הנתונים האחרונים <button type="button" className="link" onClick={reload}>נסה שוב</button></div>}
       {!error && settlements === null && <div className="status">טוען...</div>}
       {settlements && (
         <Filterable rows={settlements} fields={supplierFilters}>
@@ -43,10 +44,17 @@ export function SuppliersPage() {
           settlement={selected}
           onClose={() => setSelected(null)}
           onChanged={reload}
-          onDeleted={(result) => { reload(); setNotice(result.archived ? 'הספק הועבר לארכיון' : 'הספק נמחק'); }}
+          onDeleted={(result) => {
+            // The server confirmed the delete - remove the row now, so it can't look active even if the reload fails.
+            const id = selected.supplierId;
+            update((list) => list?.flatMap((s) => (s.supplierId !== id ? [s] : result.archived && showArchived ? [{ ...s, archivedAt: new Date().toISOString() }] : [])) ?? list);
+            reload();
+            setNotice(result.archived ? 'הספק הועבר לארכיון' : 'הספק נמחק');
+          }}
+          onGone={() => { reload(); setSelected(null); setNotice('הספק כבר נמחק - הרשימה עודכנה'); }}
           onEdited={() => setNotice('הספק עודכן בהצלחה')}
         />
       )}
     </section>
   );
-}
+          }
