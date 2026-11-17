@@ -15,7 +15,7 @@ describe('Supplier deferred-check date',()=>{
  });
  it('maps due date into supplier API input and validates before-payment date',()=>{
    const values={...emptySupplierPaymentForm(),supplierId:'1',seasonId:'1',amount:'25',method:PaymentMethod.Check,paidAt:'2026-11-16',dueDate:'2026-12-01',deferredCheck:true};
-   expect(supplierPaymentToInput(values)).toMatchObject({supplierId:1,seasonId:1,amount:25,dueDate:'2026-12-01'});
+   expect(supplierPaymentToInput(values)).toMatchObject({supplierId:1,seasonId:1,amount:25,dueDate:Date.parse('2026-12-01T00:00:00Z')});
    expect('value' in validateSupplierPaymentInput(supplierPaymentToInput(values))).toBe(true);
    expect('errors' in validateSupplierPaymentInput(supplierPaymentToInput({...values,dueDate:'2026-11-15'}))).toBe(true);
    expect(supplierPaymentToInput({...values,deferredCheck:false})).not.toHaveProperty('dueDate');
