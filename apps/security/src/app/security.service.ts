@@ -10,7 +10,7 @@ const FROZEN = 'תחזוקה זמנית, נסו שוב בעוד דקה';
 
 export interface IssuedSession {
   token: string;
-  expiresAt: Date;
+  expiresAt: number;
 }
 
 @Injectable()
@@ -53,10 +53,10 @@ export class SecurityService {
       const users = m.getRepository(SecurityUserEntity);
       const user = await users.findOneBy({ email: input.email });
       if (!user) return { kind: 'unknown' as const };
-      if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) return { kind: 'locked' as const };
+      if (user.lockedUntil && user.lockedUntil > Date.now()) return { kind: 'locked' as const };
       if (!verifyPassword(input.password, user.passwordHash)) {
         const failed = user.failedAttempts + 1;
-        const lock = failed >= MAX_FAILED_ATTEMPTS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null;
+        const lock = failed >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCK_MINUTES * 60_000 : null;
         await users.update({ id: user.id }, { failedAttempts: lock ? 0 : failed, lockedUntil: lock });
         return { kind: 'wrong' as const };
       }
@@ -75,7 +75,7 @@ export class SecurityService {
   private async issueSession(userId: number, m?: EntityManager): Promise<IssuedSession> {
     const repo = m ? m.getRepository(AuthSessionEntity) : this.sessions;
     const token = newSessionToken();
-    const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000);
+    const expiresAt = Date.now() + SESSION_SECONDS * 1000;
     await repo.save(repo.create({ tokenHash: hashToken(token), userId, expiresAt }));
     return { token, expiresAt };
   }
@@ -84,7 +84,7 @@ export class SecurityService {
   async validateToken(token: string | undefined): Promise<SecurityUserEntity | null> {
     if (!token || token.length > MAX_TOKEN_LENGTH) return null;
     const session = await this.sessions.findOneBy({ tokenHash: hashToken(token) });
-    if (!session || session.revokedAt || session.expiresAt.getTime() <= Date.now()) return null;
+    if (!session || session.revokedAt || session.expiresAt <= Date.now()) return null;
     return this.users.findOneBy({ id: session.userId });
   }
 
@@ -95,8 +95,8 @@ export class SecurityService {
     const tokenHash = hashToken(token);
     await this.sessions.manager.transaction(async (m) => {
       await m.query('SELECT pg_advisory_xact_lock($1)', [AUTH_WRITE_LOCK_ID]);
-      await m.getRepository(AuthSessionEntity).update({ tokenHash, revokedAt: IsNull() }, { revokedAt: new Date() });
-      await m.getRepository(LegacyExchangeEntity).update({ sessionTokenHash: tokenHash, closedAt: IsNull() }, { closedAt: new Date() });
+      await m.getRepository(AuthSessionEntity).update({ tokenHash, revokedAt: IsNull() }, { revokedAt: Date.now() });
+      await m.getRepository(LegacyExchangeEntity).update({ sessionTokenHash: tokenHash, closedAt: IsNull() }, { closedAt: Date.now() });
     });
   }
 
@@ -125,7 +125,7 @@ export class SecurityService {
       if (existing) {
         if (existing.closedAt) return 'closed';
         const session = await m.getRepository(AuthSessionEntity).findOneBy({ tokenHash: existing.sessionTokenHash });
-        if (!session || session.revokedAt || session.expiresAt.getTime() <= Date.now()) return 'replayed';
+        if (!session || session.revokedAt || session.expiresAt <= Date.now()) return 'replayed';
         return { reused: { id: user.id, email: user.email } };
       }
       const issued = await this.issueSession(userId, m);
