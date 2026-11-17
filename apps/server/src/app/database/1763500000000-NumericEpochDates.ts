@@ -2,11 +2,13 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
  * Converts every date column to epoch-millisecond bigint (the getTime() representation).
- * Lossless: 'date' columns become UTC-midnight anchors of the stored day; timestamp/timestamptz
- * columns keep their exact instant (their stored wall clock is UTC - writers run with TZ=UTC).
+ * Calendar-preserving: 'date' columns become UTC-midnight anchors of the stored day; timestamp/timestamptz
+ * columns retain their UTC instant to millisecond precision; sub-ms fractions are floored.
+ * Historical exact values require a verified pre-migration native backup.
+ * Naive timestamp UTC provenance must be verified before deployment.
  * No table is truncated and no row is deleted.
  */
-const EPOCH_DEFAULT = `(EXTRACT(EPOCH FROM now())*1000)::bigint`;
+const EPOCH_DEFAULT = `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint`;
 
 /** [table, [date-only columns], [instant columns]] */
 const BUSINESS: [string, string[], string[]][] = [
@@ -94,4 +96,4 @@ export class NumericEpochDates1763500000000 implements MigrationInterface {
     await q.query(`ALTER TABLE "season" ADD CONSTRAINT "season_check" CHECK ("endDate" >= "startDate")`);
     await q.query(`ALTER TABLE "payment" ADD CONSTRAINT "payment_check1" CHECK ("dueDate" IS NULL OR "dueDate" <= "paidAt" + 90)`);
   }
-      }
+  }
