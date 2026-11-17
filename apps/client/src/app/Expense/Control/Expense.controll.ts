@@ -1,5 +1,5 @@
 import { useEntityForm, messageOf } from '@seasonal-manager/client-utils';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ExpenseRow, validateExpenseInput, validateExpenseUpdate, validateGoodsCostUpdate } from '@seasonal-manager/shared-types';
 
 import { useAsync } from '@seasonal-manager/client-utils';
@@ -48,8 +48,11 @@ export function useCarryOver(seasonId: number, allIds: number[], onApproved: () 
   const [selected, setSelected] = useState<number[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
 
   async function approve() {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setErrors([]);
     setSaving(true);
     try {
@@ -59,6 +62,7 @@ export function useCarryOver(seasonId: number, allIds: number[], onApproved: () 
     } catch (err) {
       setErrors(messageOf(err));
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -67,4 +71,3 @@ export function useCarryOver(seasonId: number, allIds: number[], onApproved: () 
 }
 
 export const useExpenseReminders = (seasonId: number) => useAsync(() => fetchExpenseReminders(seasonId), [seasonId]);
-
