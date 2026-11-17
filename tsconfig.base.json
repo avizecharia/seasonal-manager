@@ -23,6 +23,9 @@
       ],
       "@seasonal-manager/client-utils": [
         "./libs/client-utils/src/index.ts"
+      ],
+      "@seasonal-manager/security/*": [
+        "./apps/security/src/*"
       ]
     }
   },
@@ -31,4 +34,3 @@
     "tmp"
   ]
 }
-
