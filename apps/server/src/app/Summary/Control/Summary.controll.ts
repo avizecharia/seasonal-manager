@@ -1,9 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
-import { SUMMARY_ROUTE } from '../Route/Summary.route';
+
 import { SummaryService } from '../Service/Summary.servise';
 
-@Controller(SUMMARY_ROUTE)
+@Controller('summary')
 export class SummaryController {
   constructor(private readonly service: SummaryService) {}
 
@@ -17,4 +17,3 @@ export class SummaryController {
     return this.service.breakdown(q.seasonId);
   }
 }
-
