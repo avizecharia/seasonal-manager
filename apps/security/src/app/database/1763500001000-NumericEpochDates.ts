@@ -2,11 +2,11 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
  * Converts the security schema's seven timestamp columns to epoch-millisecond bigint.
- * Lossless: EXTRACT(EPOCH ...) treats a timestamp-without-tz stored wall clock as UTC
- * (writers run with TZ=UTC) and a timestamptz as the absolute instant, both session-TZ
- * independent, so sessions and lockouts keep their exact expiry/created instants.
+ * EXTRACT(EPOCH ...) treats a timestamp-without-tz stored wall clock as UTC
+ * (provenance must be verified before deployment) and a timestamptz as the absolute instant, both session-TZ
+ * independent. Sub-ms fractions are floored; a verified native backup retains originals.
  */
-const EPOCH_DEFAULT = `(EXTRACT(EPOCH FROM now())*1000)::bigint`;
+const EPOCH_DEFAULT = `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint`;
 const toMs = (col: string) => `FLOOR(EXTRACT(EPOCH FROM ${col === 'revokedAt' ? `"${col}"` : `("${col}" AT TIME ZONE 'UTC')`})*1000)::bigint`;
 const toTs = (col: string) => `to_timestamp("${col}"/1000.0)`;
 
