@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ExpenseRow } from '@seasonal-manager/shared-types';
 import { formatDate, formatMoney } from '@seasonal-manager/client-utils';
-import { PURCHASES_PATH } from '../../Transactions/Purchase/Route/Purchase.route';
+import { PURCHASES_PATH } from '../../Shared/routes.config';
 import { useGoodsCostForm } from '../Control/Expense.controll';
 
 export function GoodsExpenseDetails({ expense, seasonId, onSaved }: { expense: ExpenseRow; seasonId: number; onSaved: () => void }) {
