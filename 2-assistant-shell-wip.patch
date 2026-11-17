@@ -1,0 +1,1266 @@
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/client/src/app/Assistant/Control/Assistant.controll.ts repo/apps/client/src/app/Assistant/Control/Assistant.controll.ts
+--- clean/apps/client/src/app/Assistant/Control/Assistant.controll.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/client/src/app/Assistant/Control/Assistant.controll.ts	2026-11-17 09:11:07.013778033 +0200
+@@ -0,0 +1,146 @@
++import { useCallback, useEffect, useRef, useState } from 'react';
++import { AssistantConversation, AssistantMessage, AssistantStatus } from '@seasonal-manager/shared-types';
++import { AssistantApiError, createConversation, deleteConversation, fetchConversations, fetchMessages, fetchStatus, renameConversation, sendMessage } from '../Dal/Assistant.dal';
++import { newClientMessageId } from '../Helpers/Assistant.helpers';
++
++type View = 'list' | 'chat';
++interface Pending { clientMessageId: string; text: string }
++
++const messageOf = (e: unknown, fallback: string) => (e instanceof AssistantApiError ? e.message : fallback);
++
++/** State for the assistant panel. Reads happen only while the panel is open. */
++export function useAssistant(open: boolean) {
++  const [status, setStatus] = useState<AssistantStatus | null>(null);
++  const [view, setView] = useState<View>('list');
++  const [conversations, setConversations] = useState<AssistantConversation[] | null>(null);
++  const [listError, setListError] = useState('');
++  const [conversationId, setConversationId] = useState<number | null>(null);
++  const [messages, setMessages] = useState<AssistantMessage[]>([]);
++  const [loadingMessages, setLoadingMessages] = useState(false);
++  const [draft, setDraftState] = useState('');
++  const [pending, setPending] = useState<Pending | null>(null);
++  const [error, setError] = useState('');
++  const activeRef = useRef<number | null>(null);
++  const mountedRef = useRef(true);
++  // One draft per conversation (or per unsent new chat), so switching never loses typed text.
++  const draftsRef = useRef<Record<string, string>>({});
++  const keyRef = useRef('new');
++  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
++  const setDraft = useCallback((value: string) => { setDraftState(value); draftsRef.current[keyRef.current] = value; }, []);
++  const switchDraft = useCallback((key: string) => { keyRef.current = key; setDraftState(draftsRef.current[key] ?? ''); }, []);
++  const sendingRef = useRef(false);
++  // Same id for retries of the same text, so a retry can never duplicate a turn.
++  const attemptRef = useRef<Pending | null>(null);
++
++  const loadList = useCallback(async () => {
++    setListError('');
++    try {
++      const rows = await fetchConversations();
++      if (mountedRef.current) setConversations(rows);
++    } catch (e) {
++      if (mountedRef.current) setListError(messageOf(e, 'לא הצלחנו לטעון את השיחות'));
++    }
++  }, []);
++
++  useEffect(() => {
++    if (!open) return;
++    fetchStatus().then((v) => mountedRef.current && setStatus(v)).catch(() => mountedRef.current && setStatus({ enabled: false }));
++    void loadList();
++  }, [open, loadList]);
++
++  const openConversation = useCallback(async (id: number) => {
++    activeRef.current = id;
++    switchDraft(String(id));
++    setConversationId(id);
++    setMessages([]);
++    setError('');
++    setPending(null);
++    attemptRef.current = null;
++    setView('chat');
++    setLoadingMessages(true);
++    try {
++      const rows = await fetchMessages(id);
++      if (mountedRef.current && activeRef.current === id) setMessages(rows);
++    } catch (e) {
++      if (mountedRef.current && activeRef.current === id) setError(messageOf(e, 'לא הצלחנו לטעון את ההודעות'));
++    } finally {
++      if (mountedRef.current && activeRef.current === id) setLoadingMessages(false);
++    }
++  }, [switchDraft]);
++
++  /** A new chat is only local until the first message is sent, so no empty rows are created. */
++  const startNew = useCallback(() => {
++    activeRef.current = null;
++    setConversationId(null);
++    setMessages([]);
++    setError('');
++    setPending(null);
++    switchDraft('new');
++    attemptRef.current = null;
++    setView('chat');
++  }, [switchDraft]);
++
++  const backToList = useCallback(() => {
++    activeRef.current = null;
++    setView('list');
++    setConversationId(null);
++    setMessages([]);
++    setPending(null);
++    setError('');
++    void loadList();
++  }, [loadList]);
++
++  const send = useCallback(async () => {
++    const text = draft.trim();
++    if (!text || sendingRef.current || !status?.enabled) return;
++    sendingRef.current = true;
++    const attempt = attemptRef.current?.text === text ? attemptRef.current : { clientMessageId: newClientMessageId(), text };
++    attemptRef.current = attempt;
++    setPending(attempt);
++    setError('');
++    try {
++      const origin = keyRef.current;
++      let id = activeRef.current;
++      if (id === null) {
++        id = (await createConversation()).id;
++        if (!mountedRef.current) return;
++        // Keep the typed text under the new conversation so a failed first send can be retried.
++        draftsRef.current[String(id)] = draftsRef.current[origin] ?? text;
++        delete draftsRef.current[origin];
++        // Only adopt it as the open conversation if the user is still on this new chat.
++        if (keyRef.current === origin) {
++          activeRef.current = id;
++          keyRef.current = String(id);
++          setConversationId(id);
++        }
++      }
++      const turn = await sendMessage(id, attempt.clientMessageId, text);
++      if (mountedRef.current && activeRef.current === id) {
++        setMessages((m) => (m.some((x) => x.id === turn.user.id) ? m : [...m, turn.user, turn.assistant]));
++        delete draftsRef.current[String(id)];
++        setDraftState('');
++        attemptRef.current = null;
++      }
++    } catch (e) {
++      if (!mountedRef.current) return;
++      setError(messageOf(e, 'לא הצלחנו לשלוח. ההודעה לא נשמרה, אפשר לנסות שוב'));
++      if (e instanceof AssistantApiError && e.code === 'assistant_disabled') setStatus({ enabled: false });
++    } finally {
++      if (mountedRef.current) setPending(null);
++      sendingRef.current = false;
++    }
++  }, [draft, status]);
++
++
++  const rename = useCallback(async (id: number, title: string) => {
++    await renameConversation(id, title);
++    await loadList();
++  }, [loadList]);
++
++  const remove = useCallback(async (id: number) => {
++    await deleteConversation(id);
++    await loadList();
++  }, [loadList]);
++
++  return { status, view, conversations, listError, conversationId, messages, loadingMessages, draft, setDraft, pending, error, openConversation, startNew, backToList, send, rename, remove, reloadList: loadList };
++}
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/client/src/app/Assistant/Dal/Assistant.dal.ts repo/apps/client/src/app/Assistant/Dal/Assistant.dal.ts
+--- clean/apps/client/src/app/Assistant/Dal/Assistant.dal.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/client/src/app/Assistant/Dal/Assistant.dal.ts	2026-11-17 09:05:15.827532561 +0200
+@@ -0,0 +1,28 @@
++import { UNAUTHORIZED_EVENT } from '@seasonal-manager/client-utils';
++import { AssistantConversation, AssistantMessage, AssistantStatus, AssistantTurn } from '@seasonal-manager/shared-types';
++
++export class AssistantApiError extends Error {
++  constructor(message: string, readonly status: number, readonly code?: string) {
++    super(message);
++  }
++}
++
++async function request<T>(path: string, init?: RequestInit): Promise<T> {
++  const res = await fetch(`/api/assistant${path}`, init);
++  if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
++  if (!res.ok) {
++    const data = await res.json().catch(() => ({}));
++    throw new AssistantApiError(typeof data.message === 'string' ? data.message : 'שגיאה', res.status, typeof data.code === 'string' ? data.code : undefined);
++  }
++  return res.status === 204 ? (undefined as T) : res.json();
++}
++
++const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
++
++export const fetchStatus = () => request<AssistantStatus>('/status');
++export const fetchConversations = () => request<AssistantConversation[]>('/conversations');
++export const createConversation = () => request<AssistantConversation>('/conversations', json('POST', {}));
++export const fetchMessages = (id: number) => request<AssistantMessage[]>(`/conversations/${id}/messages`);
++export const sendMessage = (id: number, clientMessageId: string, content: string) => request<AssistantTurn>(`/conversations/${id}/messages`, json('POST', { clientMessageId, content }));
++export const renameConversation = (id: number, title: string) => request<void>(`/conversations/${id}`, json('PATCH', { title }));
++export const deleteConversation = (id: number) => request<void>(`/conversations/${id}`, { method: 'DELETE' });
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/client/src/app/Assistant/Helpers/Assistant.helpers.ts repo/apps/client/src/app/Assistant/Helpers/Assistant.helpers.ts
+--- clean/apps/client/src/app/Assistant/Helpers/Assistant.helpers.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/client/src/app/Assistant/Helpers/Assistant.helpers.ts	2026-11-17 09:05:15.827532561 +0200
+@@ -0,0 +1,12 @@
++/** The shell is hidden unless the build turns it on (VITE_ASSISTANT_SHELL=1). */
++export const assistantShellEnabled = (): boolean => import.meta.env['VITE_ASSISTANT_SHELL'] === '1';
++
++export const newClientMessageId = (): string =>
++  typeof crypto !== 'undefined' && 'randomUUID' in crypto
++    ? crypto.randomUUID()
++    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
++        const r = Math.floor(Math.random() * 16);
++        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
++      });
++
++export const DISABLED_NOTICE = 'העוזר עדיין לא מחובר. אפשר לראות את השיחות, אבל עדיין אי אפשר לשלוח הודעות.';
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/client/src/app/Assistant/View/AssistantLauncher.spec.tsx repo/apps/client/src/app/Assistant/View/AssistantLauncher.spec.tsx
+--- clean/apps/client/src/app/Assistant/View/AssistantLauncher.spec.tsx	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/client/src/app/Assistant/View/AssistantLauncher.spec.tsx	2026-11-17 09:11:07.021778157 +0200
+@@ -0,0 +1,163 @@
++import { fireEvent, render, screen, waitFor } from '@testing-library/react';
++import { AssistantLauncher } from './AssistantLauncher';
++
++interface Call { url: string; method: string; body?: unknown }
++const calls: Call[] = [];
++let enabled = true;
++let failSend = false;
++let conversations: { id: number; title: string; createdAt: number; updatedAt: number }[] = [];
++const stored: Record<number, unknown[]> = {};
++
++const respond = (data: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(data), { status });
++
++beforeEach(() => {
++  calls.length = 0; enabled = true; failSend = false; conversations = [];
++  Object.keys(stored).forEach((k) => delete stored[Number(k)]);
++  globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
++    const u = String(url).replace('/api/assistant', '');
++    const method = init?.method ?? 'GET';
++    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
++    calls.push({ url: u, method, body });
++    if (u === '/status') return respond({ enabled });
++    if (u === '/conversations' && method === 'GET') return respond(conversations);
++    if (u === '/conversations' && method === 'POST') return respond({ id: 7, title: '', createdAt: 1, updatedAt: 1 }, 201);
++    const msgs = /^\/conversations\/(\d+)\/messages$/.exec(u);
++    if (msgs && method === 'GET') return respond(stored[Number(msgs[1])] ?? []);
++    if (msgs && method === 'POST') {
++      if (failSend) return respond({ code: 'assistant_failed', message: 'העוזר לא הצליח לענות. ההודעה לא נשמרה, אפשר לנסות שוב' }, 503);
++      return respond({ user: { id: 1, conversationId: 7, role: 'user', content: body.content, createdAt: 1 }, assistant: { id: 2, conversationId: 7, role: 'assistant', content: 'תשובה', createdAt: 2 } }, 201);
++    }
++    if (/^\/conversations\/\d+$/.test(u) && method === 'DELETE') return respond(null, 204);
++    return respond({}, 404);
++  }) as unknown as typeof fetch;
++});
++
++const open = async () => { render(<AssistantLauncher />); fireEvent.click(screen.getByLabelText('פתח את העוזר')); await screen.findByTestId('assistant-panel'); };
++
++describe('AssistantLauncher', () => {
++  it('כפתור צף פותח חלונית וסוגר עם Esc, ואין קריאות לשרת לפני הפתיחה', async () => {
++    render(<AssistantLauncher />);
++    expect(calls).toHaveLength(0);
++    fireEvent.click(screen.getByLabelText('פתח את העוזר'));
++    expect(await screen.findByTestId('assistant-panel')).toBeTruthy();
++    fireEvent.keyDown(window, { key: 'Escape' });
++    await waitFor(() => expect(screen.queryByTestId('assistant-panel')).toBeNull());
++  });
++
++  it('רשימת שיחות קודמות נטענת ופתיחת שיחה טוענת את ההודעות שלה', async () => {
++    conversations = [{ id: 3, title: 'מלאי אתרוגים', createdAt: 1, updatedAt: 5 }];
++    stored[3] = [{ id: 10, conversationId: 3, role: 'user', content: 'שלום', createdAt: 1 }, { id: 11, conversationId: 3, role: 'assistant', content: 'היי', createdAt: 2 }];
++    await open();
++    fireEvent.click(await screen.findByText('מלאי אתרוגים'));
++    expect(await screen.findByText('שלום')).toBeTruthy();
++    expect(screen.getByText('היי')).toBeTruthy();
++    fireEvent.click(screen.getByText('כל השיחות'));
++    expect(await screen.findByText('מלאי אתרוגים')).toBeTruthy();
++  });
++
++  it('עוזר לא מחובר: מוצגת הודעה, אי אפשר לשלוח, ושום שיחה לא נוצרת', async () => {
++    enabled = false;
++    await open();
++    expect(await screen.findByText(/העוזר עדיין לא מחובר\. אפשר/)).toBeTruthy();
++    fireEvent.click(screen.getByText('שיחה חדשה'));
++    const input = screen.getByLabelText('הודעה לעוזר') as HTMLTextAreaElement;
++    expect(input.disabled).toBe(true);
++    expect((screen.getByText('שלח') as HTMLButtonElement).disabled).toBe(true);
++    expect(calls.some((c) => c.method === 'POST')).toBe(false);
++  });
++
++  it('שיחה חדשה נוצרת רק בשליחה הראשונה ואז מוצגת התשובה', async () => {
++    await open();
++    await screen.findByText(/עדיין אין שיחות/);
++    fireEvent.click(screen.getByText('שיחה חדשה'));
++    expect(calls.some((c) => c.method === 'POST')).toBe(false);
++    fireEvent.change(screen.getByLabelText('הודעה לעוזר'), { target: { value: 'מה המצב' } });
++    fireEvent.click(screen.getByText('שלח'));
++    expect(await screen.findByText('תשובה')).toBeTruthy();
++    expect((screen.getByLabelText('הודעה לעוזר') as HTMLTextAreaElement).value).toBe('');
++    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual(['/conversations', '/conversations/7/messages']);
++  });
++
++  it('כשל בשליחה: הטקסט נשאר בתיבה, מוצגת שגיאה, וניסיון חוזר שולח את אותו מזהה בלי ליצור שיחה נוספת', async () => {
++    await open();
++    await screen.findByText(/עדיין אין שיחות/);
++    fireEvent.click(screen.getByText('שיחה חדשה'));
++    failSend = true;
++    fireEvent.change(screen.getByLabelText('הודעה לעוזר'), { target: { value: 'ננסה' } });
++    fireEvent.click(screen.getByText('שלח'));
++    expect(await screen.findByRole('alert')).toBeTruthy();
++    expect((screen.getByLabelText('הודעה לעוזר') as HTMLTextAreaElement).value).toBe('ננסה');
++    failSend = false;
++    fireEvent.click(screen.getByText('שלח'));
++    expect(await screen.findByText('תשובה')).toBeTruthy();
++    const sends = calls.filter((c) => c.method === 'POST' && c.url.endsWith('/messages'));
++    expect(sends).toHaveLength(2);
++    expect((sends[0].body as { clientMessageId: string }).clientMessageId).toBe((sends[1].body as { clientMessageId: string }).clientMessageId);
++    expect(calls.filter((c) => c.url === '/conversations' && c.method === 'POST')).toHaveLength(1);
++  });
++
++  it('מחיקת שיחה דורשת אישור', async () => {
++    conversations = [{ id: 3, title: 'למחוק', createdAt: 1, updatedAt: 5 }];
++    await open();
++    await screen.findByText('למחוק');
++    vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
++    fireEvent.click(screen.getByLabelText('מחק את השיחה למחוק'));
++    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
++    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
++    fireEvent.click(screen.getByLabelText('מחק את השיחה למחוק'));
++    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/conversations/3')).toBe(true));
++  });
++});
++
++describe('AssistantLauncher isolation and drafts', () => {
++  it('הטיוטה נשמרת לכל שיחה בנפרד כשעוברים בין שיחות', async () => {
++    conversations = [{ id: 3, title: 'א', createdAt: 1, updatedAt: 5 }, { id: 4, title: 'ב', createdAt: 1, updatedAt: 4 }];
++    await open();
++    fireEvent.click(await screen.findByText('א'));
++    await screen.findByLabelText('הודעה לעוזר');
++    fireEvent.change(screen.getByLabelText('הודעה לעוזר'), { target: { value: 'טיוטה א' } });
++    fireEvent.click(screen.getByText('כל השיחות'));
++    fireEvent.click(await screen.findByText('ב'));
++    expect((screen.getByLabelText('הודעה לעוזר') as HTMLTextAreaElement).value).toBe('');
++    fireEvent.click(screen.getByText('כל השיחות'));
++    fireEvent.click(await screen.findByText('א'));
++    expect((screen.getByLabelText('הודעה לעוזר') as HTMLTextAreaElement).value).toBe('טיוטה א');
++  });
++
++  it('כשל בטעינת הרשימה לא מוחק טיוטה שנכתבה', async () => {
++    await open();
++    await screen.findByText(/עדיין אין שיחות/);
++    fireEvent.click(screen.getByText('שיחה חדשה'));
++    fireEvent.change(screen.getByLabelText('הודעה לעוזר'), { target: { value: 'חשוב' } });
++    const real = globalThis.fetch;
++    globalThis.fetch = vi.fn(async () => new Response('{}', { status: 500 })) as unknown as typeof fetch;
++    fireEvent.click(screen.getByText('כל השיחות'));
++    expect(await screen.findByText(/לא הצלחנו לטעון את השיחות|שגיאה/)).toBeTruthy();
++    globalThis.fetch = real;
++    fireEvent.click(screen.getByText('שיחה חדשה'));
++    expect((screen.getByLabelText('הודעה לעוזר') as HTMLTextAreaElement).value).toBe('חשוב');
++  });
++
++  it('החלפת משתמש (key חדש) מנקה הכול, ותשובה מאוחרת של המשתמש הקודם לא נכנסת', async () => {
++    let release: (r: Response) => void = () => undefined;
++    conversations = [{ id: 3, title: 'של משתמש א', createdAt: 1, updatedAt: 5 }];
++    const base = globalThis.fetch;
++    const { rerender } = render(<AssistantLauncher key="u1" />);
++    fireEvent.click(screen.getByLabelText('פתח את העוזר'));
++    await screen.findByText('של משתמש א');
++    globalThis.fetch = vi.fn((url: RequestInfo | URL, init?: RequestInit) =>
++      String(url).endsWith('/conversations') && !init?.method ? new Promise<Response>((r) => { release = r; }) : base(url, init)) as unknown as typeof fetch;
++    fireEvent.click(screen.getByText('שיחה חדשה'));
++    fireEvent.click(screen.getByText('כל השיחות'));
++    globalThis.fetch = base;
++    conversations = [];
++    rerender(<AssistantLauncher key="u2" />);
++    expect(screen.queryByText('של משתמש א')).toBeNull();
++    release(respond([{ id: 3, title: 'של משתמש א', createdAt: 1, updatedAt: 5 }]));
++    await new Promise((r) => setTimeout(r, 30));
++    expect(screen.queryByText('של משתמש א')).toBeNull();
++    fireEvent.click(screen.getByLabelText('פתח את העוזר'));
++    await screen.findByText(/עדיין אין שיחות/);
++    expect(screen.queryByText('של משתמש א')).toBeNull();
++  });
++});
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/client/src/app/Assistant/View/AssistantLauncher.tsx repo/apps/client/src/app/Assistant/View/AssistantLauncher.tsx
+--- clean/apps/client/src/app/Assistant/View/AssistantLauncher.tsx	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/client/src/app/Assistant/View/AssistantLauncher.tsx	2026-11-17 09:08:49.006843314 +0200
+@@ -0,0 +1,101 @@
++import { useEffect, useRef, useState } from 'react';
++import { ASSISTANT_MAX_MESSAGE_LENGTH } from '@seasonal-manager/shared-types';
++import { useAssistant } from '../Control/Assistant.controll';
++import { DISABLED_NOTICE } from '../Helpers/Assistant.helpers';
++import './assistant.css';
++
++const icon = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
++
++/** Floating button that opens the assistant over whatever screen is showing; the page underneath stays mounted. */
++export function AssistantLauncher() {
++  const [open, setOpen] = useState(false);
++  const chat = useAssistant(open);
++  const buttonRef = useRef<HTMLButtonElement>(null);
++  const inputRef = useRef<HTMLTextAreaElement>(null);
++  const endRef = useRef<HTMLDivElement>(null);
++  const disabled = chat.status !== null && !chat.status.enabled;
++
++  useEffect(() => {
++    if (!open) return;
++    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
++    window.addEventListener('keydown', onKey);
++    return () => window.removeEventListener('keydown', onKey);
++  }, [open]);
++
++  useEffect(() => { endRef.current?.scrollIntoView?.({ block: 'end' }); }, [chat.messages.length, chat.pending]);
++  useEffect(() => { if (open && chat.view === 'chat') inputRef.current?.focus(); }, [open, chat.view]);
++
++  const close = () => { setOpen(false); buttonRef.current?.focus(); };
++
++  return (
++    <>
++      {!open && (
++        <button ref={buttonRef} type="button" className="assistant-fab" aria-label="פתח את העוזר" onClick={() => setOpen(true)}>
++          <svg {...icon}><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
++        </button>
++      )}
++      {open && (
++        <section className="assistant-panel" role="dialog" aria-label="העוזר" data-testid="assistant-panel">
++          <header className="assistant-head">
++            {chat.view === 'chat' ? (
++              <button type="button" className="assistant-link" onClick={chat.backToList}>כל השיחות</button>
++            ) : (
++              <strong>העוזר</strong>
++            )}
++            <span className="assistant-head-actions">
++              {chat.view === 'list' && <button type="button" className="assistant-link" onClick={chat.startNew}>שיחה חדשה</button>}
++              <button type="button" className="assistant-close" aria-label="סגור את העוזר" onClick={close}>×</button>
++            </span>
++          </header>
++          {disabled && <p className="assistant-banner" role="status">{DISABLED_NOTICE}</p>}
++
++          {chat.view === 'list' ? (
++            <div className="assistant-body">
++              {chat.listError && <p className="assistant-error">{chat.listError} <button type="button" className="assistant-link" onClick={chat.reloadList}>נסה שוב</button></p>}
++              {!chat.listError && chat.conversations === null && <p className="muted">טוען...</p>}
++              {chat.conversations?.length === 0 && <p className="muted">עדיין אין שיחות. לחץ על "שיחה חדשה" כדי להתחיל.</p>}
++              <ul className="assistant-list">
++                {chat.conversations?.map((c) => (
++                  <li key={c.id}>
++                    <button type="button" className="assistant-conv" onClick={() => void chat.openConversation(c.id)}>
++                      <span className="assistant-conv-title">{c.title || 'שיחה ללא שם'}</span>
++                      <span className="muted">{new Date(c.updatedAt).toLocaleDateString('he-IL')}</span>
++                    </button>
++                    <button type="button" className="assistant-delete" aria-label={`מחק את השיחה ${c.title}`} onClick={() => { if (window.confirm('למחוק את השיחה? אי אפשר לשחזר אותה.')) void chat.remove(c.id); }}>מחק</button>
++                  </li>
++                ))}
++              </ul>
++            </div>
++          ) : (
++            <>
++              <div className="assistant-body" aria-live="polite">
++                {chat.loadingMessages && <p className="muted">טוען...</p>}
++                {chat.messages.map((m) => (
++                  <div key={m.id} className={`assistant-msg ${m.role}`}>{m.content}</div>
++                ))}
++                {chat.pending && <div className="assistant-msg user pending">{chat.pending.text}</div>}
++                {chat.pending && <p className="muted">העוזר חושב...</p>}
++                <div ref={endRef} />
++              </div>
++              {chat.error && <p className="assistant-error" role="alert">{chat.error}</p>}
++              <form className="assistant-form" onSubmit={(e) => { e.preventDefault(); void chat.send(); }}>
++                <textarea
++                  ref={inputRef}
++                  value={chat.draft}
++                  rows={2}
++                  maxLength={ASSISTANT_MAX_MESSAGE_LENGTH}
++                  placeholder={disabled ? 'העוזר עדיין לא מחובר' : 'כתוב הודעה...'}
++                  aria-label="הודעה לעוזר"
++                  disabled={disabled || chat.status === null}
++                  onChange={(e) => chat.setDraft(e.target.value)}
++                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void chat.send(); } }}
++                />
++                <button type="submit" disabled={disabled || chat.status === null || !chat.draft.trim() || chat.pending !== null}>שלח</button>
++              </form>
++            </>
++          )}
++        </section>
++      )}
++    </>
++  );
++}
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/client/src/app/Assistant/View/assistant.css repo/apps/client/src/app/Assistant/View/assistant.css
+--- clean/apps/client/src/app/Assistant/View/assistant.css	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/client/src/app/Assistant/View/assistant.css	2026-11-17 09:08:49.010843376 +0200
+@@ -0,0 +1,26 @@
++.assistant-fab { position: fixed; inset-inline-end: 16px; bottom: 20px; z-index: 40; width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 0; background: var(--green); color: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 10px rgba(0,0,0,.3); cursor: pointer; }
++.assistant-fab:focus-visible { outline: 3px solid #222; outline-offset: 2px; }
++.assistant-panel { position: fixed; z-index: 60; inset-block: 0; inset-inline-end: 0; width: min(420px, 100vw); height: 100dvh; display: flex; flex-direction: column; background: #fff; border-inline-start: 1px solid var(--line); box-shadow: -4px 0 16px rgba(0,0,0,.2); }
++.assistant-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--green); color: #fff; }
++.assistant-head-actions { display: inline-flex; align-items: center; gap: 8px; }
++.assistant-head .assistant-link { color: #fff; }
++.assistant-close { width: 44px; height: 44px; font-size: 1.6rem; line-height: 1; background: transparent; border: 0; color: #fff; cursor: pointer; border-radius: 8px; }
++.assistant-link { background: transparent; border: 0; padding: 8px; min-height: 44px; color: var(--green); cursor: pointer; text-decoration: underline; font: inherit; }
++.assistant-delete { background: transparent; border: 0; padding: 8px; min-height: 44px; color: #b3261e; cursor: pointer; text-decoration: underline; font: inherit; }
++.assistant-delete:hover, .assistant-delete:focus-visible { background: #fdecea; }
++.assistant-banner { margin: 0; padding: 8px 12px; background: #fff7e0; border-bottom: 1px solid #ecd9a0; font-size: .9rem; }
++.assistant-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
++.assistant-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
++.assistant-list li { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; }
++.assistant-conv { flex: 1; min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; background: transparent; border: 0; text-align: start; cursor: pointer; font: inherit; }
++.assistant-conv-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
++.assistant-msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
++.assistant-msg.user { align-self: flex-start; background: #e4f1e9; }
++.assistant-msg.assistant { align-self: flex-end; background: var(--bg); border: 1px solid var(--line); }
++.assistant-msg.pending { opacity: .6; }
++.assistant-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: #fff; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
++.assistant-form textarea { flex: 1; resize: none; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
++.assistant-form button { min-width: 64px; }
++@media (max-width: 600px) { .assistant-panel { width: 100vw; border-inline-start: 0; } }
++.assistant-panel .muted { color: #666; margin: 0; font-size: .9rem; }
++.assistant-error { margin: 0; padding: 8px 12px; color: #b00020; font-size: .9rem; }
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/client/src/app/app.tsx repo/apps/client/src/app/app.tsx
+--- clean/apps/client/src/app/app.tsx	2026-11-17 09:09:16.839275581 +0200
++++ repo/apps/client/src/app/app.tsx	2026-11-17 09:10:51.525537411 +0200
+@@ -18,6 +18,8 @@
+ import { INVENTORY_PATH } from './Inventory/Route/Inventory.route';
+ import { SEASON_PATH } from './Season/Route/Season.route';
+ import { AppRoutes } from './Shared/AppRoutes';
++import { AssistantLauncher } from './Assistant/View/AssistantLauncher';
++import { assistantShellEnabled } from './Assistant/Helpers/Assistant.helpers';
+ import { downloadBackup } from './Export/Helpers/Export.helpers';
+ 
+ const iconProps = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+@@ -43,6 +45,7 @@
+   return (
+     <>
+       <NoticeHost />
++      {assistantShellEnabled() && <AssistantLauncher key={user.id} />}
+       <header className="app-header">
+         <span>ניהול עסק</span>
+         <span className="current-season">
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/Assistant/Assistant.entities.ts repo/apps/server/src/app/Assistant/Assistant.entities.ts
+--- clean/apps/server/src/app/Assistant/Assistant.entities.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/server/src/app/Assistant/Assistant.entities.ts	2026-11-17 09:15:41.632459705 +0200
+@@ -0,0 +1,40 @@
++import { Column, Entity, Index, PrimaryColumn, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
++
++/** Epoch milliseconds stored as bigint; read back as a JS number. */
++const ms: ValueTransformer = {
++  to: (v?: number | null) => v,
++  from: (v?: string | null) => (v === null || v === undefined ? v : Number(v)),
++};
++
++@Entity('assistant_conversation')
++export class AssistantConversationEntity {
++  @PrimaryGeneratedColumn() id!: number;
++  @Column() userId!: number;
++  @Column({ type: 'varchar', length: 80, default: '' }) title!: string;
++  @Column({ type: 'bigint', transformer: ms }) createdAt!: number;
++  @Column({ type: 'bigint', transformer: ms }) updatedAt!: number;
++}
++
++@Entity('assistant_message')
++@Index(['conversationId', 'clientMessageId', 'role'], { unique: true })
++export class AssistantMessageEntity {
++  @PrimaryGeneratedColumn() id!: number;
++  @Column() userId!: number;
++  @Column() conversationId!: number;
++  @Column({ type: 'varchar', length: 16 }) role!: 'user' | 'assistant';
++  @Column({ type: 'text' }) content!: string;
++  @Column({ type: 'uuid' }) clientMessageId!: string;
++  @Column({ type: 'bigint', transformer: ms }) createdAt!: number;
++}
++
++/** Marks a turn whose engine call is running, so a retry or double click cannot start a second upstream call. */
++@Entity('assistant_turn_claim')
++export class AssistantTurnClaimEntity {
++  @PrimaryColumn() conversationId!: number;
++  @PrimaryColumn({ type: 'uuid' }) clientMessageId!: string;
++  @Column() userId!: number;
++  @Column({ type: 'bigint', transformer: ms }) claimedAt!: number;
++  @Column({ type: 'uuid' }) ownerToken!: string;
++}
++
++export const ASSISTANT_ENTITIES = [AssistantConversationEntity, AssistantMessageEntity, AssistantTurnClaimEntity];
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/Assistant/Control/Assistant.controll.ts repo/apps/server/src/app/Assistant/Control/Assistant.controll.ts
+--- clean/apps/server/src/app/Assistant/Control/Assistant.controll.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/server/src/app/Assistant/Control/Assistant.controll.ts	2026-11-17 09:04:06.930461508 +0200
+@@ -0,0 +1,51 @@
++import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
++import {
++  CreateConversationInput, RenameConversationInput, SendAssistantMessageInput,
++  createConversationSchema, renameConversationSchema, sendAssistantMessageSchema,
++} from '@seasonal-manager/shared-types';
++import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
++import { AssistantService } from '../Service/Assistant.servise';
++
++@Controller('assistant')
++export class AssistantController {
++  constructor(private readonly service: AssistantService) {}
++
++  @Get('status')
++  status() {
++    return this.service.status();
++  }
++
++  @Get('conversations')
++  list() {
++    return this.service.listConversations();
++  }
++
++  @Post('conversations')
++  @HttpCode(201)
++  create(@Body(new JoiValidationPipe(createConversationSchema)) body: CreateConversationInput) {
++    return this.service.createConversation(body);
++  }
++
++  @Patch('conversations/:id')
++  @HttpCode(204)
++  rename(@Param('id', ParseIntPipe) id: number, @Body(new JoiValidationPipe(renameConversationSchema)) body: RenameConversationInput) {
++    return this.service.rename(id, body);
++  }
++
++  @Delete('conversations/:id')
++  @HttpCode(204)
++  remove(@Param('id', ParseIntPipe) id: number) {
++    return this.service.remove(id);
++  }
++
++  @Get('conversations/:id/messages')
++  messages(@Param('id', ParseIntPipe) id: number) {
++    return this.service.listMessages(id);
++  }
++
++  @Post('conversations/:id/messages')
++  @HttpCode(201)
++  send(@Param('id', ParseIntPipe) id: number, @Body(new JoiValidationPipe(sendAssistantMessageSchema)) body: SendAssistantMessageInput) {
++    return this.service.send(id, body);
++  }
++}
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/Assistant/Dal/Assistant.dal.ts repo/apps/server/src/app/Assistant/Dal/Assistant.dal.ts
+--- clean/apps/server/src/app/Assistant/Dal/Assistant.dal.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/server/src/app/Assistant/Dal/Assistant.dal.ts	2026-11-17 09:15:41.632459705 +0200
+@@ -0,0 +1,102 @@
++import { Injectable } from '@nestjs/common';
++import { InjectRepository } from '@nestjs/typeorm';
++import { DataSource, Repository } from 'typeorm';
++import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
++import { AssistantConversationEntity, AssistantMessageEntity, AssistantTurnClaimEntity } from '../Assistant.entities';
++import { MAX_CONVERSATIONS_LISTED, MAX_MESSAGES_LISTED } from '../Helpers/Assistant.helpers';
++
++export class ClaimLostError extends Error {}
++
++@Injectable()
++export class AssistantDal {
++  constructor(
++    @InjectRepository(AssistantConversationEntity) private readonly conversations: Repository<AssistantConversationEntity>,
++    @InjectRepository(AssistantMessageEntity) private readonly messages: Repository<AssistantMessageEntity>,
++    private readonly ds: DataSource,
++  ) {}
++
++  /** Only conversations that have at least one message, newest first. */
++  listConversations() {
++    return this.conversations
++      .createQueryBuilder('c')
++      .where('c."userId" = :userId', { userId: currentUserId() })
++      .andWhere('EXISTS (SELECT 1 FROM assistant_message m WHERE m."conversationId" = c.id)')
++      .orderBy('c."updatedAt"', 'DESC')
++      .addOrderBy('c.id', 'DESC')
++      .limit(MAX_CONVERSATIONS_LISTED)
++      .getMany();
++  }
++
++  findConversation(id: number) {
++    return this.conversations.findOneBy({ id, userId: currentUserId() });
++  }
++
++  createConversation(title: string, now: number) {
++    return this.conversations.save(this.conversations.create({ userId: currentUserId(), title, createdAt: now, updatedAt: now }));
++  }
++
++  async renameConversation(id: number, title: string) {
++    const res = await this.conversations.update({ id, userId: currentUserId() }, { title });
++    return (res.affected ?? 0) > 0;
++  }
++
++  async deleteConversation(id: number) {
++    const res = await this.conversations.delete({ id, userId: currentUserId() });
++    return (res.affected ?? 0) > 0;
++  }
++
++  /** Oldest first, the newest MAX_MESSAGES_LISTED messages. */
++  async listMessages(conversationId: number) {
++    const rows = await this.messages.find({ where: { conversationId, userId: currentUserId() }, order: { id: 'DESC' }, take: MAX_MESSAGES_LISTED });
++    return rows.reverse();
++  }
++
++  async recentMessages(conversationId: number, take: number) {
++    const rows = await this.messages.find({ where: { conversationId, userId: currentUserId() }, order: { id: 'DESC' }, take });
++    return rows.reverse();
++  }
++
++  findTurn(conversationId: number, clientMessageId: string) {
++    return this.messages.find({ where: { conversationId, clientMessageId, userId: currentUserId() }, order: { id: 'ASC' } });
++  }
++
++  /** True when this caller now owns the turn. A claim older than staleMs (crashed or stalled request) is taken over with a new owner token. */
++  async claimTurn(conversationId: number, clientMessageId: string, owner: string, now: number, staleMs: number): Promise<boolean> {
++    const userId = currentUserId();
++    const rows = await this.ds.query(
++      `INSERT INTO assistant_turn_claim ("conversationId", "clientMessageId", "userId", "claimedAt", "ownerToken") VALUES ($1, $2, $3, $4, $6)
++       ON CONFLICT ("conversationId", "clientMessageId") DO UPDATE SET "claimedAt" = EXCLUDED."claimedAt", "ownerToken" = EXCLUDED."ownerToken"
++       WHERE assistant_turn_claim."claimedAt" < $5 AND assistant_turn_claim."userId" = EXCLUDED."userId"
++       RETURNING "clientMessageId"`,
++      [conversationId, clientMessageId, userId, now, now - staleMs, owner],
++    );
++    return rows.length > 0;
++  }
++
++  /** Keeps a long engine call owned. False means the claim was taken over and this request must not save anything. */
++  async heartbeat(conversationId: number, clientMessageId: string, owner: string, now: number): Promise<boolean> {
++    const rows = await this.ds.query(
++      'UPDATE assistant_turn_claim SET "claimedAt" = $1 WHERE "conversationId" = $2 AND "clientMessageId" = $3 AND "ownerToken" = $4 AND "userId" = $5 RETURNING "clientMessageId"',
++      [now, conversationId, clientMessageId, owner, currentUserId()],
++    );
++    return rows.length > 0;
++  }
++
++  async releaseTurn(conversationId: number, clientMessageId: string, owner: string) {
++    await this.ds.query('DELETE FROM assistant_turn_claim WHERE "conversationId" = $1 AND "clientMessageId" = $2 AND "ownerToken" = $3 AND "userId" = $4', [conversationId, clientMessageId, owner, currentUserId()]);
++  }
++
++  /** Both messages of a turn and the conversation update are written together or not at all. */
++  saveTurn(conversationId: number, clientMessageId: string, owner: string, userText: string, assistantText: string, now: number, title?: string) {
++    const userId = currentUserId();
++    return this.ds.transaction(async (m) => {
++      // Fence: only the current owner may save. A request that was taken over after a stall loses here.
++      const owned = await m.query('SELECT 1 FROM assistant_turn_claim WHERE "conversationId" = $1 AND "clientMessageId" = $2 AND "ownerToken" = $3 AND "userId" = $4 FOR UPDATE', [conversationId, clientMessageId, owner, userId]);
++      if (owned.length === 0) throw new ClaimLostError();
++      const user = await m.save(AssistantMessageEntity, m.create(AssistantMessageEntity, { userId, conversationId, role: 'user', content: userText, clientMessageId, createdAt: now }));
++      const assistant = await m.save(AssistantMessageEntity, m.create(AssistantMessageEntity, { userId, conversationId, role: 'assistant', content: assistantText, clientMessageId, createdAt: now + 1 }));
++      await m.update(AssistantConversationEntity, { id: conversationId, userId }, title === undefined ? { updatedAt: now } : { updatedAt: now, title });
++      return { user, assistant };
++    });
++  }
++}
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/Assistant/Helpers/Assistant.engine.ts repo/apps/server/src/app/Assistant/Helpers/Assistant.engine.ts
+--- clean/apps/server/src/app/Assistant/Helpers/Assistant.engine.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/server/src/app/Assistant/Helpers/Assistant.engine.ts	2026-11-17 09:03:55.154276517 +0200
+@@ -0,0 +1,17 @@
++export interface AssistantHistoryItem {
++  role: 'user' | 'assistant';
++  content: string;
++}
++
++/** The part that produces answers. Nothing is connected yet, so the default engine is disabled. */
++export interface AssistantEngine {
++  isEnabled(): boolean;
++  reply(history: AssistantHistoryItem[]): Promise<string>;
++}
++
++export const ASSISTANT_ENGINE = Symbol('ASSISTANT_ENGINE');
++
++export class DisabledAssistantEngine implements AssistantEngine {
++  isEnabled() { return false; }
++  async reply(): Promise<string> { throw new Error('assistant engine is not connected'); }
++}
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/Assistant/Helpers/Assistant.helpers.ts repo/apps/server/src/app/Assistant/Helpers/Assistant.helpers.ts
+--- clean/apps/server/src/app/Assistant/Helpers/Assistant.helpers.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/server/src/app/Assistant/Helpers/Assistant.helpers.ts	2026-11-17 09:10:29.629197510 +0200
+@@ -0,0 +1,16 @@
++import { AssistantConversation, AssistantMessage, ASSISTANT_MAX_TITLE_LENGTH } from '@seasonal-manager/shared-types';
++import { AssistantConversationEntity, AssistantMessageEntity } from '../Assistant.entities';
++
++export const toConversation = ({ id, title, createdAt, updatedAt }: AssistantConversationEntity): AssistantConversation => ({ id, title, createdAt, updatedAt });
++
++export const toMessage = ({ id, conversationId, role, content, createdAt }: AssistantMessageEntity): AssistantMessage => ({ id, conversationId, role, content, createdAt });
++
++export const titleFrom = (text: string): string => {
++  const line = text.replace(/\s+/g, ' ').trim();
++  return line.length <= ASSISTANT_MAX_TITLE_LENGTH ? line : `${line.slice(0, ASSISTANT_MAX_TITLE_LENGTH - 1)}…`;
++};
++
++export const HISTORY_WINDOW = 20;
++export const MAX_CONVERSATIONS_LISTED = 100;
++export const MAX_MESSAGES_LISTED = 200;
++export const CLAIM_STALE_MS = 90_000;
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/Assistant/Service/Assistant.servise.ts repo/apps/server/src/app/Assistant/Service/Assistant.servise.ts
+--- clean/apps/server/src/app/Assistant/Service/Assistant.servise.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/server/src/app/Assistant/Service/Assistant.servise.ts	2026-11-17 09:15:44.744508058 +0200
+@@ -0,0 +1,101 @@
++import { randomUUID } from 'node:crypto';
++import { ConflictException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
++import {
++  ASSISTANT_DISABLED_CODE, AssistantConversation, AssistantMessage, AssistantStatus, AssistantTurn,
++  CreateConversationInput, RenameConversationInput, SendAssistantMessageInput,
++} from '@seasonal-manager/shared-types';
++import { AssistantDal, ClaimLostError } from '../Dal/Assistant.dal';
++import { ASSISTANT_ENGINE, AssistantEngine } from '../Helpers/Assistant.engine';
++import { CLAIM_STALE_MS, HISTORY_WINDOW, titleFrom, toConversation, toMessage } from '../Helpers/Assistant.helpers';
++
++const NOT_FOUND = 'השיחה לא נמצאה';
++const isUniqueViolation = (e: unknown) => (e as { code?: string; driverError?: { code?: string } })?.code === '23505' || (e as { driverError?: { code?: string } })?.driverError?.code === '23505';
++
++@Injectable()
++export class AssistantService {
++  constructor(private readonly dal: AssistantDal, @Inject(ASSISTANT_ENGINE) private readonly engine: AssistantEngine) {}
++
++  status(): AssistantStatus {
++    return { enabled: this.engine.isEnabled() };
++  }
++
++  async listConversations(): Promise<AssistantConversation[]> {
++    return (await this.dal.listConversations()).map(toConversation);
++  }
++
++  async createConversation({ title }: CreateConversationInput): Promise<AssistantConversation> {
++    return toConversation(await this.dal.createConversation(titleFrom(title ?? ''), Date.now()));
++  }
++
++  async rename(id: number, { title }: RenameConversationInput): Promise<void> {
++    if (!(await this.dal.renameConversation(id, titleFrom(title)))) throw new NotFoundException(NOT_FOUND);
++  }
++
++  async remove(id: number): Promise<void> {
++    if (!(await this.dal.deleteConversation(id))) throw new NotFoundException(NOT_FOUND);
++  }
++
++  async listMessages(conversationId: number): Promise<AssistantMessage[]> {
++    await this.ownConversation(conversationId);
++    return (await this.dal.listMessages(conversationId)).map(toMessage);
++  }
++
++  /**
++   * One turn = the user's message plus the assistant's reply. Nothing is stored unless the engine answered,
++   * so a failed send leaves no half conversation and the client can retry with the same clientMessageId.
++   */
++  async send(conversationId: number, { clientMessageId, content }: SendAssistantMessageInput): Promise<AssistantTurn> {
++    if (!this.engine.isEnabled()) {
++      throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
++    }
++    const conversation = await this.ownConversation(conversationId);
++    const existing = await this.dal.findTurn(conversationId, clientMessageId);
++    if (existing.length === 2) return this.asTurn(existing);
++
++    const owner = randomUUID();
++    if (!(await this.dal.claimTurn(conversationId, clientMessageId, owner, Date.now(), CLAIM_STALE_MS))) {
++      // Another request owns this turn. If it already finished, return its result; otherwise ask the client to retry shortly.
++      const done = await this.dal.findTurn(conversationId, clientMessageId);
++      if (done.length === 2) return this.asTurn(done);
++      throw new ConflictException({ code: 'assistant_busy', message: 'ההודעה כבר בטיפול. נסה שוב בעוד רגע' });
++    }
++    const beat = setInterval(() => void this.dal.heartbeat(conversationId, clientMessageId, owner, Date.now()).catch(() => undefined), CLAIM_STALE_MS / 3);
++    try {
++      const again = await this.dal.findTurn(conversationId, clientMessageId);
++      if (again.length === 2) return this.asTurn(again);
++      const text = content.trim();
++      const history = (await this.dal.recentMessages(conversationId, HISTORY_WINDOW)).map(({ role, content: c }) => ({ role, content: c }));
++      let answer: string;
++      try {
++        answer = (await this.engine.reply([...history, { role: 'user', content: text }])).trim();
++        if (!answer) throw new Error('empty answer');
++      } catch {
++        throw new ServiceUnavailableException({ code: 'assistant_failed', message: 'העוזר לא הצליח לענות. ההודעה לא נשמרה, אפשר לנסות שוב' });
++      }
++      try {
++        const saved = await this.dal.saveTurn(conversationId, clientMessageId, owner, text, answer, Date.now(), conversation.title ? undefined : titleFrom(text));
++        return { user: toMessage(saved.user), assistant: toMessage(saved.assistant) };
++      } catch (e) {
++        if (e instanceof ClaimLostError) throw new ConflictException({ code: 'assistant_busy', message: 'ההודעה כבר בטיפול. נסה שוב בעוד רגע' });
++        if (!isUniqueViolation(e)) throw e;
++        const raced = await this.dal.findTurn(conversationId, clientMessageId);
++        if (raced.length === 2) return this.asTurn(raced);
++        throw e;
++      }
++    } finally {
++      clearInterval(beat);
++      await this.dal.releaseTurn(conversationId, clientMessageId, owner).catch(() => undefined);
++    }
++  }
++
++  private asTurn(rows: { role: string }[]): AssistantTurn {
++    const entities = rows as Parameters<typeof toMessage>[0][];
++    return { user: toMessage(entities.find((r) => r.role === 'user') as Parameters<typeof toMessage>[0]), assistant: toMessage(entities.find((r) => r.role === 'assistant') as Parameters<typeof toMessage>[0]) };
++  }
++
++  private async ownConversation(id: number) {
++    const found = await this.dal.findConversation(id);
++    if (!found) throw new NotFoundException(NOT_FOUND);
++    return found;
++  }
++}
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/app.module.ts repo/apps/server/src/app/app.module.ts
+--- clean/apps/server/src/app/app.module.ts	2026-11-17 09:09:16.835275519 +0200
++++ repo/apps/server/src/app/app.module.ts	2026-11-17 09:04:10.146511821 +0200
+@@ -2,6 +2,10 @@
+ import { TypeOrmModule } from '@nestjs/typeorm';
+ import { buildDataSourceOptions } from './database/data-source';
+ import { ALL_ENTITIES } from './entities/entities';
++import { AssistantController } from './Assistant/Control/Assistant.controll';
++import { AssistantDal } from './Assistant/Dal/Assistant.dal';
++import { ASSISTANT_ENGINE, DisabledAssistantEngine } from './Assistant/Helpers/Assistant.engine';
++import { AssistantService } from './Assistant/Service/Assistant.servise';
+ import { AuthController } from './Auth/Control/Auth.controll';
+ import { AuthDal } from './Auth/Dal/Auth.dal';
+ import { AuthMiddleware } from './Auth/Helpers/Auth.middleware';
+@@ -48,8 +52,9 @@
+ 
+ @Module({
+   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
+-  controllers: [AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
++  controllers: [AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
+   providers: [
++    AssistantService, AssistantDal, { provide: ASSISTANT_ENGINE, useClass: DisabledAssistantEngine },
+     AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
+     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
+     InventoryService, InventoryDal, PurchaseService, PurchaseDal, ExportService, ExportDal,
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/database/1763500002000-AddAssistantShell.ts repo/apps/server/src/app/database/1763500002000-AddAssistantShell.ts
+--- clean/apps/server/src/app/database/1763500002000-AddAssistantShell.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/server/src/app/database/1763500002000-AddAssistantShell.ts	2026-11-17 09:15:41.632459705 +0200
+@@ -0,0 +1,30 @@
++import { MigrationInterface, QueryRunner } from 'typeorm';
++
++/** Assistant chat history. Timestamps are epoch milliseconds (bigint). Ordered after the numeric-date (…000) and security (…001) migrations. */
++export class AddAssistantShell1763500002000 implements MigrationInterface {
++  async up(q: QueryRunner): Promise<void> {
++    await q.query(`CREATE TABLE assistant_conversation (
++      id SERIAL PRIMARY KEY, "userId" integer NOT NULL, title varchar(80) NOT NULL DEFAULT '',
++      "createdAt" bigint NOT NULL, "updatedAt" bigint NOT NULL
++    )`);
++    await q.query('CREATE INDEX "IDX_assistant_conversation_user_updated" ON assistant_conversation ("userId", "updatedAt" DESC)');
++    await q.query(`CREATE TABLE assistant_message (
++      id SERIAL PRIMARY KEY, "userId" integer NOT NULL,
++      "conversationId" integer NOT NULL REFERENCES assistant_conversation(id) ON DELETE CASCADE,
++      role varchar(16) NOT NULL CHECK (role IN ('user', 'assistant')),
++      content text NOT NULL, "clientMessageId" uuid NOT NULL, "createdAt" bigint NOT NULL
++    )`);
++    await q.query('CREATE UNIQUE INDEX "IDX_assistant_message_turn" ON assistant_message ("conversationId", "clientMessageId", role)');
++    await q.query('CREATE INDEX "IDX_assistant_message_conversation" ON assistant_message ("conversationId", id)');
++    await q.query(`CREATE TABLE assistant_turn_claim (
++      "conversationId" integer NOT NULL REFERENCES assistant_conversation(id) ON DELETE CASCADE,
++      "clientMessageId" uuid NOT NULL, "userId" integer NOT NULL, "claimedAt" bigint NOT NULL, "ownerToken" uuid NOT NULL,
++      PRIMARY KEY ("conversationId", "clientMessageId")
++    )`);
++  }
++  async down(q: QueryRunner): Promise<void> {
++    await q.query('DROP TABLE assistant_turn_claim');
++    await q.query('DROP TABLE assistant_message');
++    await q.query('DROP TABLE assistant_conversation');
++  }
++}
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/database/data-source.ts repo/apps/server/src/app/database/data-source.ts
+--- clean/apps/server/src/app/database/data-source.ts	2026-11-17 09:09:16.839275581 +0200
++++ repo/apps/server/src/app/database/data-source.ts	2026-11-17 09:10:29.629197510 +0200
+@@ -26,7 +26,8 @@
+ import { TransactionIdentity1763310001000 } from './1763310001000-TransactionIdentity';
+ import { CancellationHistory1763310002000 } from './1763310002000-CancellationHistory';
+ import { AddAuthControl1763400001000 } from './1763400001000-AddAuthControl';
+-export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000, AddProductCarryOver1732000000000, AddPurchase1732100000000, AddPurchaseLines1732200000000, PerLineUnitCost1732300000000, ProductPricing1732400000000, ArchiveAndNotes1763028000000, AddPurchaseLineRemainderClosedAt1763114400000, PaymentSeason1763310000000, TransactionIdentity1763310001000, CancellationHistory1763310002000, AddAuthControl1763400001000];
++import { AddAssistantShell1763500002000 } from './1763500002000-AddAssistantShell';
++export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000, AddProductCarryOver1732000000000, AddPurchase1732100000000, AddPurchaseLines1732200000000, PerLineUnitCost1732300000000, ProductPricing1732400000000, ArchiveAndNotes1763028000000, AddPurchaseLineRemainderClosedAt1763114400000, PaymentSeason1763310000000, TransactionIdentity1763310001000, CancellationHistory1763310002000, AddAuthControl1763400001000, AddAssistantShell1763500002000];
+ 
+ export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
+   const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, subscribers: [TenantSubscriber], migrationsRun: true, synchronize: false };
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/entities/entities.ts repo/apps/server/src/app/entities/entities.ts
+--- clean/apps/server/src/app/entities/entities.ts	2026-11-17 09:09:16.831275457 +0200
++++ repo/apps/server/src/app/entities/entities.ts	2026-11-17 09:04:10.146511821 +0200
+@@ -1,4 +1,5 @@
+ import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
++import { ASSISTANT_ENTITIES } from '../Assistant/Assistant.entities';
+ import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, PurchaseLineStatus, SaleMode, SaleRow, Species } from '@seasonal-manager/shared-types';
+ 
+ const num: ValueTransformer = {
+@@ -216,4 +217,5 @@
+   UserEntity,
+   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
+   BoxEntity, CustomerEntity, SaleEntity, CancelledOrderEntity, PaymentEntity, ExpenseEntity,
++  ...ASSISTANT_ENTITIES,
+ ];
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/apps/server/src/app/tests/assistant.int.spec.ts repo/apps/server/src/app/tests/assistant.int.spec.ts
+--- clean/apps/server/src/app/tests/assistant.int.spec.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/apps/server/src/app/tests/assistant.int.spec.ts	2026-11-17 09:15:51.172607913 +0200
+@@ -0,0 +1,232 @@
++import { Test } from '@nestjs/testing';
++import { INestApplication } from '@nestjs/common';
++import { TypeOrmModule } from '@nestjs/typeorm';
++import { randomUUID } from 'crypto';
++import { Client } from 'pg';
++import { DataSource } from 'typeorm';
++import { buildDataSourceOptions } from '../database/data-source';
++import { ALL_ENTITIES } from '../entities/entities';
++import { AuthController } from '../Auth/Control/Auth.controll';
++import { AuthDal } from '../Auth/Dal/Auth.dal';
++import { AuthMiddleware } from '../Auth/Helpers/Auth.middleware';
++import { signSession } from '../Auth/Helpers/Auth.helpers';
++import { AuthService } from '../Auth/Service/Auth.servise';
++import { AssistantController } from '../Assistant/Control/Assistant.controll';
++import { AssistantDal } from '../Assistant/Dal/Assistant.dal';
++import { ASSISTANT_ENGINE, AssistantEngine, AssistantHistoryItem } from '../Assistant/Helpers/Assistant.engine';
++import { AssistantService } from '../Assistant/Service/Assistant.servise';
++
++const url = process.env['DATABASE_URL'];
++const d = url ? describe : describe.skip;
++
++d('עוזר: היסטוריית שיחות מול PostgreSQL', () => {
++  const schema = `test_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
++  let app: INestApplication;
++  let base: string;
++  const engine = { enabled: true, fail: false, delayMs: 0, calls: [] as AssistantHistoryItem[][] };
++  const fake: AssistantEngine = {
++    isEnabled: () => engine.enabled,
++    reply: async (history) => {
++      engine.calls.push(history);
++      if (engine.delayMs) await new Promise((r) => setTimeout(r, engine.delayMs));
++      if (engine.fail) throw new Error('boom');
++      return `תשובה ${history.length}`;
++    },
++  };
++
++  beforeAll(async () => {
++    process.env['AUTH_SECRET'] = 'test-secret-test-secret-test-secret-12';
++    const c = new Client({ connectionString: url });
++    await c.connect();
++    await c.query(`CREATE SCHEMA "${schema}"`);
++    await c.end();
++    const mod = await Test.createTestingModule({
++      imports: [TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })), TypeOrmModule.forFeature(ALL_ENTITIES)],
++      controllers: [AuthController, AssistantController],
++      providers: [AuthService, AuthDal, AssistantService, AssistantDal, { provide: ASSISTANT_ENGINE, useValue: fake }],
++    }).compile();
++    app = mod.createNestApplication();
++    const guard = new AuthMiddleware(mod.get(DataSource));
++    app.use((req: never, res: never, next: never) => guard.use(req, res, next));
++    await app.init();
++    await app.listen(0);
++    base = await app.getUrl();
++  }, 60000);
++
++  afterAll(async () => {
++    await app?.get(DataSource).destroy();
++    await app?.close();
++    const c = new Client({ connectionString: url });
++    await c.connect();
++    await c.query(`DROP SCHEMA "${schema}" CASCADE`);
++    await c.end();
++  });
++
++  const call = (user: number, path: string, method = 'GET', body?: unknown) =>
++    fetch(`${base}/assistant${path}`, {
++      method,
++      headers: { cookie: `sid=${signSession(user)}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
++      body: body === undefined ? undefined : JSON.stringify(body),
++    });
++  const newConversation = async (user: number) => (await (await call(user, '/conversations', 'POST', {})).json()) as { id: number };
++  const send = (user: number, id: number, content: string, clientMessageId = randomUUID()) =>
++    call(user, `/conversations/${id}/messages`, 'POST', { clientMessageId, content });
++
++  beforeEach(() => { engine.enabled = true; engine.fail = false; engine.delayMs = 0; engine.calls = []; });
++
++  it('דורש התחברות', async () => {
++    expect((await fetch(`${base}/assistant/conversations`)).status).toBe(401);
++  });
++
++  it('סטטוס משקף אם יש מנוע מחובר', async () => {
++    expect(await (await call(1, '/status')).json()).toEqual({ enabled: true });
++    engine.enabled = false;
++    expect(await (await call(1, '/status')).json()).toEqual({ enabled: false });
++  });
++
++  it('מנוע כבוי: שליחה נדחית ושום דבר לא נשמר', async () => {
++    const { id } = await newConversation(1);
++    engine.enabled = false;
++    const res = await send(1, id, 'שלום');
++    expect(res.status).toBe(503);
++    expect(await res.json()).toMatchObject({ code: 'assistant_disabled' });
++    engine.enabled = true;
++    expect(await (await call(1, `/conversations/${id}/messages`)).json()).toEqual([]);
++  });
++
++  it('תור נשמר כזוג הודעות, כותרת מההודעה הראשונה, זמנים במילישניות', async () => {
++    const before = Date.now();
++    const { id } = await newConversation(1);
++    const res = await send(1, id, '  מה המצב במלאי?  ');
++    expect(res.status).toBe(201);
++    const turn = await res.json();
++    expect(turn.user).toMatchObject({ role: 'user', content: 'מה המצב במלאי?', conversationId: id });
++    expect(turn.assistant).toMatchObject({ role: 'assistant', content: 'תשובה 1' });
++    expect(typeof turn.user.createdAt).toBe('number');
++    expect(turn.user.createdAt).toBeGreaterThanOrEqual(before);
++    const list = (await (await call(1, '/conversations')).json()) as { id: number; title: string; updatedAt: number }[];
++    expect(list.find((c) => c.id === id)).toMatchObject({ title: 'מה המצב במלאי?' });
++    const msgs = (await (await call(1, `/conversations/${id}/messages`)).json()) as { role: string }[];
++    expect(msgs.map((m) => m.role)).toEqual(['user', 'assistant']);
++  });
++
++  it('שליחה חוזרת עם אותו clientMessageId לא יוצרת תור כפול ולא קוראת למנוע שוב', async () => {
++    const { id } = await newConversation(1);
++    const key = randomUUID();
++    const first = await (await send(1, id, 'פעם אחת', key)).json();
++    const calls = engine.calls.length;
++    const second = await (await send(1, id, 'פעם אחת', key)).json();
++    expect(second.user.id).toBe(first.user.id);
++    expect(engine.calls.length).toBe(calls);
++    expect(((await (await call(1, `/conversations/${id}/messages`)).json()) as unknown[]).length).toBe(2);
++  });
++
++  it('שליחות מקבילות עם אותו מפתח: קריאה אחת למנוע ותור אחד, השנייה מקבלת את התור או "בטיפול"', async () => {
++    const { id } = await newConversation(1);
++    const key = randomUUID();
++    engine.delayMs = 150;
++    const results = await Promise.all([send(1, id, 'מקביל', key), send(1, id, 'מקביל', key), send(1, id, 'מקביל', key)]);
++    engine.delayMs = 0;
++    expect(engine.calls.length).toBe(1);
++    const statuses = results.map((r) => r.status).sort();
++    expect(statuses.filter((s) => s === 201).length).toBeGreaterThanOrEqual(1);
++    expect(statuses.every((s) => s === 201 || s === 409)).toBe(true);
++    const busy = results.find((r) => r.status === 409);
++    if (busy) expect(await busy.json()).toMatchObject({ code: 'assistant_busy' });
++    expect(((await (await call(1, `/conversations/${id}/messages`)).json()) as unknown[]).length).toBe(2);
++    expect((await send(1, id, 'מקביל', key)).status).toBe(201);
++    expect(engine.calls.length).toBe(1);
++  });
++
++  it('claim ישן (בקשה שקרסה) נלקח מחדש, וכשל במנוע משחרר את ה-claim', async () => {
++    const { id } = await newConversation(1);
++    const key = randomUUID();
++    const c = new Client({ connectionString: url, options: `-c search_path=${schema}` });
++    await c.connect();
++    await c.query('INSERT INTO assistant_turn_claim ("conversationId", "clientMessageId", "userId", "claimedAt", "ownerToken") VALUES ($1, $2, 1, $3, $4)', [id, key, Date.now() - 10 * 60_000, randomUUID()]);
++    expect((await send(1, id, 'אחרי קריסה', key)).status).toBe(201);
++    const key2 = randomUUID();
++    engine.fail = true;
++    expect((await send(1, id, 'ייכשל', key2)).status).toBe(503);
++    expect((await c.query('SELECT count(*)::int AS n FROM assistant_turn_claim WHERE "conversationId" = $1', [id])).rows[0].n).toBe(0);
++    await c.end();
++  });
++
++  it('בקשה שה-claim שלה נלקח באמצע קריאה איטית למנוע לא שומרת תור (fence)', async () => {
++    const { id } = await newConversation(1);
++    const key = randomUUID();
++    const c = new Client({ connectionString: url, options: `-c search_path=${schema}` });
++    await c.connect();
++    engine.delayMs = 400;
++    const pending = send(1, id, 'איטי', key);
++    await new Promise((r) => setTimeout(r, 150));
++    await c.query('UPDATE assistant_turn_claim SET "ownerToken" = $1 WHERE "conversationId" = $2', [randomUUID(), id]);
++    const res = await pending;
++    engine.delayMs = 0;
++    expect(res.status).toBe(409);
++    expect(((await (await call(1, `/conversations/${id}/messages`)).json()) as unknown[]).length).toBe(0);
++    await c.end();
++  });
++
++  it('כשל במנוע: 503, שום הודעה לא נשמרת, ואפשר לנסות שוב עם אותו מפתח', async () => {
++    const { id } = await newConversation(1);
++    const key = randomUUID();
++    engine.fail = true;
++    const bad = await send(1, id, 'ייכשל', key);
++    expect(bad.status).toBe(503);
++    expect(await bad.json()).toMatchObject({ code: 'assistant_failed' });
++    expect(await (await call(1, `/conversations/${id}/messages`)).json()).toEqual([]);
++    engine.fail = false;
++    expect((await send(1, id, 'ייכשל', key)).status).toBe(201);
++    expect(((await (await call(1, `/conversations/${id}/messages`)).json()) as unknown[]).length).toBe(2);
++  });
++
++  it('ההקשר שנשלח למנוע כולל את ההיסטוריה של אותה שיחה בלבד', async () => {
++    const a = await newConversation(1);
++    const b = await newConversation(1);
++    await send(1, a.id, 'א1');
++    await send(1, b.id, 'ב1');
++    engine.calls = [];
++    await send(1, a.id, 'א2');
++    expect(engine.calls[0].map((m) => m.content)).toEqual(['א1', 'תשובה 1', 'א2']);
++  });
++
++  it('שיחה ריקה לא מופיעה ברשימה', async () => {
++    const { id } = await newConversation(1);
++    const list = (await (await call(1, '/conversations')).json()) as { id: number }[];
++    expect(list.some((c) => c.id === id)).toBe(false);
++  });
++
++  it('בידוד בין משתמשים: אין קריאה, שליחה, שינוי שם או מחיקה של שיחה של אחר', async () => {
++    const { id } = await newConversation(1);
++    await send(1, id, 'פרטי');
++    expect((await call(2, `/conversations/${id}/messages`)).status).toBe(404);
++    expect((await send(2, id, 'חדירה')).status).toBe(404);
++    expect((await call(2, `/conversations/${id}`, 'PATCH', { title: 'x' })).status).toBe(404);
++    expect((await call(2, `/conversations/${id}`, 'DELETE')).status).toBe(404);
++    expect(((await (await call(2, '/conversations')).json()) as { id: number }[]).some((c) => c.id === id)).toBe(false);
++    expect(((await (await call(1, `/conversations/${id}/messages`)).json()) as unknown[]).length).toBe(2);
++  });
++
++  it('שינוי שם ומחיקה מוחקים גם את ההודעות', async () => {
++    const { id } = await newConversation(1);
++    await send(1, id, 'למחוק');
++    expect((await call(1, `/conversations/${id}`, 'PATCH', { title: 'שם חדש' })).status).toBe(204);
++    expect(((await (await call(1, '/conversations')).json()) as { id: number; title: string }[]).find((c) => c.id === id)?.title).toBe('שם חדש');
++    expect((await call(1, `/conversations/${id}`, 'DELETE')).status).toBe(204);
++    expect((await call(1, `/conversations/${id}/messages`)).status).toBe(404);
++    const c = new Client({ connectionString: url, options: `-c search_path=${schema}` });
++    await c.connect();
++    expect((await c.query('SELECT count(*)::int AS n FROM assistant_message WHERE "conversationId" = $1', [id])).rows[0].n).toBe(0);
++    await c.end();
++  });
++
++  it('קלט לא תקין נדחה', async () => {
++    const { id } = await newConversation(1);
++    expect((await call(1, `/conversations/${id}/messages`, 'POST', { clientMessageId: 'לא-uuid', content: 'x' })).status).toBe(400);
++    expect((await send(1, id, '   ')).status).toBe(400);
++    expect((await send(1, id, 'א'.repeat(2001))).status).toBe(400);
++    expect((await call(1, '/conversations/abc/messages')).status).toBe(400);
++    expect(await (await call(1, `/conversations/${id}/messages`)).json()).toEqual([]);
++  });
++});
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/libs/shared-types/src/index.ts repo/libs/shared-types/src/index.ts
+--- clean/libs/shared-types/src/index.ts	2026-11-17 09:09:16.835275519 +0200
++++ repo/libs/shared-types/src/index.ts	2026-11-17 09:03:35.641972549 +0200
+@@ -2,3 +2,4 @@
+ export * from './lib/schemas';
+ 
+ export * from './lib/grouping';
++export * from './lib/assistant';
+diff -ruN -x node_modules -x .git -x dist -x .nx -x .vite -x harness.html -x harness.tsx clean/libs/shared-types/src/lib/assistant.ts repo/libs/shared-types/src/lib/assistant.ts
+--- clean/libs/shared-types/src/lib/assistant.ts	1970-01-01 02:00:00.000000000 +0200
++++ repo/libs/shared-types/src/lib/assistant.ts	2026-11-17 09:06:08.952356911 +0200
+@@ -0,0 +1,60 @@
++import * as Joi from 'joi';
++
++export type AssistantRole = 'user' | 'assistant';
++
++export interface AssistantStatus {
++  /** True only when a real assistant engine is connected on the server. */
++  enabled: boolean;
++}
++
++export interface AssistantConversation {
++  id: number;
++  title: string;
++  /** Epoch milliseconds. */
++  createdAt: number;
++  updatedAt: number;
++}
++
++export interface AssistantMessage {
++  id: number;
++  conversationId: number;
++  role: AssistantRole;
++  content: string;
++  createdAt: number;
++}
++
++export interface CreateConversationInput {
++  title?: string;
++}
++
++export interface RenameConversationInput {
++  title: string;
++}
++
++export interface SendAssistantMessageInput {
++  /** Generated by the client once per message so a retry never duplicates the turn. */
++  clientMessageId: string;
++  content: string;
++}
++
++export interface AssistantTurn {
++  user: AssistantMessage;
++  assistant: AssistantMessage;
++}
++
++export const ASSISTANT_MAX_MESSAGE_LENGTH = 2000;
++export const ASSISTANT_MAX_TITLE_LENGTH = 80;
++export const ASSISTANT_DISABLED_CODE = 'assistant_disabled';
++
++export const createConversationSchema = Joi.object<CreateConversationInput>({
++  title: Joi.string().max(ASSISTANT_MAX_TITLE_LENGTH).allow(''),
++});
++
++export const renameConversationSchema = Joi.object<RenameConversationInput>({
++  title: Joi.string().pattern(/\S/).max(ASSISTANT_MAX_TITLE_LENGTH).required(),
++});
++
++export const sendAssistantMessageSchema = Joi.object<SendAssistantMessageInput>({
++  clientMessageId: Joi.string().guid({ version: 'uuidv4' }).required(),
++  content: Joi.string().pattern(/\S/).max(ASSISTANT_MAX_MESSAGE_LENGTH).required(),
++});
