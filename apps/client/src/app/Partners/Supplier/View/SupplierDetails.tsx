@@ -58,4 +58,4 @@ export function SupplierDetails({ settlement, onClose, onChanged, onDeleted, onE
       actions={archived ? <ActionButton className="secondary" action={restore} pendingLabel="משחזר..." successMessage="שוחזר מהארכיון">שחזר מהארכיון</ActionButton> : undefined}
     />
   );
-      }
+                                                                                              }
