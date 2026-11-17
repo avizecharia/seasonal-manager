@@ -59,7 +59,7 @@ export function ProductsPage({ season }: { season: Season }) {
           onDeleted={(result) => {
             // The server confirmed the delete - remove the row now, so it can't look active even if the reload fails.
             const id = selected.id;
-            update((list) => list?.flatMap((p) => (p.id !== id ? [p] : result.archived && showArchived ? [{ ...p, archivedAt: new Date().toISOString() }] : [])) ?? list);
+            update((list) => list?.flatMap((p) => (p.id !== id ? [p] : result.archived && showArchived ? [{ ...p, archivedAt: Date.now() }] : [])) ?? list);
             reload();
             setNotice(result.archived ? 'המוצר הועבר לארכיון' : 'המוצר נמחק');
           }}
