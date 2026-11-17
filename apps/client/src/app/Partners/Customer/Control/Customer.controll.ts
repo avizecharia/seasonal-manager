@@ -8,8 +8,8 @@ import { customerEditToInput, customerFormToInput, emptyCustomerForm } from '../
 import { createCustomer, fetchCustomerAccount, fetchCustomers, fetchLastSeasonReport, fetchSeasonPurchases, updateCustomer } from '../Service/Customer.servise';
 
 export function useCustomers(includeArchived = false) {
-  const { data, error, reload } = useReloadable(() => fetchCustomers(includeArchived), [includeArchived]);
-  return { customers: data, error, reload };
+  const { data, error, refreshError, reload, update } = useReloadable(() => fetchCustomers(includeArchived), [includeArchived]);
+  return { customers: data, error, refreshError, reload, update };
 }
 
 export function useCustomerEditForm(customer: Customer, onSaved: () => void) {
