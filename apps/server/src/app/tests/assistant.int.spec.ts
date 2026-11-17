@@ -30,6 +30,7 @@ d('עוזר: היסטוריית שיחות מול PostgreSQL', () => {
       engine.calls.push(history);
       if (engine.delayMs) await new Promise((r) => setTimeout(r, engine.delayMs));
       if (engine.fail) throw new Error('boom');
+      if (history[history.length - 1].content === 'הצג מלאי') return { text: 'מלאי: 550', providerText: 'הנה [inventory.table]' };
       return `תשובה ${history.length}`;
     },
   };
@@ -228,5 +229,20 @@ d('עוזר: היסטוריית שיחות מול PostgreSQL', () => {
     expect((await send(1, id, 'א'.repeat(2001))).status).toBe(400);
     expect((await call(1, '/conversations/abc/messages')).status).toBe(400);
     expect(await (await call(1, `/conversations/${id}/messages`)).json()).toEqual([]);
+  });
+
+  it('התשובה המוצגת נשמרת כפי שהיא, והמודל מקבל בהמשך רק את הגרסה עם הסימונים (ושורה ישנה בלי גרסה מוחלפת בסימון)', async () => {
+    const { id } = await newConversation(1);
+    expect((await send(1, id, 'הצג מלאי')).status).toBe(201);
+    const shown = (await (await call(1, `/conversations/${id}/messages`)).json()) as { role: string; content: string }[];
+    expect(shown.map((m) => m.content)).toEqual(['הצג מלאי', 'מלאי: 550']);
+    engine.calls.length = 0;
+    expect((await send(1, id, 'ועכשיו?')).status).toBe(201);
+    expect(engine.calls[0]).toEqual([{ role: 'user', content: 'הצג מלאי' }, { role: 'assistant', content: 'הנה [inventory.table]' }, { role: 'user', content: 'ועכשיו?' }]);
+    expect(JSON.stringify(engine.calls[0])).not.toContain('550');
+    await app.get(DataSource).query(`UPDATE assistant_message SET "providerContent" = NULL WHERE "conversationId" = $1 AND role = 'assistant'`, [id]);
+    engine.calls.length = 0;
+    expect((await send(1, id, 'עוד אחת')).status).toBe(201);
+    expect(engine.calls[0][1]).toEqual({ role: 'assistant', content: '[תשובה קודמת]' });
   });
 });
