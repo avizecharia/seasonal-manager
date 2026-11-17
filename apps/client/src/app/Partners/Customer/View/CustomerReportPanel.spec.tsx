@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { SaleMode } from '@seasonal-manager/shared-types';
+import { OrderStatus, SaleMode } from '@seasonal-manager/shared-types';
 import { CustomerReportPanel } from './CustomerReportPanel';
 import { CustomersPage } from './CustomersPage';
 
-const sale = { id: 1, groupId: '4:on_spot:2025-09-20T10:00:00.000Z', createdAt: '2025-09-20T10:00:00.000Z', customerName: 'דוד', productName: 'לולב', mode: SaleMode.OnSpot, pickedUp: true, quantity: 10, unitPrice: 7, lineTotal: 70 };
+const sale = { id: 1, groupId: '4:on_spot:2025-09-20T10:00:00.000Z', createdAt: '2025-09-20T10:00:00.000Z', customerName: 'דוד', productName: 'לולב', mode: SaleMode.OnSpot, status: OrderStatus.Active, pickedUp: true, quantity: 10, unitPrice: 7, lineTotal: 70 };
 const report = { customerId: 4, customerName: 'דוד', seasonName: 'ארבעת המינים 2025', sales: [sale], totalAmount: 70, currentBalance: 30 };
 const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
 
@@ -37,5 +37,4 @@ describe('דו"ח לקוח', () => {
     expect(urls).toContain('/api/customers/4/last-season-report?seasonId=1');
   });
 });
-
 
