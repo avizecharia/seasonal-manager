@@ -3,10 +3,10 @@ import { ApproveCarryOverInput, CreateExpenseInput, UpdateExpenseInput, UpdateGo
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
 import { normalizeNotes } from '../../Shared/Helpers/Notes.helpers';
 import { idParam, seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
-import { EXPENSE_ROUTE } from '../Route/Expense.route';
+
 import { ExpenseService } from '../Service/Expense.servise';
 
-@Controller(EXPENSE_ROUTE)
+@Controller('expenses')
 export class ExpenseController {
   constructor(private readonly service: ExpenseService) {}
 
@@ -70,4 +70,3 @@ export class ExpenseController {
     return this.service.approveCarryOver(body);
   }
 }
-

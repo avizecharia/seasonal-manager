@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { CreateSeasonInput, createSeasonSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
-import { SEASON_ROUTE } from '../Route/Season.route';
+
 import { SeasonService } from '../Service/Season.servise';
 
-@Controller(SEASON_ROUTE)
+@Controller('seasons')
 export class SeasonController {
   constructor(private readonly service: SeasonService) {}
 

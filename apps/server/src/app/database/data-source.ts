@@ -25,7 +25,8 @@ import { PaymentSeason1763310000000 } from './1763310000000-PaymentSeason';
 
 import { TransactionIdentity1763310001000 } from './1763310001000-TransactionIdentity';
 import { CancellationHistory1763310002000 } from './1763310002000-CancellationHistory';
-export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000, AddProductCarryOver1732000000000, AddPurchase1732100000000, AddPurchaseLines1732200000000, PerLineUnitCost1732300000000, ProductPricing1732400000000, ArchiveAndNotes1763028000000, AddPurchaseLineRemainderClosedAt1763114400000, PaymentSeason1763310000000, TransactionIdentity1763310001000, CancellationHistory1763310002000];
+import { AddAuthControl1763400001000 } from './1763400001000-AddAuthControl';
+export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000, AddProductCarryOver1732000000000, AddPurchase1732100000000, AddPurchaseLines1732200000000, PerLineUnitCost1732300000000, ProductPricing1732400000000, ArchiveAndNotes1763028000000, AddPurchaseLineRemainderClosedAt1763114400000, PaymentSeason1763310000000, TransactionIdentity1763310001000, CancellationHistory1763310002000, AddAuthControl1763400001000];
 
 export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
   const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, subscribers: [TenantSubscriber], migrationsRun: true, synchronize: false };
@@ -45,4 +46,4 @@ export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): Da
     database: env['DB_NAME'] ?? 'seasonal',
     extra: env['DB_SCHEMA'] ? { options: `-c search_path=${env['DB_SCHEMA']}` } : undefined,
   };
-}
+                                                                                                              }

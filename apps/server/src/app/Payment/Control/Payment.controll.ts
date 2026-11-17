@@ -3,12 +3,12 @@ import { CreatePaymentInput, CreateSupplierPaymentInput, UpdateNotesInput, creat
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
 import { normalizeNotes } from '../../Shared/Helpers/Notes.helpers';
 import { idParam } from '../../Shared/Helpers/SeasonQuery.helpers';
-import { PAYMENT_ROUTE } from '../Route/Payment.route';
+
 import { PaymentService } from '../Service/Payment.servise';
 
 const customerQuery = new JoiValidationPipe(customerIdQuerySchema, 'customerId חייב להיות מספר שלם חיובי');
 
-@Controller(PAYMENT_ROUTE)
+@Controller('payments')
 export class PaymentController {
   constructor(private readonly service: PaymentService) {}
 

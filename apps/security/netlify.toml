@@ -1,0 +1,20 @@
+# Separate Netlify SITE (seasonal-manager-security-dev) with base directory = apps/security.
+# The root netlify.toml belongs to the app dev site; this file is read only because the site base differs.
+[build]
+  command = "cd ../.. && npm ci && npx nx build security"
+  publish = "apps/security/public"
+  # Rebuild only when the security service or shared code changes - saves the account's shared 300 build minutes.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ../../apps/security ../../libs ../../package.json ../../package-lock.json ../../tsconfig.base.json ../../nx.json"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "apps/security/netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["../../dist/apps/security/**"]
+
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/api"
+  status = 200

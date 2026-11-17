@@ -3,10 +3,10 @@ import { CreateSupplierInput, UpdateNotesInput, UpdateSupplierInput, createSuppl
 import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
 import { normalizeNotes } from '../../../Shared/Helpers/Notes.helpers';
 import { idParam } from '../../../Shared/Helpers/SeasonQuery.helpers';
-import { SUPPLIER_ROUTE } from '../Route/Supplier.route';
+
 import { SupplierService } from '../Service/Supplier.servise';
 
-@Controller(SUPPLIER_ROUTE)
+@Controller('suppliers')
 export class SupplierController {
   constructor(private readonly service: SupplierService) {}
 
@@ -53,4 +53,3 @@ export class SupplierController {
     return this.service.remove(p.id);
   }
 }
-

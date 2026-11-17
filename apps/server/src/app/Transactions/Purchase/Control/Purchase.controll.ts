@@ -3,10 +3,10 @@ import { UpdatePurchaseInput, updatePurchaseSchema, ArriveLineInput, CreatePurch
 import { idParam, lineIdParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
 import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
 import { normalizeNotes } from '../../../Shared/Helpers/Notes.helpers';
-import { PURCHASE_ROUTE } from '../Route/Purchase.route';
+
 import { PurchaseService } from '../Service/Purchase.servise';
 
-@Controller(PURCHASE_ROUTE)
+@Controller('purchases')
 export class PurchaseController {
   constructor(private readonly service: PurchaseService) {}
 
@@ -71,4 +71,4 @@ export class PurchaseController {
   markLineNotArriving(@Param(idParam) p: { id: number }, @Param(lineIdParam) l: { lineId: number }) {
     return this.service.markLineNotArriving(p.id, l.lineId);
   }
-}
+    }
