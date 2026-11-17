@@ -6,14 +6,20 @@ const num: ValueTransformer = {
   from: (v?: string | null) => (v === null || v === undefined ? v : Number(v)),
 };
 
+/** Epoch milliseconds. node-pg returns bigint columns as strings, so read back as numbers. */
+const ms: ValueTransformer = {
+  to: (v?: number | null) => v,
+  from: (v?: string | null) => (v === null || v === undefined ? v : Number(v)),
+};
+
 @Entity('app_user')
 export class UserEntity {
   @PrimaryGeneratedColumn() id!: number;
   @Column({ unique: true }) email!: string;
   @Column() passwordHash!: string;
   @Column({ default: 0 }) failedAttempts!: number;
-  @Column({ type: 'timestamp', nullable: true }) lockedUntil?: Date | null;
-  @Column({ type: 'timestamp', default: () => 'now()' }) createdAt!: Date;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) lockedUntil?: number | null;
+  @Column({ type: 'bigint', transformer: ms, default: () => `(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
 }
 
 @Entity('product_category')
@@ -31,8 +37,8 @@ export class SeasonEntity {
   @ManyToOne(() => ProductCategoryEntity) @JoinColumn({ name: 'categoryId' }) category!: ProductCategoryEntity;
   @Column() year!: number;
   @Column() name!: string;
-  @Column({ type: 'date' }) startDate!: string;
-  @Column({ type: 'date' }) endDate!: string;
+  @Column({ type: 'bigint', transformer: ms }) startDate!: number;
+  @Column({ type: 'bigint', transformer: ms }) endDate!: number;
   @Column({ default: false }) active!: boolean;
 }
 
@@ -44,7 +50,7 @@ export class SupplierEntity {
   @Column({ type: 'varchar', nullable: true }) phone?: string | null;
   @Column({ type: 'varchar', nullable: true }) email?: string | null;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
-  @Column({ type: 'timestamptz', nullable: true }) archivedAt?: Date | null;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) archivedAt?: number | null;
 }
 
 @Entity('product')
@@ -63,7 +69,7 @@ export class ProductEntity {
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) basePrice!: number;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) purchaseCost?: number | null;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
-  @Column({ type: 'timestamptz', nullable: true }) archivedAt?: Date | null;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) archivedAt?: number | null;
 }
 
 @Entity('purchase')
@@ -78,9 +84,9 @@ export class PurchaseEntity {
   @Column({ type: 'varchar' }) type!: GoodsType;
   @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
   @Column({ type: 'varchar', default: PurchaseStatus.Draft }) status!: PurchaseStatus;
-  @Column({ type: 'timestamptz', default: () => 'now()' }) createdAt!: Date;
-  @Column({ type: 'timestamptz', nullable: true }) activatedAt?: Date | null;
-  @Column({ type: 'timestamptz', nullable: true }) fulfilledAt?: Date | null;
+  @Column({ type: 'bigint', transformer: ms, default: () => `(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) activatedAt?: number | null;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) fulfilledAt?: number | null;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
   @OneToMany(() => PurchaseLineEntity, (line) => line.purchase) lines?: PurchaseLineEntity[];
 }
@@ -98,9 +104,9 @@ export class PurchaseLineEntity {
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
   @Column({ default: 0 }) arrivedBoxCount!: number;
   @Column({ type: 'varchar', default: PurchaseLineStatus.Pending }) status!: PurchaseLineStatus;
-  @Column({ type: 'date', nullable: true }) arrivedAt?: string | null;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) arrivedAt?: number | null;
   /** Set only when the user explicitly marked the not-yet-arrived remainder as "won't arrive". NULL on older rows: whether the rest was cancelled was never recorded. */
-  @Column({ type: 'date', nullable: true }) remainderClosedAt?: string | null;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) remainderClosedAt?: number | null;
 }
 
 @Entity('goods_receipt')
@@ -114,7 +120,7 @@ export class GoodsReceiptEntity {
   @Column({ type: 'varchar' }) type!: GoodsType;
   @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
-  @Column({ type: 'date' }) receivedAt!: string;
+  @Column({ type: 'bigint', transformer: ms }) receivedAt!: number;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
   @Column({ nullable: true }) purchaseId?: number | null;
   @ManyToOne(() => PurchaseEntity) @JoinColumn({ name: 'purchaseId' }) purchase?: PurchaseEntity | null;
@@ -143,7 +149,7 @@ export class CustomerEntity {
   @Column({ type: 'varchar', nullable: true }) phone?: string | null;
   @Column({ type: 'varchar', nullable: true }) email?: string | null;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
-  @Column({ type: 'timestamptz', nullable: true }) archivedAt?: Date | null;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) archivedAt?: number | null;
 }
 
 @Entity('sale')
@@ -163,7 +169,7 @@ export class SaleEntity {
   @Column() quantity!: number;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) overridePrice?: number | null;
   @Column({ default: false }) pickedUp!: boolean;
-  @Column({ type: 'timestamp' }) createdAt!: Date;
+  @Column({ type: 'bigint', transformer: ms }) createdAt!: number;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
 }
 
@@ -175,7 +181,7 @@ export class CancelledOrderEntity {
   @Column({ type: 'uuid' }) transactionId!: string;
   @Column() seasonId!: number;
   @Column() customerId!: number;
-  @Column({ type: 'timestamptz' }) cancelledAt!: Date;
+  @Column({ type: 'bigint', transformer: ms }) cancelledAt!: number;
   @Column({ type: 'jsonb' }) rows!: SaleRow[];
   @Column({ type: 'jsonb' }) originalRecords!: Record<string, unknown>[];
 }
@@ -193,9 +199,9 @@ export class PaymentEntity {
   @Column({ type: 'int', nullable: true }) supplierId?: number | null;
   @ManyToOne(() => SupplierEntity, { nullable: true }) @JoinColumn({ name: 'supplierId' }) supplier?: SupplierEntity | null;
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) amount!: number;
-  @Column({ type: 'date' }) paidAt!: string;
-  @Column({ type: 'date', nullable: true }) dueDate?: string | null;
-  @Column({ type: 'date', nullable: true }) redeemedAt?: string | null;
+  @Column({ type: 'bigint', transformer: ms }) paidAt!: number;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) dueDate?: number | null;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) redeemedAt?: number | null;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
 }
 
@@ -207,7 +213,7 @@ export class ExpenseEntity {
   @ManyToOne(() => SeasonEntity) @JoinColumn({ name: 'seasonId' }) season!: SeasonEntity;
   @Column() description!: string;
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) amount!: number;
-  @Column({ type: 'date' }) spentAt!: string;
+  @Column({ type: 'bigint', transformer: ms }) spentAt!: number;
   @Column({ type: 'int', nullable: true }) carriedFromId?: number | null;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
 }
