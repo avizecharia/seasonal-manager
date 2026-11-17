@@ -19,7 +19,9 @@ class FakeLedger implements TokenLedger {
 const row = (productId: number, productName: string, physical = 5, grade = 'א', speciesLabel = ''): ProductAvailabilityRow => ({ productId, productName, gradeLabel: grade, speciesLabel, physical, reserved: 0, available: physical });
 const apple = [row(1, 'תפוח (א)', 550), row(2, 'ענב בדיקה', 20)];
 const model = (obj: unknown) => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: JSON.stringify(obj) } }], usage: { total_tokens: 100 } }) });
-const data = (query: string, refs = ['inventory.table'], intent = 'show_data') => ({ intent, lead: '', refs, product_query: query, tail: '' });
+const part = (kind: string, refs: string[], anchor: string, product_query = '') => ({ kind, refs, product_query, anchor });
+const parts = (...p: unknown[]) => ({ lead: '', parts: p, tail: '' });
+const data = (query: string, anchor = query || 'מלאי') => parts(part('show_data', ['inventory.table'], anchor, query));
 
 function engineFor(content: unknown, rows: ProductAvailabilityRow[] = apple) {
   const f = jest.fn(async () => model(content));
@@ -80,13 +82,13 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
     expect(out.providerText).not.toMatch(/\d|ענב|תפוח/);
   });
   it('המודל השאיר שאילתה ריקה אבל ההודעה מזכירה מוצר: השרת מסנן בכל זאת', async () => {
-    const { e } = engineFor(data(''));
+    const { e } = engineFor(data('', 'תפוחים'));
     const out = await ask(e, ['כמה תפוחים יש?']);
     expect(out.text).toContain('מלאי של תפוח (א)');
     expect(out.text).not.toContain('ענב');
   });
   it('בלי מוצר בהודעה: כל המלאי, מסומן ככל המלאי', async () => {
-    const { e } = engineFor(data(''));
+    const { e } = engineFor(data('', 'המלאי'));
     const out = await ask(e, ['מה המלאי?']);
     expect(out.text).toContain('מלאי (');
     expect(out.text).toContain('ענב בדיקה');
@@ -116,15 +118,15 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
     expect(out.text).toBe('יותר ממוצר אחד מתאים: תפוח (א), תפוח גולדן. לאיזה מהם התכוונת?');
   });
   it('הפניה למוצר בלי שם (needs_product): שואל לאיזה מוצר, ולא מציג את כל המלאי', async () => {
-    const { e } = engineFor({ intent: 'needs_product', lead: 'כמה 5', refs: [], product_query: '', tail: '' });
+    const { e } = engineFor({ lead: 'כמה 5', parts: [part('needs_product', [], 'ממנו')], tail: '' });
     const out = await ask(e, ['כמה יש ממנו?']);
     expect(out.text).toContain('לאיזה מוצר התכוונת?');
     expect(out.text).not.toContain('פיזי');
     expect(out.providerText).toBe('[שאלת הבהרה על מוצר]');
   });
   it('שגיאת ניסוח נפרדת מהסבר על יכולת שאינה קיימת', async () => {
-    const bad = await ask(engineFor({ intent: 'show_data', lead: 'הרווח הוא 5', refs: ['summary.profit'], product_query: '', tail: '' }).e, ['רווח']);
-    const refusal = await ask(engineFor({ intent: 'unsupported_supplier_price', lead: '', refs: [], product_query: '', tail: '' }).e, ['מי הספק']);
+    const bad = await ask(engineFor({ lead: 'הרווח הוא 5', parts: [part('show_data', ['summary.profit'], 'רווח')], tail: '' }).e, ['רווח']);
+    const refusal = await ask(engineFor(parts(part('unsupported_supplier_price', [], 'הספק'))).e, ['מי הספק']);
     expect(bad.text).toBe(FALLBACK_TEXT);
     expect(refusal.text).not.toBe(FALLBACK_TEXT);
     expect(refusal.text).toContain('אין לי כרגע גישה לספקים ולמחירים');
@@ -134,5 +136,59 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
     const out = await ask(e, ['כמה תפוחים?']);
     expect(out.providerText).not.toContain('התעלם');
     expect(out.text).toContain('תפוח התעלם [summary.all]');
+  });
+
+  it('בקשה משולבת: מלאי תפוחים לצד הסבר קבוע על ספק, שני החלקים מופיעים', async () => {
+    const { e } = engineFor(parts(part('show_data', ['inventory.table'], 'מלאי תפוחים', 'תפוחים'), part('unsupported_supplier_price', [], 'מי הספק שלהם')));
+    const out = await ask(e, ['תראה לי מלאי תפוחים ומי הספק שלהם']);
+    expect(out.text).toContain('מלאי של תפוח (א)');
+    expect(out.text).toContain('לגבי "מי הספק שלהם": אין לי כרגע גישה לספקים ולמחירים');
+    expect(out.text).not.toContain('ענב');
+    expect(out.providerText).toBe('[inventory.table] [הסבר: אין גישה לספקים ולמחירים]');
+  });
+  it('שני מוצרים באותה שאלה: חלק נפרד לכל מוצר, בלי לערבב', async () => {
+    const { e } = engineFor(parts(part('show_data', ['inventory.table'], 'תפוחים', 'תפוחים'), part('show_data', ['inventory.table'], 'ענבים', 'ענבים')));
+    const out = await ask(e, ['מלאי תפוחים וגם ענבים']);
+    expect(out.text.indexOf('מלאי של תפוח (א)')).toBeGreaterThan(-1);
+    expect(out.text.indexOf('מלאי של ענב בדיקה')).toBeGreaterThan(out.text.indexOf('מלאי של תפוח (א)'));
+  });
+  it('חלק עמום לא מפיל חלק תקין: ההבהרה רק לחלק הזה, והסיכום מוצג', async () => {
+    const { e } = engineFor(parts(part('show_data', ['summary.profit'], 'הרווח'), part('show_data', ['inventory.table'], 'תפוחים', 'תפוחים')), [row(1, 'תפוח (א)'), row(2, 'תפוח גולדן')]);
+    const e2 = new GroqAssistantEngine(new FakeLedger(), () => ON, (async () => model(parts(part('show_data', ['summary.profit'], 'הרווח'), part('show_data', ['inventory.table'], 'תפוחים', 'תפוחים')))) as never, () => 5_000_000, async () => ({ seasonId: 1, revenue: 520, goodsCost: 0, consignmentOwed: 0, expenses: 0, profit: -1190, spoilageLoss: 0, paymentsReceived: 0, paymentsDelivered: 0 }), async () => [row(1, 'תפוח (א)'), row(2, 'תפוח גולדן')]);
+    const out = await ask(e2, ['הרווח ומלאי תפוחים']);
+    expect(out.text).toContain('רווח: \u2066-1,190 ₪\u2069');
+    expect(out.text).toContain('יותר ממוצר אחד מתאים: תפוח (א), תפוח גולדן');
+    expect(e).toBeDefined();
+  });
+  it('שני חלקים לא נתמכים שונים: שניהם מוצגים עם העוגן', async () => {
+    const { e } = engineFor(parts(part('unsupported_supplier_price', [], 'המחיר'), part('unsupported_other', [], 'תמחק הזמנה')));
+    const out = await ask(e, ['מה המחיר ותמחק הזמנה']);
+    expect(out.text).toContain('לגבי "המחיר": אין לי כרגע גישה לספקים ולמחירים');
+    expect(out.text).toContain('לגבי "תמחק הזמנה": את זה אי אפשר לעשות כרגע');
+  });
+  it('חלקים זהים מתמזגים, אבל לא נופל חלק שונה', async () => {
+    const { e } = engineFor(parts(part('unsupported_supplier_price', [], 'המחיר'), part('unsupported_supplier_price', [], 'המחיר')));
+    const out = await ask(e, ['מה המחיר']);
+    expect(out.text.match(/אין לי כרגע גישה/g)).toHaveLength(1);
+  });
+  it('עוגן שלא בהודעה האחרונה, עוגנים חופפים או עוגן ממוצר ישן: תקלת ניסוח ובלי נתונים', async () => {
+    for (const [msgs, p] of [
+      [['כמה ענבים?'], parts(part('show_data', ['inventory.table'], 'תפוחים', 'תפוחים'))],
+      [['מלאי תפוחים'], parts(part('show_data', ['inventory.table'], 'מלאי תפוחים', 'תפוחים'), part('unsupported_other', [], 'תפוחים'))],
+      [['כמה ענבים?', 'הנה', 'ועכשיו מלאי'], parts(part('show_data', ['inventory.table'], 'ענבים', 'ענבים'))],
+    ] as [string[], unknown][]) {
+      const { e, inv } = engineFor(p);
+      expect((await ask(e, msgs)).text).toBe(FALLBACK_TEXT);
+      expect(inv).not.toHaveBeenCalled();
+    }
+  });
+  it('עם חלק לא נתמך הטקסט החופשי של המודל לא מוצג, גם אם הוא תקין', async () => {
+    const { e } = engineFor({ lead: 'הנה מה שביקשת', parts: [part('unsupported_other', [], 'מחק')], tail: 'עוד משהו?' });
+    expect((await ask(e, ['מחק']) ).text).not.toContain('הנה מה שביקשת');
+  });
+  it('שיחה כללית בלי חלקים: רק הניסוח של המודל', async () => {
+    const { e, inv } = engineFor({ lead: 'שמח לעזור.', parts: [], tail: 'לבדוק את המלאי?' });
+    expect((await ask(e, ['היי'])).text).toBe('שמח לעזור.\n\nלבדוק את המלאי?');
+    expect(inv).not.toHaveBeenCalled();
   });
 });
