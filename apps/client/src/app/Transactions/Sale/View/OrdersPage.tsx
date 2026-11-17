@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { DeletePreview, Season, SaleGroupRow, SaleMode } from '@seasonal-manager/shared-types';
-import { ConfirmDialog, EntityCreateFlow, Filterable, FilterField, optionsFromRows, useAction } from '@seasonal-manager/client-utils';
+import { DeletePreview, OrderStatus, Season, SaleGroupRow, SaleMode } from '@seasonal-manager/shared-types';
+import { ConfirmDialog, EntityCreateFlow, Filterable, FilterField, optionsFromRows, showNotice, useConfirmedAction } from '@seasonal-manager/client-utils';
 import { useOrders } from '../Control/Sale.controll';
+import { cancelOrder, fetchOrderGroups } from '../Service/Sale.servise';
 import { ORDER_STATUS_LABELS, OrderGroupStatus, orderGroupStatus } from '../Helpers/Sale.helpers';
 import { ORDER_DOC_PATH } from '../Route/Sale.route';
 import { OrderTable } from './OrderTable';
@@ -30,14 +31,38 @@ const cancelCompletedPreview: DeletePreview = {
 };
 
 export function OrdersPage({ season }: { season: Season }) {
-  const { orders, error, reload, markPickedUp, activate, cancel } = useOrders(season.id);
+  const { orders, error, refreshError, reload, update, markPickedUp, activate } = useOrders(season.id);
   const [toCancel, setToCancel] = useState<SaleGroupRow | null>(null);
-  const { run, pending } = useAction();
-  const confirmCancel = async () => {
-    if (!toCancel) return;
-    const done = await run(async () => { await cancel(toCancel.id); return true; }, 'ההזמנה בוטלה');
-    if (done) setToCancel(null);
-  };
+
+  /**
+   * Cancelling an order is the same safe lifecycle as deleting (useConfirmedAction): a dropped connection
+   * never shows false success, and a retry first checks the order's CURRENT status - already cancelled is
+   * recovered without re-sending, still active needs a fresh explicit confirmation.
+   */
+  const cancelAction = useConfirmedAction<DeletePreview, void>({
+    preview: async () => (toCancel!.mode === SaleMode.PreOrder ? cancelPreview : cancelCompletedPreview),
+    // Static preview cannot fail, so the probe reads the order's real status from the server.
+    probe: () => fetchOrderGroups(season.id),
+    alreadyApplied: (rows) => {
+      const row = (rows as SaleGroupRow[]).find((r) => r.id === toCancel!.id);
+      return !row || orderGroupStatus(row) === 'cancelled';
+    },
+    confirm: () => cancelOrder(toCancel!.id),
+    // The confirmed cancellation is reflected locally at once - it does not depend on the background reload.
+    onDone: () => {
+      const id = toCancel!.id;
+      setToCancel(null);
+      update((rows) => rows?.map((r) => (r.id === id ? { ...r, status: OrderStatus.Cancelled } : r)) ?? rows);
+      reload();
+    },
+    onNotice: showNotice,
+    successNotice: () => 'ההזמנה בוטלה',
+    wording: {
+      uncertain: 'החיבור נותק באמצע הביטול - לא ידוע אם הוא בוצע. כשהחיבור יחזור לחצו שוב על האישור: נבדוק קודם את הסטטוס, כדי לא לבטל פעמיים.',
+      stillApplies: 'ההזמנה עדיין פעילה - פרטי הביטול מוצגים. אשרו שוב כדי לבטל.',
+      recovered: 'ההזמנה כבר מבוטלת - הרשימה עודכנה',
+    },
+  });
   return (
     <section className="stack">
       <EntityCreateFlow
@@ -48,7 +73,8 @@ export function OrdersPage({ season }: { season: Season }) {
         onCreated={reload}
         renderForm={(onCreated) => <SaleForm season={season} onSaved={() => onCreated()} />}
       />
-      {error && <div className="status error">שגיאה בטעינת ההזמנות. הנתונים לא נמחקו - נסה לרענן.</div>}
+      {error && !orders && <div className="status error" role="alert">שגיאה בטעינת ההזמנות <button type="button" className="secondary" onClick={reload}>נסה שוב</button></div>}
+      {refreshError && orders && <div className="notice" role="status">הרשימה לא התרעננה - מוצגים הנתונים האחרונים <button type="button" className="link" onClick={reload}>נסה שוב</button></div>}
       {!error && orders === null && <div className="status">טוען...</div>}
       {orders && (
         <Filterable rows={orders} fields={orderFilters}>
@@ -66,8 +92,8 @@ export function OrdersPage({ season }: { season: Season }) {
         </Filterable>
       )}
       {toCancel && (
-        <ConfirmDialog entityName={`הזמנה של ${toCancel.customerName}`} title={`ביטול הזמנה - ${toCancel.customerName}`} confirmLabel="אישור ביטול" preview={toCancel.mode === SaleMode.PreOrder ? cancelPreview : cancelCompletedPreview} busy={pending} error="" onCancel={() => setToCancel(null)} onConfirm={confirmCancel} />
+        <ConfirmDialog entityName={`הזמנה של ${toCancel.customerName}`} title={`ביטול הזמנה - ${toCancel.customerName}`} confirmLabel="אישור ביטול" preview={cancelAction.freshPreview ?? (toCancel.mode === SaleMode.PreOrder ? cancelPreview : cancelCompletedPreview)} busy={cancelAction.busy} error={cancelAction.error} onCancel={() => { cancelAction.reset(); setToCancel(null); }} onConfirm={cancelAction.confirm} />
       )}
     </section>
   );
-                             }
+    }
