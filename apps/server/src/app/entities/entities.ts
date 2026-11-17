@@ -19,7 +19,7 @@ export class UserEntity {
   @Column() passwordHash!: string;
   @Column({ default: 0 }) failedAttempts!: number;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) lockedUntil?: number | null;
-  @Column({ type: 'bigint', transformer: ms, default: () => `(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
+  @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
 }
 
 @Entity('product_category')
@@ -84,7 +84,7 @@ export class PurchaseEntity {
   @Column({ type: 'varchar' }) type!: GoodsType;
   @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
   @Column({ type: 'varchar', default: PurchaseStatus.Draft }) status!: PurchaseStatus;
-  @Column({ type: 'bigint', transformer: ms, default: () => `(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
+  @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) activatedAt?: number | null;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) fulfilledAt?: number | null;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
