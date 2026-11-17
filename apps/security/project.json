@@ -1,0 +1,27 @@
+{
+  "name": "security",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/security/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "serve": {
+      "continuous": true,
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "dependsOn": ["build"],
+      "readyWhen": { "signal": true },
+      "options": {
+        "buildTarget": "security:build",
+        "runBuildTargetDependencies": false
+      },
+      "configurations": {
+        "development": { "buildTarget": "security:build:development" },
+        "production": { "buildTarget": "security:build:production" }
+      }
+    },
+    "test": {
+      "options": { "passWithNoTests": true }
+    }
+  }
+}
