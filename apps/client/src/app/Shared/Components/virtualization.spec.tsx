@@ -48,7 +48,9 @@ describe('shared windowed rendering',()=>{
   globalThis.fetch=vi.fn(async(url:RequestInfo|URL)=>new Response(JSON.stringify(String(url).includes('availability')?[{productId:1,productName:'giant product',supplierName:'supplier',physical:2000,reserved:0,available:2000}]:boxes))) as typeof fetch;
   render(<InventoryPage season={{id:1,name:'QA'} as never}/>);
   await waitFor(()=>expect(document.querySelector('tbody')).toBeTruthy());
-  expect(document.querySelectorAll('tbody [data-virtual-index]').length).toBeLessThan(20);
-  expect(document.querySelector('tbody')?.getAttribute('data-virtual-total')).toBe('2000');
+  expect(document.querySelectorAll('tbody > tr[data-virtual-index]')).toHaveLength(1);
+  expect(document.querySelectorAll('.inventory-carton-details [data-virtual-index]').length).toBeLessThan(25);
+  expect(document.querySelector('tbody')?.getAttribute('data-virtual-total')).toBe('1');
+  expect(document.querySelector('.inventory-carton-details')?.getAttribute('data-virtual-total')).toBe('2000');
  });
 });
