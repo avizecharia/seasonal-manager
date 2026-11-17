@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { messageOf } from '../helpers/Errors';
 
 /**
@@ -16,6 +16,7 @@ export function NotesSection({ value, save, onSaved }: {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
   const [error, setError] = useState('');
 
   const start = () => {
@@ -25,6 +26,8 @@ export function NotesSection({ value, save, onSaved }: {
   };
 
   const submit = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
     setError('');
     try {
@@ -36,6 +39,7 @@ export function NotesSection({ value, save, onSaved }: {
     } catch (err) {
       setError(messageOf(err).join(' '));
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   };
