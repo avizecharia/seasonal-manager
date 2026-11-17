@@ -55,10 +55,10 @@ export function ProductsPage({ season }: { season: Season }) {
           seasonId={season.id}
           onClose={() => setSelected(null)}
           onChanged={reload}
-          onDeleted={(result) => setNotice(result.archived ? 'המוצר הועבר לארכיון' : 'המוצר נמחק')}
+          onDeleted={(result) => { reload(); setNotice(result.archived ? 'המוצר הועבר לארכיון' : 'המוצר נמחק'); }}
           onEdited={() => setNotice('המוצר עודכן בהצלחה')}
         />
       )}
     </section>
   );
-}
+      }
