@@ -4,7 +4,7 @@ import { PaymentMethod } from '@seasonal-manager/shared-types';
 import { PAYMENT_METHODS } from '../Helpers/Payment.helpers';
 import { usePaymentForm } from '../Control/Payment.controll';
 import { MissingPrereq } from '@seasonal-manager/client-utils';
-import { CUSTOMERS_PATH } from '../../Partners/Customer/Route/Customer.route';
+import { CUSTOMERS_PATH } from '../../Shared/routes.config';
 
 export function PaymentForm({ onCreated, customerId }: { onCreated: () => void; customerId?: number }) {
   const { customers, loadError, values, errors, saving, setField, submit } = usePaymentForm(onCreated, customerId);

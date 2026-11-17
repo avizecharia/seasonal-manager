@@ -9,7 +9,7 @@ import { Column, DataTable, ConfirmDialog, EntityDetailsFlow, HttpStatusError, m
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
 import { usePurchases } from '../Control/Purchase.controll';
-import { PURCHASE_DOC_PATH } from '../Route/Purchase.route';
+import { PURCHASE_DOC_PATH } from '../../../Shared/routes.config';
 import { Link } from 'react-router-dom';
 import { Product } from '@seasonal-manager/shared-types';
 import { fetchProducts } from '../../../Product/Service/Product.servise';
@@ -238,3 +238,4 @@ export function PurchaseList({ seasonId, actions, season }: { seasonId: number; 
     </>
   );
 }
+

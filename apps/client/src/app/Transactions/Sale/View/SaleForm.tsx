@@ -5,8 +5,8 @@ import { formatMoney } from '@seasonal-manager/client-utils';
 import { useSaleForm } from '../Control/Sale.controll';
 import { lastCostOf, saleTotal, stockGroupLabel } from '../Helpers/Sale.helpers';
 import { MissingPrereq } from '@seasonal-manager/client-utils';
-import { CUSTOMERS_PATH } from '../../../Partners/Customer/Route/Customer.route';
-import { PURCHASES_PATH } from '../../Purchase/Route/Purchase.route';
+import { CUSTOMERS_PATH } from '../../../Shared/routes.config';
+import { PURCHASES_PATH } from '../../../Shared/routes.config';
 
 const ORDER_TYPE_HELP: Record<string, string> = {
   active: 'תופסת מלאי וממתינה לאיסוף.',

@@ -2,7 +2,7 @@ import { Season } from '@seasonal-manager/shared-types';
 import { ComboBox } from '@seasonal-manager/client-utils';
 import { useProductForm } from '../Control/Product.controll';
 import { MissingPrereq } from '@seasonal-manager/client-utils';
-import { SUPPLIERS_PATH } from '../../Partners/Supplier/Route/Supplier.route';
+import { SUPPLIERS_PATH } from '../../Shared/routes.config';
 import { speciesOptions } from '../Helpers/Product.helpers';
 
 export function ProductForm({ season, onCreated }: { season: Season; onCreated: () => void }) {
