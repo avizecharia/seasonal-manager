@@ -83,7 +83,7 @@ export const OLD_ANSWER_STUB = '[תשובה קודמת]';
 
 export interface ComposePart { kind: PartKind; refs: Ref[]; productQuery: string; anchor: string }
 export interface ComposeOutput { lead: string; parts: ComposePart[]; tail: string }
-export type ComposeParse = { ok: true; out: ComposeOutput } | { ok: false; reason: string };
+export type ComposeParse = { ok: true; out: ComposeOutput; dropped: string[] } | { ok: false; reason: string };
 
 const WORDS = [
   'יש', 'אין', 'מספיק', 'חסר', 'חסרים', 'רווח', 'רווחי', 'רווחים', 'הפסד', 'מפסיד', 'גבוה', 'נמוך', 'יותר', 'פחות', 'הכי', 'מצוין', 'טוב', 'רע', 'בעיה', 'עלה', 'ירד',
@@ -138,14 +138,17 @@ export function parseComposeDetailed(content: unknown): ComposeParse {
   const proseUsed = out.every((p) => p.kind === 'show_data');
   let l = '';
   let t = '';
+  const dropped: string[] = [];
   if (proseUsed) {
     l = lead.trim();
     t = tail.trim();
-    if (!textOk(l, false)) return no('lead_guard');
-    if (!textOk(t, true)) return no('tail_guard');
+    // With data parts the sentences around them are optional decoration, so a sentence that fails its rule is dropped (never shown) and
+    // the answer still goes on to anchor placement and the server's own reads. In plain conversation the text is the answer, so it still rejects.
+    if (!textOk(l, false)) { if (out.length === 0) return no('lead_guard'); l = ''; dropped.push('lead_guard'); }
+    if (!textOk(t, true)) { if (out.length === 0) return no('tail_guard'); t = ''; dropped.push('tail_guard'); }
   }
   if (out.length === 0 && !l && !t) return no('empty');
-  return { ok: true, out: { lead: l, parts: out, tail: t } };
+  return { ok: true, out: { lead: l, parts: out, tail: t }, dropped };
 }
 
 export function parseCompose(content: unknown): ComposeOutput | null {

@@ -125,7 +125,10 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
     expect(out.providerText).toBe('[שאלת הבהרה על מוצר]');
   });
   it('שגיאת ניסוח נפרדת מהסבר על יכולת שאינה קיימת', async () => {
-    const bad = await ask(engineFor({ lead: 'הרווח הוא 5', parts: [part('show_data', ['summary.profit'], 'רווח')], tail: '' }).e, ['רווח']);
+    const bad = await ask(engineFor({ lead: 'הרווח הוא 5', parts: [part('show_data', ['summary.nope' as never], 'רווח')], tail: '' }).e, ['רווח']);
+    const dropped = await ask(engineFor({ lead: 'הרווח הוא 5', parts: [part('show_data', ['summary.profit'], 'רווח')], tail: '' }).e, ['רווח']);
+    expect(dropped.text).not.toBe(FALLBACK_TEXT);
+    expect(dropped.text).not.toContain('הרווח הוא 5');
     const refusal = await ask(engineFor(parts(part('unsupported_supplier_price', [], 'הספק'))).e, ['מי הספק']);
     expect(bad.text).toBe(FALLBACK_TEXT);
     expect(refusal.text).not.toBe(FALLBACK_TEXT);
