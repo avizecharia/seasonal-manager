@@ -87,14 +87,14 @@ export class AssistantDal {
   }
 
   /** Both messages of a turn and the conversation update are written together or not at all. */
-  saveTurn(conversationId: number, clientMessageId: string, owner: string, userText: string, assistantText: string, now: number, title?: string) {
+  saveTurn(conversationId: number, clientMessageId: string, owner: string, userText: string, assistantText: string, now: number, title?: string, providerText?: string) {
     const userId = currentUserId();
     return this.ds.transaction(async (m) => {
       // Fence: only the current owner may save. A request that was taken over after a stall loses here.
       const owned = await m.query('SELECT 1 FROM assistant_turn_claim WHERE "conversationId" = $1 AND "clientMessageId" = $2 AND "ownerToken" = $3 AND "userId" = $4 FOR UPDATE', [conversationId, clientMessageId, owner, userId]);
       if (owned.length === 0) throw new ClaimLostError();
-      const user = await m.save(AssistantMessageEntity, m.create(AssistantMessageEntity, { userId, conversationId, role: 'user', content: userText, clientMessageId, createdAt: now }));
-      const assistant = await m.save(AssistantMessageEntity, m.create(AssistantMessageEntity, { userId, conversationId, role: 'assistant', content: assistantText, clientMessageId, createdAt: now + 1 }));
+      const user = await m.save(AssistantMessageEntity, m.create(AssistantMessageEntity, { userId, conversationId, role: 'user', content: userText, providerContent: null, clientMessageId, createdAt: now }));
+      const assistant = await m.save(AssistantMessageEntity, m.create(AssistantMessageEntity, { userId, conversationId, role: 'assistant', content: assistantText, providerContent: providerText ?? assistantText, clientMessageId, createdAt: now + 1 }));
       await m.update(AssistantConversationEntity, { id: conversationId, userId }, title === undefined ? { updatedAt: now } : { updatedAt: now, title });
       return { user, assistant };
     });

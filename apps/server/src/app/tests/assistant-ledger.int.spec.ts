@@ -81,4 +81,17 @@ d('מונה הטוקנים של העוזר מול PostgreSQL', () => {
     expect(await ledger.reserve(100, T0 + 1000)).toMatchObject({ ok: false, reason: 'blocked' });
     expect(await ledger.reserve(100, T0 + 31_000)).toMatchObject({ ok: true });
   });
+
+  it('תקרת קריאות: כל ניסיון נספר (גם נכשל, חסום או תקוע), ובקשות מקבילות לא עוברות אותה', async () => {
+    const cap = { sinceMs: T0 - 1000, maxCalls: 3 };
+    const results = await Promise.all(Array.from({ length: 8 }, () => ledger.reserve(10, T0, cap)));
+    expect(results.filter((r) => r.ok)).toHaveLength(3);
+    expect(results.filter((r) => !r.ok)).toEqual(expect.arrayContaining([expect.objectContaining({ reason: 'calls' })]));
+    const ids = results.filter((r): r is { ok: true; id: number } => r.ok).map((r) => r.id);
+    await ledger.fail(ids[0]);
+    await ledger.settle(ids[1], 5);
+    expect(await ledger.reserve(10, T0, cap)).toMatchObject({ ok: false, reason: 'calls' });
+    expect(await ledger.reserve(10, T0, { sinceMs: T0 + 1, maxCalls: 3 })).toMatchObject({ ok: true });
+    expect(await ledger.reserve(10, T0)).toMatchObject({ ok: true });
+  });
 });

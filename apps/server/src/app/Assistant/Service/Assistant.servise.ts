@@ -7,6 +7,7 @@ import {
 import { AssistantDal, ClaimLostError } from '../Dal/Assistant.dal';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 import { ASSISTANT_ENGINE, AssistantEngine, AssistantRefusal } from '../Helpers/Assistant.engine';
+import { OLD_ANSWER_STUB } from '../Helpers/Assistant.compose';
 import { CLAIM_STALE_MS, HISTORY_WINDOW, titleFrom, toConversation, toMessage } from '../Helpers/Assistant.helpers';
 
 const NOT_FOUND = 'השיחה לא נמצאה';
@@ -70,17 +71,21 @@ export class AssistantService {
       const again = await this.dal.findTurn(conversationId, clientMessageId);
       if (again.length === 2) return this.asTurn(again);
       const text = content.trim();
-      const history = (await this.dal.recentMessages(conversationId, HISTORY_WINDOW)).map(({ role, content: c }) => ({ role, content: c }));
+      // The model only gets its own earlier answers in their marker form. Older rows without one are replaced by a stub.
+      const history = (await this.dal.recentMessages(conversationId, HISTORY_WINDOW)).map(({ role, content: c, providerContent }) => ({ role, content: role === 'assistant' ? (providerContent ?? OLD_ANSWER_STUB) : c }));
       let answer: string;
+      let providerText: string | undefined;
       try {
-        answer = (await this.engine.reply([...history, { role: 'user', content: text }], ctx)).trim();
+        const out = await this.engine.reply([...history, { role: 'user', content: text }], ctx);
+        answer = (typeof out === 'string' ? out : out.text).trim();
+        providerText = typeof out === 'string' ? undefined : out.providerText;
         if (!answer) throw new Error('empty answer');
       } catch (e) {
         if (e instanceof AssistantRefusal) throw new ServiceUnavailableException({ code: e.code, message: e.message });
         throw new ServiceUnavailableException({ code: 'assistant_failed', message: 'העוזר לא הצליח לענות. ההודעה לא נשמרה, אפשר לנסות שוב' });
       }
       try {
-        const saved = await this.dal.saveTurn(conversationId, clientMessageId, owner, text, answer, Date.now(), conversation.title ? undefined : titleFrom(text));
+        const saved = await this.dal.saveTurn(conversationId, clientMessageId, owner, text, answer, Date.now(), conversation.title ? undefined : titleFrom(text), providerText);
         return { user: toMessage(saved.user), assistant: toMessage(saved.assistant) };
       } catch (e) {
         if (e instanceof ClaimLostError) throw new ConflictException({ code: 'assistant_busy', message: 'ההודעה כבר בטיפול. נסה שוב בעוד רגע' });

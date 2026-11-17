@@ -25,6 +25,8 @@ export class AssistantMessageEntity {
   @Column({ type: 'text' }) content!: string;
   @Column({ type: 'uuid' }) clientMessageId!: string;
   @Column({ type: 'bigint', transformer: ms }) createdAt!: number;
+  /** What the model gets to see of an assistant answer: data values are replaced by ref markers. Null on older rows. */
+  @Column({ type: 'text', nullable: true }) providerContent!: string | null;
 }
 
 /** Marks a turn whose engine call is running, so a retry or double click cannot start a second upstream call. */

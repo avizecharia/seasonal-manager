@@ -17,10 +17,16 @@ export class AssistantRefusal extends Error {
   }
 }
 
+/** An answer for the screen and its copy for the model's later context (data values replaced by markers). */
+export interface AssistantAnswer {
+  text: string;
+  providerText: string;
+}
+
 /** The part that produces answers. Nothing is connected unless the Groq engine is switched on, so the default is disabled. */
 export interface AssistantEngine {
   isEnabled(ctx?: AssistantCallContext): boolean;
-  reply(history: AssistantHistoryItem[], ctx?: AssistantCallContext): Promise<string>;
+  reply(history: AssistantHistoryItem[], ctx?: AssistantCallContext): Promise<string | AssistantAnswer>;
 }
 
 export const ASSISTANT_ENGINE = Symbol('ASSISTANT_ENGINE');
