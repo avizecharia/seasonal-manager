@@ -39,9 +39,11 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
   const [undoing, setUndoing] = useState<PurchaseLineRecord | null>(null);
   const [undoError, setUndoError] = useState('');
   const [undoBusy, setUndoBusy] = useState(false);
+  const undoInFlight = useRef(false);
 
   const confirmUndo = async () => {
-    if (!undoing) return;
+    if (!undoing || undoInFlight.current) return;
+    undoInFlight.current = true;
     setUndoBusy(true);
     setUndoError('');
     try {
@@ -51,6 +53,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
     } catch (err) {
       setUndoError(messageOf(err).join(' '));
     }
+    undoInFlight.current = false;
     setUndoBusy(false);
   };
   const undoInfo = (l: PurchaseLineRecord) => [
@@ -227,4 +230,4 @@ export function PurchaseList({ seasonId, actions, season }: { seasonId: number; 
       )}
     </>
   );
-                }
+}
