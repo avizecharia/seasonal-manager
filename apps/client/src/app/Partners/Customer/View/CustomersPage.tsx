@@ -59,7 +59,7 @@ export function CustomersPage({ season }: { season: Season }) {
           onDeleted={(result) => {
             // The server confirmed the delete - remove the row now, so it can't look active even if the reload fails.
             const id = selected.id;
-            update((list) => list?.flatMap((c) => (c.id !== id ? [c] : result.archived && showArchived ? [{ ...c, archivedAt: new Date().toISOString() }] : [])) ?? list);
+            update((list) => list?.flatMap((c) => (c.id !== id ? [c] : result.archived && showArchived ? [{ ...c, archivedAt: Date.now() }] : [])) ?? list);
             reload();
             setNotice(result.archived ? 'הלקוח הועבר לארכיון' : 'הלקוח נמחק');
           }}
@@ -88,4 +88,4 @@ export function CustomersPage({ season }: { season: Season }) {
       ))}
     </section>
   );
-}
+      }
