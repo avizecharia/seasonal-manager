@@ -70,4 +70,4 @@ export function CustomerDetails({ customer, season, onClose, onChanged, onDelete
       }
     />
   );
-          }
+      }
