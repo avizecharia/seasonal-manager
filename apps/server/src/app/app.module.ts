@@ -5,6 +5,7 @@ import { ALL_ENTITIES } from './entities/entities';
 import { AssistantController } from './Assistant/Control/Assistant.controll';
 import { AssistantDal } from './Assistant/Dal/Assistant.dal';
 import { ASSISTANT_ENGINE } from './Assistant/Helpers/Assistant.engine';
+import { runAsUser } from './Shared/Tenant/Tenant.helpers';
 import { PostgresTokenLedger } from './Assistant/Helpers/Assistant.ledger';
 import { GroqAssistantEngine } from './Assistant/Helpers/GroqAssistant.engine';
 import { AssistantService } from './Assistant/Service/Assistant.servise';
@@ -56,7 +57,7 @@ import { SupplierService } from './Partners/Supplier/Service/Supplier.servise';
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
   controllers: [AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
   providers: [
-    AssistantService, AssistantDal, PostgresTokenLedger, { provide: ASSISTANT_ENGINE, useFactory: (ledger: PostgresTokenLedger) => new GroqAssistantEngine(ledger), inject: [PostgresTokenLedger] },
+    AssistantService, AssistantDal, PostgresTokenLedger, { provide: ASSISTANT_ENGINE, useFactory: (ledger: PostgresTokenLedger, summary: SummaryService) => new GroqAssistantEngine(ledger, undefined, undefined, undefined, (userId, seasonId) => runAsUser(userId, async () => { try { return await summary.get(seasonId); } catch { return null; } })), inject: [PostgresTokenLedger, SummaryService] },
     AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
     InventoryService, InventoryDal, PurchaseService, PurchaseDal, ExportService, ExportDal,
