@@ -94,32 +94,32 @@ export const clarifyMany = (names: string[]) => `יותר ממוצר אחד מת
 export const clarifyNeeds = (names: string[]) => (names.length ? `לאיזה מוצר התכוונת? אפשר לכתוב את שמו, למשל: ${names.join(', ')}.` : 'לאיזה מוצר התכוונת? אפשר לכתוב את שמו.');
 export const noProduct = (query: string) => `לא מצאתי מוצר שמתאים ל"${cleanLabel(query)}" בעונת הבדיקה.`;
 
+/** The product the last answer showed, looked up by id among this user's rows of the season. Missing means "no focus". */
+export function resolveById(rows: ProductAvailabilityRow[], productId: number | null): ProductResolution {
+  if (productId === null) return { kind: 'none' };
+  const mine = rows.filter((r) => r && r.productId === productId);
+  return mine.length > 0 ? { kind: 'one', name: cleanLabel(mine[0].productName) || 'ללא שם', rows: mine } : { kind: 'none' };
+}
+
 /**
- * Checks every part's anchor against the user's latest message and puts the parts in the order the user wrote them. An anchor must be whole words
- * of that message and anchors must not overlap. Identical parts (same kind, refs and product phrase) are merged; different parts are never dropped.
- * With no parts (plain conversation) there is nothing to place.
+ * Checks the parts the model returned against the user's latest message. A product the user is said to have written must consist of
+ * words that are whole words of that message (same word, or with a Hebrew prefix or plural ending), in any order, so a longer sentence
+ * or another wording does not matter. Parts are kept in the model's order. Only identical parts (same kind, fields, product source and
+ * words) are merged; parts that differ in fields or product are never dropped.
  */
-export function placeParts(parts: ComposePart[], latestUserMessage: string): { parts: ComposePart[] } | { reason: string } {
-  const hay = ` ${normalizeText(latestUserMessage)} `;
-  const placed: { p: ComposePart; start: number; end: number }[] = [];
+export function checkParts(parts: ComposePart[], latestUserMessage: string): { parts: ComposePart[] } | { reason: string } {
+  const messageForms = tokensOf(latestUserMessage).map(candidateForms);
   for (const p of parts) {
-    const a = normalizeText(p.anchor);
-    // Whole words of the message; one or two Hebrew prefix letters on the first word are allowed (the user wrote "ומי", the model copied "מי").
-    const m = a ? new RegExp(` [${PREFIX_LETTERS}]{0,2}${a} `, 'u').exec(hay) : null;
-    if (!m) return { reason: 'anchor_not_in_latest_message' };
-    placed.push({ p, start: m.index, end: m.index + m[0].length });
+    if (p.source !== 'message') continue;
+    const words = tokensOf(p.productQuery);
+    if (words.length === 0) return { reason: 'product_words_empty' };
+    for (const w of words) {
+      const forms = candidateForms(w);
+      if (!messageForms.some((m) => intersects(forms, m))) return { reason: 'product_word_not_in_latest_message' };
+    }
   }
-  const key = (p: ComposePart) => `${p.kind}|${[...p.refs].sort().join(',')}|${normalizeText(p.productQuery)}`;
-  const merged: typeof placed = [];
-  for (const x of placed) {
-    const twin = merged.find((m) => key(m.p) === key(x.p));
-    if (twin) continue;
-    merged.push(x);
-  }
-  merged.sort((a, b) => a.start - b.start);
-  for (let i = 1; i < merged.length; i++) {
-    // Two anchors on exactly the same words with a different meaning are ambiguous, and so is any overlap.
-    if (merged[i].start < merged[i - 1].end - 1) return { reason: 'anchors_overlap' };
-  }
-  return { parts: merged.map((m) => m.p) };
+  const key = (p: ComposePart) => `${p.kind}|${[...p.refs].sort().join(',')}|${p.source}|${normalizeText(p.productQuery)}`;
+  const out: ComposePart[] = [];
+  for (const p of parts) if (!out.some((o) => key(o) === key(p))) out.push(p);
+  return { parts: out };
 }
