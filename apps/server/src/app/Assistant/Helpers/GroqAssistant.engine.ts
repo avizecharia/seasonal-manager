@@ -1,13 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { AssistantAnswer, AssistantCallContext, AssistantEngine, AssistantHistoryItem, AssistantRefusal } from './Assistant.engine';
+import { ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import {
   CLARIFY_PRODUCT_PROVIDER, COMPOSE_SYSTEM_PROMPT, FALLBACK_PROVIDER, FALLBACK_TEXT, FETCH_FAILED_PROVIDER, FETCH_FAILED_TEXT, NEEDS_PRODUCT_PROVIDER, NO_PRODUCT_PROVIDER,
   REFUSAL_OTHER, REFUSAL_OTHER_PROVIDER, REFUSAL_SUPPLIER_PRICE, REFUSAL_SUPPLIER_PRICE_PROVIDER, RESPONSE_FORMAT,
-  ComposeOutput, parseComposeDetailed, providerText, renderInventory, renderSummary, summaryFields,
+  ComposeOutput, ComposePart, parseComposeDetailed, providerText, renderInventory, renderSummary, summaryFields,
 } from './Assistant.compose';
-import { clarifyMany, clarifyNeeds, isFromMessage, noProduct, productNames, resolveProduct } from './Assistant.product';
+import { clarifyMany, clarifyNeeds, noProduct, placeParts, productNames, resolveProduct } from './Assistant.product';
 import { CallCap, TokenLedger } from './Assistant.ledger';
-import { InventoryFetcher, SeasonSummaryFetcher, pickSummary, prepareInventory } from './Assistant.tools';
+import { InventoryFetcher, SeasonSummaryFetcher, SummaryField, cleanLabel, pickSummary, prepareInventory } from './Assistant.tools';
 
 export const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 export const DEFAULT_MODEL = 'openai/gpt-oss-120b';
@@ -105,59 +106,76 @@ export class GroqAssistantEngine implements AssistantEngine {
       if (typeof content !== 'string' || !content.trim()) throw new Error('empty answer');
       return content;
     }
-    const parsed = parseComposeDetailed(content);
-    if ('reason' in parsed) {
+    return this.compose(content, history, ctx.userId, cfg.qaSeasonId as number);
+  }
+
+  /** Validates the model's parts against the user's latest message, then answers every part from the server: data, fixed explanations or a clarification. */
+  private async compose(content: unknown, history: AssistantHistoryItem[], userId: number, seasonId: number): Promise<AssistantAnswer> {
+    const reject = (reason: string): AssistantAnswer => {
       // The reason is a code only: neither the model's text nor any value is logged.
-      this.log.warn(`compose output rejected reason=${parsed.reason}`);
+      this.log.warn(`compose output rejected reason=${reason}`);
       return { text: FALLBACK_TEXT, providerText: FALLBACK_PROVIDER };
-    }
+    };
+    const parsed = parseComposeDetailed(content);
+    if ('reason' in parsed) return reject(parsed.reason);
     const out = (parsed as { out: ComposeOutput }).out;
-    if (out.intent === 'unsupported_supplier_price') {
-      this.log.log('compose ok intent=unsupported_supplier_price');
-      return { text: REFUSAL_SUPPLIER_PRICE, providerText: REFUSAL_SUPPLIER_PRICE_PROVIDER };
-    }
-    if (out.intent === 'unsupported_other') {
-      this.log.log('compose ok intent=unsupported_other');
-      return { text: REFUSAL_OTHER, providerText: REFUSAL_OTHER_PROVIDER };
-    }
-    if (out.intent === 'chat') {
-      this.log.log('compose ok intent=chat');
-      return { text: [out.lead, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out) };
-    }
     const latest = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
-    if (out.intent === 'show_data' && out.productQuery && !isFromMessage(out.productQuery, latest)) {
-      this.log.warn('compose output rejected reason=query_not_in_latest_message');
-      return { text: FALLBACK_TEXT, providerText: FALLBACK_PROVIDER };
-    }
-    const fields = summaryFields(out.refs);
+    const placed = placeParts(out.parts, latest);
+    if ('reason' in placed) return reject(placed.reason);
+    const parts = placed.parts;
+
     const blocks: string[] = [];
     const markers: string[] = [];
+    const many = parts.length > 1;
+    const quote = (p: ComposePart, text: string) => (many ? `לגבי "${cleanLabel(p.anchor)}": ${text}` : text);
+    let summaryValues: Record<SummaryField, number> | null | undefined;
+    let inventoryRows: ProductAvailabilityRow[] | null | undefined;
+    const getSummary = async () => {
+      if (summaryValues === undefined) {
+        try { const s = await this.summary!(userId, seasonId); summaryValues = s ? pickSummary(s) : null; } catch { summaryValues = null; }
+      }
+      return summaryValues;
+    };
+    const getInventory = async () => {
+      if (inventoryRows === undefined) {
+        try { inventoryRows = await this.inventory!(userId, seasonId); } catch { inventoryRows = null; }
+      }
+      return inventoryRows;
+    };
     let failed = false;
-    if (fields.length > 0) {
-      let values = null;
-      try { const s = await this.summary!(ctx.userId, cfg.qaSeasonId as number); values = s ? pickSummary(s) : null; } catch { values = null; }
-      if (values) blocks.push(renderSummary(values, fields)); else failed = true;
-    }
-    if (!failed && (out.intent === 'needs_product' || out.refs.includes('inventory.table'))) {
-      let rows = null;
-      try { rows = await this.inventory!(ctx.userId, cfg.qaSeasonId as number); } catch { rows = null; }
-      if (!rows) failed = true;
-      else if (out.intent === 'needs_product') {
-        blocks.push(clarifyNeeds(productNames(rows)));
+    for (const p of parts) {
+      if (p.kind === 'unsupported_supplier_price') { blocks.push(quote(p, REFUSAL_SUPPLIER_PRICE)); markers.push(REFUSAL_SUPPLIER_PRICE_PROVIDER); continue; }
+      if (p.kind === 'unsupported_other') { blocks.push(quote(p, REFUSAL_OTHER)); markers.push(REFUSAL_OTHER_PROVIDER); continue; }
+      if (p.kind === 'needs_product') {
+        const rows = await getInventory();
+        if (!rows) { failed = true; break; }
+        blocks.push(quote(p, clarifyNeeds(productNames(rows))));
         markers.push(NEEDS_PRODUCT_PROVIDER);
-      } else {
-        // The server resolves the user's own words (the validated query, else the latest message) against the user's own products.
-        const res = resolveProduct(rows, out.productQuery || latest);
+        continue;
+      }
+      const fields = summaryFields(p.refs);
+      if (fields.length > 0) {
+        const values = await getSummary();
+        if (!values) { failed = true; break; }
+        blocks.push(renderSummary(values, fields));
+        markers.push(...p.refs.filter((r) => r !== 'inventory.table').map((r) => `[${r}]`));
+      }
+      if (p.refs.includes('inventory.table')) {
+        const rows = await getInventory();
+        if (!rows) { failed = true; break; }
+        markers.push('[inventory.table]');
+        // The product is resolved from this part's own words (its query, else its anchor), never from another part or an older message.
+        const res = resolveProduct(rows, p.productQuery || p.anchor);
         if (res.kind === 'one') blocks.push(renderInventory(prepareInventory(res.rows), res.name));
         else if (res.kind === 'many') { blocks.push(clarifyMany(res.names)); markers.push(CLARIFY_PRODUCT_PROVIDER); }
-        else if (out.productQuery) { blocks.push(noProduct(out.productQuery)); markers.push(NO_PRODUCT_PROVIDER); }
+        else if (p.productQuery) { blocks.push(noProduct(p.productQuery)); markers.push(NO_PRODUCT_PROVIDER); }
         else blocks.push(renderInventory(prepareInventory(rows)));
       }
     }
-    this.log.log(`compose ok intent=${out.intent} refs=${out.refs.length} ${failed ? 'fetch_failed' : 'rendered'}`);
+    this.log.log(`compose ok parts=${parts.map((p) => p.kind).join(',') || 'chat'} ${failed ? 'fetch_failed' : 'rendered'}`);
     // If a fetch fails the model's own wording is dropped too, so no sentence is left promising data that is not there.
     if (failed) return { text: FETCH_FAILED_TEXT, providerText: FETCH_FAILED_PROVIDER };
-    return { text: [out.lead, ...blocks, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out, markers) };
+    return { text: [out.lead, ...blocks, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out.lead, markers, out.tail) };
   }
 
   /** One provider call: reserve first (the call cap is checked in the same locked step), settle to the real usage. Returns the model's content. */
