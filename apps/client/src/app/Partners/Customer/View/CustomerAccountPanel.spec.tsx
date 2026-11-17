@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { formatMoney } from '@seasonal-manager/client-utils';
 import { CustomerAccountPanel } from './CustomerAccountPanel';
 
-const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
+const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: Date.parse('2026-09-01T00:00:00Z'), endDate: Date.parse('2026-10-10T00:00:00Z'), active: true };
 const account = (over: Record<string, unknown> = {}) => ({
   customerId: 4, ordersTotal: 1000, paid: 700, balance: 300, pendingChecks: 0,
   season: { waitingDeliveryTotal: 120, deliveredTotal: 80, total: 200 }, ...over,
