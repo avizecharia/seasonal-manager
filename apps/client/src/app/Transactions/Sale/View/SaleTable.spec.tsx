@@ -4,6 +4,7 @@ import { SaleMode, SaleGroupRow } from '@seasonal-manager/shared-types';
 import { SaleTable } from './SaleTable';
 
 const sale: SaleGroupRow = {
+  id: 7,
   groupId: '7:on_spot:2026-09-21T10:00:00.000Z',
   createdAt: '2026-09-21T10:00:00.000Z',
   customerName: 'דוד לוי',
