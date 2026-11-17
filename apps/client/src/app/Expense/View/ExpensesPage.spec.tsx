@@ -3,12 +3,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { ExpensesPage } from './ExpensesPage';
 import { AlertsBanner } from '../../Shared/Components/AlertsBanner';
 
-const season = { id: 2, categoryId: 2, year: 2026, name: 'מצות 2026', startDate: '2026-02-15', endDate: '2026-04-05', active: true };
+const season = { id: 2, categoryId: 2, year: 2026, name: 'מצות 2026', startDate: Date.parse('2026-02-15T00:00:00Z'), endDate: Date.parse('2026-04-05T00:00:00Z'), active: true };
 const proposal = {
   fromSeasonName: 'מצות 2025',
   items: [
-    { sourceId: 7, description: 'השכרת רכב', amount: 1200, spentAt: '2025-03-20', proposedDate: '2026-03-20' },
-    { sourceId: 8, description: 'פרסום', amount: 300, spentAt: '2025-03-01', proposedDate: '2026-03-01' },
+    { sourceId: 7, description: 'השכרת רכב', amount: 1200, spentAt: Date.parse('2025-03-20T00:00:00Z'), proposedDate: Date.parse('2026-03-20T00:00:00Z') },
+    { sourceId: 8, description: 'פרסום', amount: 300, spentAt: Date.parse('2025-03-01T00:00:00Z'), proposedDate: Date.parse('2026-03-01T00:00:00Z') },
   ],
 };
 
@@ -17,8 +17,8 @@ function mockFetch(post: (url: string, body: unknown) => Response) {
     const u = String(url);
     if (init?.method === 'POST') return post(u, JSON.parse(String(init.body)));
     if (u.includes('carry-over')) return new Response(JSON.stringify(proposal));
-    if (u.includes('reminders')) return new Response(JSON.stringify([{ sourceId: 7, description: 'השכרת רכב', amount: 1200, expectedDate: '2026-03-20', daysLeft: 3 }]));
-    if (u.includes('due-checks')) return new Response(JSON.stringify([{ id: 1, customerName: 'דוד', amount: 500, dueDate: '2026-03-18', daysLeft: 0 }]));
+    if (u.includes('reminders')) return new Response(JSON.stringify([{ sourceId: 7, description: 'השכרת רכב', amount: 1200, expectedDate: Date.parse('2026-03-20T00:00:00Z'), daysLeft: 3 }]));
+    if (u.includes('due-checks')) return new Response(JSON.stringify([{ id: 1, customerName: 'דוד', amount: 500, dueDate: Date.parse('2026-03-18T00:00:00Z'), daysLeft: 0 }]));
     return new Response('[]');
   }) as unknown as typeof fetch;
 }
@@ -65,7 +65,7 @@ describe('ExpensesPage', () => {
     fireEvent.change(screen.getByLabelText('תאריך'), { target: { value: '2026-03-02' } });
     fireEvent.click(screen.getByText('הוסף הוצאה'));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ seasonId: 2, description: 'חשמל', amount: 80, spentAt: '2026-03-02' });
+    expect(sent[0]).toEqual({ seasonId: 2, description: 'חשמל', amount: 80, spentAt: Date.parse('2026-03-02T00:00:00Z') });
   });
 });
 
@@ -77,7 +77,7 @@ describe('ExpensesPage - עריכה', () => {
       if (init?.method === 'PATCH') { calls.push({ url: u, method: 'PATCH', body: JSON.parse(String(init.body)) }); return new Response('{}'); }
       if (u.includes('carry-over')) return new Response(JSON.stringify({ items: [] }));
       if (u.includes('reminders')) return new Response('[]');
-      return new Response(JSON.stringify([{ id: 5, seasonId: 2, description: 'חשמל', amount: 80, spentAt: '2026-03-02' }]));
+      return new Response(JSON.stringify([{ id: 5, seasonId: 2, description: 'חשמל', amount: 80, spentAt: Date.parse('2026-03-02T00:00:00Z') }]));
     }) as unknown as typeof fetch;
     render(<MemoryRouter><ExpensesPage season={season} /></MemoryRouter>);
     fireEvent.click((await screen.findAllByText('חשמל'))[0]);
@@ -86,7 +86,7 @@ describe('ExpensesPage - עריכה', () => {
     expect(await screen.findByRole('dialog', { name: 'עריכה - הוצאה - חשמל' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/סכום/), { target: { value: '95' } });
     fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));
-    await waitFor(() => expect(calls).toEqual([{ url: '/api/expenses/5', method: 'PATCH', body: { description: 'חשמל', amount: 95, spentAt: '2026-03-02' } }]));
+    await waitFor(() => expect(calls).toEqual([{ url: '/api/expenses/5', method: 'PATCH', body: { description: 'חשמל', amount: 95, spentAt: Date.parse('2026-03-02T00:00:00Z') } }]));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('status').textContent).toContain('ההוצאה עודכנה בהצלחה');
   });
@@ -98,8 +98,8 @@ describe('ExpensesPage - עריכה', () => {
       calls.push({ url: u, method: init?.method, body: init?.body as string | undefined });
       if (u.includes('carry-over')) return new Response(JSON.stringify({ items: [] }));
       if (u.includes('reminders')) return new Response('[]');
-      if (u.includes('/goods/')) return new Response(JSON.stringify({ id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 250, spentAt: '2026-11-12', kind: 'goods', unitCost: 25, itemCount: 10 }));
-      return new Response(JSON.stringify([{ id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 200, spentAt: '2026-11-12', kind: 'goods', purchaseId: 9, unitCost: 20, itemCount: 10 }]));
+      if (u.includes('/goods/')) return new Response(JSON.stringify({ id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 250, spentAt: Date.parse('2026-11-12T00:00:00Z'), kind: 'goods', unitCost: 25, itemCount: 10 }));
+      return new Response(JSON.stringify([{ id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 200, spentAt: Date.parse('2026-11-12T00:00:00Z'), kind: 'goods', purchaseId: 9, unitCost: 20, itemCount: 10 }]));
     }) as unknown as typeof fetch;
     render(<MemoryRouter><ExpensesPage season={season} /></MemoryRouter>);
     fireEvent.click((await screen.findAllByText('סחורה מספק Test'))[0]);
@@ -129,4 +129,3 @@ describe('AlertsBanner', () => {
     expect(container.querySelector('.alerts')).toBeNull();
   });
 });
-
