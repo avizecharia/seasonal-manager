@@ -18,6 +18,8 @@ import { PURCHASES_PATH } from './Transactions/Purchase/Route/Purchase.route';
 import { INVENTORY_PATH } from './Inventory/Route/Inventory.route';
 import { SEASON_PATH } from './Season/Route/Season.route';
 import { AppRoutes } from './Shared/AppRoutes';
+import { AssistantLauncher } from './Assistant/View/AssistantLauncher';
+import { assistantShellEnabled } from './Assistant/Helpers/Assistant.helpers';
 import { downloadBackup } from './Export/Helpers/Export.helpers';
 
 const iconProps = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
@@ -43,6 +45,7 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
   return (
     <>
       <NoticeHost />
+      {assistantShellEnabled() && <AssistantLauncher key={user.id} />}
       <header className="app-header">
         <span>ניהול עסק</span>
         <span className="current-season">
