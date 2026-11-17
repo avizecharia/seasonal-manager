@@ -15,7 +15,7 @@ const orderFilters: FilterField<SaleGroupRow>[] = [
     options: (Object.keys(ORDER_STATUS_LABELS) as OrderGroupStatus[]).map((value) => ({ value, label: ORDER_STATUS_LABELS[value] })),
     value: orderGroupStatus,
   },
-  { kind: 'date', key: 'createdAt', label: 'תאריך', date: (o) => o.createdAt.slice(0, 10) },
+  { kind: 'date', key: 'createdAt', label: 'תאריך', date: (o) => o.createdAt },
 ];
 
 const cancelPreview: DeletePreview = { action: 'delete', info: ['ההזמנה תישמר כמבוטלת והקרטונים יחזרו למלאי. החוב בגינה יבוטל.', 'תשלומים שרשמת ללקוח לא ישתנו.'] };
@@ -96,4 +96,4 @@ export function OrdersPage({ season }: { season: Season }) {
       )}
     </section>
   );
-                             }
+          }
