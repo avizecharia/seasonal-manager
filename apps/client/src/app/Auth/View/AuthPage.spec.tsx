@@ -52,6 +52,29 @@ describe('כניסה והרשמה', () => {
     expect(await screen.findByText('אימייל או סיסמה שגויים')).toBeTruthy();
   });
 
+  it('שליחה כפולה באותו רגע פוגעת בשרת פעם אחת בלבד', async () => {
+    const calls = respond(401, { status: 200, body: { id: 1, email: 'a@test.local' } });
+    render(<MemoryRouter><App /></MemoryRouter>);
+    await screen.findByRole('heading', { name: 'כניסה' });
+    fill('a@test.local', 'abcdefgh');
+    const button = screen.getByRole('button', { name: 'כניסה' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByText('a@test.local');
+    expect(calls.filter((c) => c.url.endsWith('/auth/login')).length).toBe(1);
+  });
+
+  it('התנתקות שנכשלה בשרת מוצגת למשתמש והוא נשאר מחובר', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
+    respond(200, { status: 503, body: { message: 'ההתנתקות נכשלה, נסו שוב בעוד רגע' } });
+    render(<MemoryRouter><App /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'התנתק' }));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'התנתק' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'כניסה' })).toBeNull();
+    alertSpy.mockRestore();
+  });
+
   it('משתמש מחובר רואה את האפליקציה ויכול להתנתק', async () => {
     respond(200, { status: 204, body: {} });
     render(<MemoryRouter><App /></MemoryRouter>);
@@ -59,4 +82,3 @@ describe('כניסה והרשמה', () => {
     expect(await screen.findByRole('heading', { name: 'כניסה' })).toBeTruthy();
   });
 });
-
