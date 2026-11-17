@@ -1,10 +1,10 @@
 import { FilterField, filterRows, hasActiveFilters } from '@seasonal-manager/client-utils';
 
-interface Row { name: string; kind: string; day: string }
+interface Row { name: string; kind: string; day: number }
 const rows: Row[] = [
-  { name: 'מטעי הגליל', kind: 'a', day: '2026-11-01T10:00:00Z' },
-  { name: 'שדה דוד', kind: 'b', day: '2026-11-10T10:00:00Z' },
-  { name: 'הגליל התחתון', kind: 'b', day: '2026-11-20T10:00:00Z' },
+  { name: 'מטעי הגליל', kind: 'a', day: Date.parse('2026-11-01T10:00:00Z') },
+  { name: 'שדה דוד', kind: 'b', day: Date.parse('2026-11-10T10:00:00Z') },
+  { name: 'הגליל התחתון', kind: 'b', day: Date.parse('2026-11-20T10:00:00Z') },
 ];
 const fields: FilterField<Row>[] = [
   { kind: 'text', key: 'name', label: 'שם', text: (r) => r.name },
