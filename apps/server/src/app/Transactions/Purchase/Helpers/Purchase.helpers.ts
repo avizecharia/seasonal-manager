@@ -42,9 +42,9 @@ export function toPurchaseRecord(p: PurchaseEntity): PurchaseRecord {
     type: p.type,
     status: p.status,
     consignmentPercent: p.consignmentPercent ?? null,
-    createdAt: p.createdAt.toISOString(),
-    activatedAt: p.activatedAt ? p.activatedAt.toISOString() : null,
-    fulfilledAt: p.fulfilledAt ? p.fulfilledAt.toISOString() : null,
+    createdAt: p.createdAt,
+    activatedAt: p.activatedAt ?? null,
+    fulfilledAt: p.fulfilledAt ?? null,
     lines: (p.lines ?? []).map(toPurchaseLineRecord),
     notes: p.notes ?? null,
   };
