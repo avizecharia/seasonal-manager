@@ -16,7 +16,7 @@ const expenseFilters: FilterField<ExpenseRow>[] = [
 ];
 
 export function ExpensesPage({ season }: { season: Season }) {
-  const { expenses, proposal, error, reload } = useExpenses(season.id);
+  const { expenses, proposal, error, refreshError, reload, update } = useExpenses(season.id);
   const [selected, setSelected] = useState<ExpenseRow | null>(null);
   const [notice, setNotice] = useState('');
   const saved = (message: string) => {
@@ -35,7 +35,8 @@ export function ExpensesPage({ season }: { season: Season }) {
         renderForm={(onCreated) => <ExpenseForm seasonId={season.id} onCreated={onCreated} />}
       />
       {notice && <div className="notice" role="status">{notice}</div>}
-      {error && <div className="status error">שגיאה בטעינת ההוצאות</div>}
+      {error && !expenses && <div className="status error">שגיאה בטעינת ההוצאות <button type="button" className="secondary" onClick={reload}>נסה שוב</button></div>}
+      {refreshError && expenses && <div className="notice" role="status">הרשימה לא התרעננה - מוצגים הנתונים האחרונים <button type="button" className="link" onClick={reload}>נסה שוב</button></div>}
       {!error && expenses === null && <div className="status">טוען...</div>}
       {proposal && <CarryOverPanel key={proposal.items.length} seasonId={season.id} proposal={proposal} onApproved={reload} />}
       {expenses && (
@@ -72,7 +73,11 @@ export function ExpensesPage({ season }: { season: Season }) {
                     await removeExpense(selected.id);
                     return { archived: false };
                   },
-                  onDone: () => saved('ההוצאה נמחקה'),
+                  onDone: () => {
+                    // The server confirmed the delete - remove the row now, so it can't look active even if the reload fails.
+                    update((list) => list?.filter((e) => e.id !== selected.id) ?? list);
+                    saved('ההוצאה נמחקה');
+                  },
                 }
           }
           notes={{
