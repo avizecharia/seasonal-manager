@@ -78,4 +78,4 @@ export function useOrders(seasonId: number) {
     activate: (saleId: number) => runAndReload(() => activateOrder(saleId)),
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
   };
-                                             }
+}
