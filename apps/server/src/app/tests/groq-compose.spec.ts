@@ -206,12 +206,12 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
     expect(sum).toHaveBeenCalledWith(QA_USER, SEASON);
     expect(inv).toHaveBeenCalledWith(QA_USER, SEASON);
   });
-  it('סיום פסול לא מדלג על בדיקת העוגן: עוגן שלא בהודעה נדחה והשרת לא קורא נתונים', async () => {
+  it('סיום פסול לא מדלג על בדיקת מילת המוצר: מילה שלא בהודעה נדחית, השרת שואל איזה מוצר ולא מציג נתונים', async () => {
     const { engine, sum, inv } = setup(withParts([part('show_data', ['inventory.table'], '', 'משהו')], '', 'רוצה עוד.'));
     const out = (await engine.reply([{ role: 'user', content: 'תראה לי את הרווח' }], ctx)) as { text: string };
-    expect(out.text).toBe(FALLBACK_TEXT);
+    expect(out.text).toContain('לאיזה מוצר התכוונת');
+    expect(out.text).not.toContain('פיזי');
     expect(sum).not.toHaveBeenCalled();
-    expect(inv).not.toHaveBeenCalled();
   });
   it('שאלה על ספק ומחיר: הסבר קבוע וברור, גם אם הטקסט של המודל היה נפסל, ובלי קריאה למקור נתונים', async () => {
     const { engine, sum, inv } = setup(withParts([part('unsupported_supplier_price', [], 'הספק')], 'אין לי ספקים 5', 'x'));

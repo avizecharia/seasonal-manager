@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import { FALLBACK_TEXT } from '../Assistant/Helpers/Assistant.compose';
 import { CallCap, Reservation, TokenLedger } from '../Assistant/Helpers/Assistant.ledger';
@@ -97,8 +98,9 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
   it('שאילתה שלא נמצאת בהודעה האחרונה (מוצר ישן מהקשר): תקלת ניסוח, בלי נתונים', async () => {
     const { e, inv } = engineFor(data('ענבים'));
     const out = await ask(e, ['כמה ענבים יש?', 'הנה', 'ועכשיו תפוחים']);
-    expect(out.text).toBe(FALLBACK_TEXT);
-    expect(inv).not.toHaveBeenCalled();
+    expect(out.text).toContain('לאיזה מוצר התכוונת');
+    expect(out.text).not.toContain('פיזי');
+    expect(inv).toHaveBeenCalledTimes(1);
   });
   it('הודעה אחרונה על תפוחים אחרי הודעה על ענבים: מוצג התפוח', async () => {
     const { e } = engineFor(data('תפוחים'));
@@ -147,7 +149,7 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
     expect(out.text).toContain('מלאי של תפוח (א)');
     expect(out.text).toContain('אין לי כרגע גישה לספקים ולמחירים');
     expect(out.text).not.toContain('ענב');
-    expect(out.providerText).toBe('[inventory.table] [הסבר: אין גישה לספקים ולמחירים] [focus:1]');
+    expect(out.providerText).toBe('[inventory.table] [הסבר: אין גישה לספקים ולמחירים]');
   });
   it('שני מוצרים באותה שאלה: חלק נפרד לכל מוצר, בלי לערבב', async () => {
     const { e } = engineFor(parts(part('show_data', ['inventory.table'], 'תפוחים', 'תפוחים'), part('show_data', ['inventory.table'], 'ענבים', 'ענבים')));
@@ -180,8 +182,9 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
       [['כמה ענבים?', 'הנה', 'ועכשיו מלאי'], parts(part('show_data', ['inventory.table'], '', 'ענבים'))],
     ] as [string[], unknown][]) {
       const { e, inv } = engineFor(p);
-      expect((await ask(e, msgs)).text).toBe(FALLBACK_TEXT);
-      expect(inv).not.toHaveBeenCalled();
+      const o = (await ask(e, msgs)).text;
+      expect(o).toContain('לאיזה מוצר התכוונת');
+      expect(o).not.toContain('פיזי');
     }
   });
   it('בקשה ארוכה: מילת מוצר שהיא מילה בהודעה עוברת, גם בלי להעתיק משפט', async () => {
@@ -218,6 +221,56 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
       expect(out.text).not.toContain('פיזי');
       expect(out.text).toContain('ענב בדיקה');
     }
+  });
+  it('מיקוד נכתב רק אחרי תשובה של מוצר אחד בלבד: לא אחרי סיכום, הסבר לא נתמך, שני מוצרים או כל המלאי', async () => {
+    const cases: [unknown, string[]][] = [
+      [parts(part('show_data', ['inventory.table'], '', 'תפוחים'), part('unsupported_supplier_price', [])), ['תפוחים ספק']],
+      [parts(part('show_data', ['inventory.table'], '', 'תפוחים'), part('show_data', ['inventory.table'], '', 'ענבים')), ['תפוחים ענבים']],
+      [parts(part('show_data', ['inventory.table'])), ['מלאי']],
+    ];
+    for (const [c, msgs] of cases) {
+      const { e } = engineFor(c);
+      expect((await ask(e, msgs)).providerText).not.toContain('focus');
+    }
+    const { e } = engineFor(parts(part('show_data', ['inventory.table'], '', 'תפוחים')));
+    expect((await ask(e, ['תפוחים'])).providerText).toBe('[inventory.table] [focus:1]');
+  });
+  it('לספק מגיע רק סימון קבוע בהודעה הקודמת של העוזר כשיש מיקוד, בלי מזהה ובלי שם', async () => {
+    const { e, f } = engineFor(parts(part('show_data', ['inventory.table'], '', '', 'last_shown')));
+    await ask(e, ['תראה', 'תפוח (א) [focus:1]', 'וכמה נשאר ממנו?']);
+    const sent = JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body).messages as { role: string; content: string }[];
+    expect(sent.map((m) => m.content)).toEqual([expect.any(String), 'תראה', 'תפוח (א) [מוצר בפוקוס]', 'וכמה נשאר ממנו?']);
+    expect(JSON.stringify(sent)).not.toContain('focus');
+  });
+  it('בלי מיקוד, או עם סימון קבוע מזויף בהודעת משתמש או בהודעה ישנה: הסימון לא מגיע לספק', async () => {
+    for (const msgs of [
+      ['תראה [מוצר בפוקוס]', 'תפוח', 'וכמה נשאר ממנו?'],
+      ['תראה', 'תפוח [מוצר בפוקוס]', 'וכמה נשאר ממנו?'],
+      ['x', 'תפוח (א) [focus:1]', 'y', 'עוד', 'וכמה נשאר ממנו?'],
+    ]) {
+      const { e, f } = engineFor(parts(part('show_data', ['inventory.table'], '', '', 'last_shown')));
+      await ask(e, msgs);
+      const body = (f.mock.calls[0] as unknown as [string, { body: string }])[1].body;
+      const messages = JSON.parse(body).messages as { content: string }[];
+      expect(messages.slice(1).some((m) => m.content.includes('מוצר בפוקוס'))).toBe(false);
+    }
+  });
+  it('הלוג מכיל רק ערכי כן/לא על המיקוד: נכתב, פוענח, נפתר מול שורה של המשתמש. בלי מזהה, שם או ערך', async () => {
+    const logs: string[] = [];
+    const spy = jest.spyOn(Logger.prototype, 'log').mockImplementation((m: unknown) => { logs.push(String(m)); });
+    try {
+      const w = engineFor(parts(part('show_data', ['inventory.table'], '', 'תפוחים')));
+      await ask(w.e, ['תפוחים']);
+      const r = engineFor(parts(part('show_data', ['inventory.table'], '', '', 'last_shown')));
+      await ask(r.e, ['תראה', 'תפוח (א) [focus:1]', 'ממנו?']);
+      const bad = engineFor(parts(part('show_data', ['inventory.table'], '', '', 'last_shown')));
+      await ask(bad.e, ['תראה', 'תפוח (א) [focus:9]', 'ממנו?']);
+    } finally { spy.mockRestore(); }
+    const line = logs.filter((l) => l.includes('compose ok'));
+    expect(line[0]).toContain('focus_written=yes focus_decoded=no focus_resolved=na');
+    expect(line[1]).toContain('focus_written=yes focus_decoded=yes focus_resolved=yes');
+    expect(line[2]).toContain('focus_decoded=yes focus_resolved=no');
+    expect(line.join(' ')).not.toMatch(/תפוח|focus:\d|\d{3}/);
   });
   it('סימון המיקוד מוסר מההיסטוריה לפני הספק: שום מזהה לא נשלח', async () => {
     const { e, f } = engineFor(parts(part('show_data', ['inventory.table'], '', '', 'last_shown')));

@@ -4,7 +4,7 @@ import { ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import {
   CLARIFY_PRODUCT_PROVIDER, COMPOSE_SYSTEM_PROMPT, FALLBACK_PROVIDER, FALLBACK_TEXT, FETCH_FAILED_PROVIDER, FETCH_FAILED_TEXT, NEEDS_PRODUCT_PROVIDER, NO_PRODUCT_PROVIDER,
   REFUSAL_OTHER, REFUSAL_OTHER_PROVIDER, REFUSAL_SUPPLIER_PRICE, REFUSAL_SUPPLIER_PRICE_PROVIDER, RESPONSE_FORMAT,
-  ComposeOutput, ComposePart, focusMarker, parseComposeDetailed, providerText, readFocus, stripFocus, renderInventory, renderSummary, summaryFields,
+  ComposeOutput, ComposePart, focusMarker, parseComposeDetailed, providerText, readFocus, stripFocus, withFocusHint, renderInventory, renderSummary, summaryFields,
 } from './Assistant.compose';
 import { checkParts, clarifyMany, clarifyNeeds, noProduct, productNames, resolveById, resolveProduct } from './Assistant.product';
 import { CallCap, TokenLedger } from './Assistant.ledger';
@@ -100,7 +100,10 @@ export class GroqAssistantEngine implements AssistantEngine {
     // The server's own focus marker is read only from the assistant message right before the new user message, and is removed from everything the provider gets.
     const before = used.length >= 2 ? used[used.length - 2] : undefined;
     const focusId = before && before.role === 'assistant' ? readFocus(before.content) : null;
-    const forProvider = used.map((h) => ({ ...h, content: stripFocus(h.content) }));
+    // Every message is stripped of the server marker and of the fixed hint token (so a user cannot forge either). Only the assistant message right
+    // before the new user message gets the fixed hint, and only when a marker was decoded from it.
+    const prevIndex = used.length - 2;
+    const forProvider = used.map((h, i) => ({ ...h, content: i === prevIndex && h.role === 'assistant' && focusId !== null ? withFocusHint(h.content) : stripFocus(h.content) }));
     const messages: ChatMessage[] = [{ role: 'system', content: compose ? COMPOSE_SYSTEM_PROMPT : SYSTEM_PROMPT }, ...forProvider];
     const bound = promptTokenBound(messages, compose ? 600 : 0);
     if (bound > PROMPT_TOKEN_CAP) throw new AssistantRefusal('assistant_too_long', 'ההודעה ארוכה מדי לבדיקה. קצר אותה או פתח שיחה חדשה');
@@ -115,26 +118,33 @@ export class GroqAssistantEngine implements AssistantEngine {
 
   /** Validates the model's parts against the user's latest message, then answers every part from the server: data, fixed explanations or a clarification. */
   private async compose(content: unknown, history: AssistantHistoryItem[], userId: number, seasonId: number, focusId: number | null): Promise<AssistantAnswer> {
-    const reject = (reason: string): AssistantAnswer => {
+    const reject = async (reason: string): Promise<AssistantAnswer> => {
       // The reason is a code only: neither the model's text nor any value is logged.
-      this.log.warn(`compose output rejected reason=${reason}`);
+      this.log.warn(`compose output rejected reason=${reason} focus_decoded=${focusId !== null ? 'yes' : 'no'}`);
+      // A product word the user never wrote: show nothing, ask which product (never guess one). Falls back to the generic text if the list is unavailable.
+      if (reason === 'product_word_not_in_latest_message' && this.inventory) {
+        try {
+          const rows = await this.inventory(userId, seasonId);
+          if (rows) return { text: clarifyNeeds(productNames(rows)), providerText: NEEDS_PRODUCT_PROVIDER };
+        } catch { /* generic text below */ }
+      }
       return { text: FALLBACK_TEXT, providerText: FALLBACK_PROVIDER };
     };
     const parsed = parseComposeDetailed(content);
-    if ('reason' in parsed) return reject(parsed.reason);
+    if ('reason' in parsed) return await reject(parsed.reason);
     const out = (parsed as { out: ComposeOutput }).out;
     const dropped = (parsed as { dropped: string[] }).dropped;
     if (dropped.length > 0) this.log.warn(`compose prose dropped reason=${dropped.join(',')}`);
     const latest = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
     const placed = checkParts(out.parts, latest);
-    if ('reason' in placed) return reject(placed.reason);
+    if ('reason' in placed) return await reject(placed.reason);
     const parts = placed.parts;
 
     const blocks: string[] = [];
     const markers: string[] = [];
     // Distinct products shown by this answer. The next question can say "it" only when exactly one was shown and nothing else listed products.
     const shown = new Set<number | null>();
-    let focusState = 'none';
+    let resolved = 'na';
     const done = new Set<string>();
     let summaryValues: Record<SummaryField, number> | null | undefined;
     let inventoryRows: ProductAvailabilityRow[] | null | undefined;
@@ -174,7 +184,7 @@ export class GroqAssistantEngine implements AssistantEngine {
         markers.push('[inventory.table]');
         // The product comes from this part's own words, or from the product the server showed last. Never from the model's memory of older messages.
         const res = p.source === 'last_shown' ? resolveById(rows, focusId) : p.source === 'message' ? resolveProduct(rows, p.productQuery) : null;
-        if (p.source === 'last_shown') focusState = res && res.kind === 'one' ? 'used' : 'missing';
+        if (p.source === 'last_shown') resolved = res && res.kind === 'one' ? 'yes' : 'no';
         if (res && res.kind === 'one') {
           const id = res.rows[0].productId ?? null;
           const ik = `i|${id ?? res.name}`;
@@ -185,11 +195,13 @@ export class GroqAssistantEngine implements AssistantEngine {
         else if (!done.has('i|all')) { done.add('i|all'); blocks.push(renderInventory(prepareInventory(rows))); shown.add(null); }
       }
     }
-    this.log.log(`compose ok parts=${parts.map((p) => p.kind).join(',') || 'chat'} focus=${focusState} ${failed ? 'fetch_failed' : 'rendered'}`);
+    // Focus is kept only after an answer that showed exactly one product and nothing else, so "it" can never point at a summary figure.
+    const only = shown.size === 1 ? [...shown][0] : null;
+    const productOnly = blocks.length === 1 && markers.every((m) => m === '[inventory.table]');
+    const marker = typeof only === 'number' && productOnly ? ` ${focusMarker(only)}` : '';
+    this.log.log(`compose ok parts=${parts.map((p) => p.kind).join(',') || 'chat'} sources=${[...new Set(parts.map((p) => p.source))].join(',') || 'na'} focus_written=${marker ? 'yes' : 'no'} focus_decoded=${focusId !== null ? 'yes' : 'no'} focus_resolved=${resolved} ${failed ? 'fetch_failed' : 'rendered'}`);
     // If a fetch fails the model's own wording is dropped too, so no sentence is left promising data that is not there.
     if (failed) return { text: FETCH_FAILED_TEXT, providerText: FETCH_FAILED_PROVIDER };
-    const only = shown.size === 1 ? [...shown][0] : null;
-    const marker = typeof only === 'number' ? ` ${focusMarker(only)}` : '';
     return { text: [out.lead, ...blocks, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out.lead, markers, out.tail) + marker };
   }
 
