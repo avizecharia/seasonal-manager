@@ -47,7 +47,7 @@ export function SuppliersPage() {
           onDeleted={(result) => {
             // The server confirmed the delete - remove the row now, so it can't look active even if the reload fails.
             const id = selected.supplierId;
-            update((list) => list?.flatMap((s) => (s.supplierId !== id ? [s] : result.archived && showArchived ? [{ ...s, archivedAt: new Date().toISOString() }] : [])) ?? list);
+            update((list) => list?.flatMap((s) => (s.supplierId !== id ? [s] : result.archived && showArchived ? [{ ...s, archivedAt: Date.now() }] : [])) ?? list);
             reload();
             setNotice(result.archived ? 'הספק הועבר לארכיון' : 'הספק נמחק');
           }}
@@ -57,4 +57,4 @@ export function SuppliersPage() {
       )}
     </section>
   );
-}
+    }
