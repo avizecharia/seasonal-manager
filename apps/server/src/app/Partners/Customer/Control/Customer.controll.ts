@@ -3,10 +3,10 @@ import { CreateCustomerInput, UpdateCustomerInput, UpdateNotesInput, createCusto
 import { idParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
 import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
 import { normalizeNotes } from '../../../Shared/Helpers/Notes.helpers';
-import { CUSTOMER_ROUTE } from '../Route/Customer.route';
+
 import { CustomerService } from '../Service/Customer.servise';
 
-@Controller(CUSTOMER_ROUTE)
+@Controller('customers')
 export class CustomerController {
   constructor(private readonly service: CustomerService) {}
 
@@ -63,5 +63,3 @@ export class CustomerController {
     return this.service.create(body);
   }
 }
-
-
