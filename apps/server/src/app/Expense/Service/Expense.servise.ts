@@ -2,7 +2,8 @@ import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ApproveCarryOverInput, CreateExpenseInput, DeletePreview, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput } from '@seasonal-manager/shared-types';
 import { ExpenseDal } from '../Dal/Expense.dal';
-import { addOneYear, toExpenseRow, toReminders, todayInIsrael } from '../Helpers/Expense.helpers';
+import { addOneYearMs, toExpenseRow, toReminders, todayIsraelAnchor } from '../Helpers/Expense.helpers';
+import { israelDayAnchor } from '../../Shared/Helpers/BusinessDate.helpers';
 
 @Injectable()
 export class ExpenseService {
@@ -73,7 +74,7 @@ export class ExpenseService {
     const carried = new Set((await this.dal.findAlreadyCarried(seasonId)).map((e) => e.carriedFromId));
     const items = (await this.dal.findBySeason(previous.id))
       .filter((expense) => !carried.has(expense.id))
-      .map((e) => ({ sourceId: e.id, description: e.description, amount: e.amount, spentAt: e.spentAt, proposedDate: addOneYear(e.spentAt) }));
+      .map((e) => ({ sourceId: e.id, description: e.description, amount: e.amount, spentAt: e.spentAt, proposedDate: addOneYearMs(israelDayAnchor(e.spentAt)) }));
     return { fromSeasonName: previous.name, items };
   }
 
@@ -93,7 +94,6 @@ export class ExpenseService {
 
   async reminders(seasonId: number): Promise<ExpenseReminder[]> {
     const previous = await this.dal.findPreviousSeason(seasonId);
-    return previous ? toReminders(await this.dal.findBySeason(previous.id), todayInIsrael()) : [];
+    return previous ? toReminders(await this.dal.findBySeason(previous.id), todayIsraelAnchor()) : [];
   }
 }
-
