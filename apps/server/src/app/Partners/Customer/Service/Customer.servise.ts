@@ -2,7 +2,7 @@ import { ensureOwned } from '../../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateCustomerInput, DeletePreview, DeleteResult, UpdateCustomerInput, CustomerAccount, CustomerSeasonReport, CustomerWithBalance } from '@seasonal-manager/shared-types';
 import { CustomerDal } from '../Dal/Customer.dal';
-import { todayInIsrael } from '../../../Payment/Helpers/Payment.helpers';
+import { todayIsraelAnchor } from '../../../Payment/Helpers/Payment.helpers';
 import { toSaleRow } from '../../../Transactions/Sale/Helpers/Sale.helpers';
 import { toCustomerAccount, toCustomerReport, toCustomerWithBalance } from '../Helpers/Customer.helpers';
 
@@ -11,7 +11,7 @@ export class CustomerService {
   constructor(private readonly dal: CustomerDal) {}
 
   async listWithBalances(includeArchived = false): Promise<CustomerWithBalance[]> {
-    const today = todayInIsrael();
+    const today = todayIsraelAnchor();
     const [customers, salesTotals, paymentsTotals, pendingChecks] = await Promise.all([
       this.dal.findAll(includeArchived),
       this.dal.salesTotals(),
@@ -57,7 +57,7 @@ export class CustomerService {
   async account(customerId: number, seasonId: number): Promise<CustomerAccount> {
     ensureOwned(await this.dal.findById(customerId), 'הלקוח לא נמצא');
     ensureOwned(await this.dal.findSeason(seasonId), 'העונה לא נמצאה');
-    const today = todayInIsrael();
+    const today = todayIsraelAnchor();
     const [sales, paid, pending, season] = await Promise.all([
       this.dal.salesTotals(),
       this.dal.paymentsTotals(today, 'cleared'),
@@ -87,5 +87,4 @@ export class CustomerService {
     return toCustomerWithBalance(customer, [], []);
   }
 }
-
 

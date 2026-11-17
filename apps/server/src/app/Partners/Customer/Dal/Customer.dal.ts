@@ -72,7 +72,7 @@ export class CustomerDal {
         m.count(PaymentEntity, { where: { customerId: id, userId: currentUserId() } }),
       ]);
       if (sales > 0 || payments > 0) {
-        await m.update(CustomerEntity, { id, userId: currentUserId() }, { archivedAt: new Date() });
+        await m.update(CustomerEntity, { id, userId: currentUserId() }, { archivedAt: Date.now() });
         return { archived: true };
       }
       await m.delete(CustomerEntity, { id, userId: currentUserId() });
@@ -119,7 +119,7 @@ export class CustomerDal {
     return { delivered: Number(row?.delivered ?? 0), waiting: Number(row?.waiting ?? 0) };
   }
 
-  async paymentsTotals(today: string, scope: 'cleared' | 'pending'): Promise<CustomerTotals[]> {
+  async paymentsTotals(today: number, scope: 'cleared' | 'pending'): Promise<CustomerTotals[]> {
     const query = this.payments
       .createQueryBuilder('payment')
       .select('payment.customerId', 'customerId')
@@ -131,5 +131,4 @@ export class CustomerDal {
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
   }
 }
-
 

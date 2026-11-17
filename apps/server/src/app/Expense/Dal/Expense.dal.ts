@@ -81,9 +81,8 @@ export class ExpenseDal {
     return this.expenses.save(this.expenses.create({ ...input, userId: currentUserId() }));
   }
 
-  createMany(items: { seasonId: number; description: string; amount: number; spentAt: string; carriedFromId: number }[]) {
+  createMany(items: { seasonId: number; description: string; amount: number; spentAt: number; carriedFromId: number }[]) {
     return this.expenses.save(items.map((item) => this.expenses.create({ ...item, userId: currentUserId() })));
   }
 }
-
 

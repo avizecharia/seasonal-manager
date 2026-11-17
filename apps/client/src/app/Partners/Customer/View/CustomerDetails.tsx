@@ -1,6 +1,6 @@
 import { PartnerSeasonAccount } from '../../../Payment/View/PartnerSeasonAccount';
 import { CUSTOMER_TYPE_LABELS, CustomerWithBalance, DeleteResult, Season } from '@seasonal-manager/shared-types';
-import { ActionButton, EntityDetailsFlow } from '@seasonal-manager/client-utils';
+import { ActionButton, EntityDetailsFlow, confirmGone } from '@seasonal-manager/client-utils';
 import { fetchCustomerDeletePreview, removeCustomer, restoreArchivedCustomer, saveCustomerNotes } from '../Service/Customer.servise';
 import { CustomerAccountPanel } from './CustomerAccountPanel';
 import { CustomerEditForm } from './CustomerEditForm';
@@ -9,7 +9,7 @@ import { CustomerEditForm } from './CustomerEditForm';
  * Unified customer popup: all details, related actions (season purchases / last-season report),
  * edit inside the same popup, notes, and a separate confirmed delete-or-archive flow.
  */
-export function CustomerDetails({ customer, season, onClose, onChanged, onDeleted, onEdited, onReport, onPurchases, onPay }: {
+export function CustomerDetails({ customer, season, onClose, onChanged, onDeleted, onEdited, onReport, onPurchases, onPay, onGone }: {
   customer: CustomerWithBalance;
   season: Season;
   onClose: () => void;
@@ -19,8 +19,15 @@ export function CustomerDetails({ customer, season, onClose, onChanged, onDelete
   onReport: (customerId: number) => void;
   onPurchases: (customerId: number) => void;
   onPay?: (customerId: number) => void;
+  /** The record was confirmed deleted (e.g. from another tab) - close and refresh instead of showing dead panels. */
+  onGone?: () => void;
 }) {
   const archived = !!customer.archivedAt;
+  // A panel 404 alone does not prove deletion (its endpoint can 404 on a related record) - probe the customer's own endpoint first.
+  const handleGone = () => {
+    const act = onGone ?? (() => { onChanged(); onClose(); });
+    void confirmGone(() => fetchCustomerDeletePreview(customer.id)).then((yes) => { if (yes) act(); });
+  };
   const restore = async () => {
     await restoreArchivedCustomer(customer.id);
     onChanged();
@@ -37,8 +44,8 @@ export function CustomerDetails({ customer, season, onClose, onChanged, onDelete
           <div className="row"><span>טלפון</span><span>{customer.phone || '-'}</span></div>
           <div className="row"><span>מייל</span><span>{customer.email || '-'}</span></div>
           <div className="row"><span>סוג</span><span>{customer.type ? CUSTOMER_TYPE_LABELS[customer.type] : '-'}</span></div>
-          <PartnerSeasonAccount partyId={customer.id} />
-          <CustomerAccountPanel customerId={customer.id} season={season} />
+          <PartnerSeasonAccount partyId={customer.id} onGone={handleGone} />
+          <CustomerAccountPanel customerId={customer.id} season={season} onGone={handleGone} />
         </div>
       }
       edit={archived ? undefined : () => <CustomerEditForm customer={customer} onSaved={() => { onEdited?.(); onChanged(); onClose(); }} />}

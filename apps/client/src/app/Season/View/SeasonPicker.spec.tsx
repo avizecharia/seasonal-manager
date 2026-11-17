@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { fireEvent } from '@testing-library/react';
 import { SeasonPicker } from './SeasonPicker';
 describe('SeasonPicker (combobox)', () => {
-  const mk = (id: number, name: string) => ({ id, categoryId: 1, year: 2026, name, startDate: '2026-01-01', endDate: '2026-02-01', active: true });
+  const mk = (id: number, name: string) => ({ id, categoryId: 1, year: 2026, name, startDate: Date.parse('2026-01-01T00:00:00Z'), endDate: Date.parse('2026-02-01T00:00:00Z'), active: true });
   const seasons = [mk(1, 'ארבעת המינים 2026'), mk(7, 'מצות 2026')];
   it('מסנן לפי הקלדה ובוחר בלחיצה', () => {
     const onSelect = vi.fn();

@@ -11,7 +11,7 @@ export class SaleService {
 
   async list(seasonId: number): Promise<SaleRow[]> {
     const [active, cancelled] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.cancelledRows(seasonId)]);
-    return [...active.map(toSaleRow), ...cancelled].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+    return [...active.map(toSaleRow), ...cancelled].sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
   }
 
   async listGroups(seasonId: number): Promise<SaleGroupRow[]> {
@@ -127,7 +127,7 @@ export class SaleService {
       if (hasConflictingProductPrices(input, boxesById))
         throw new BadRequestException('אותו מוצר לא יכול להופיע במחירים שונים באותה עסקה - הגדל את הכמות בשורה הקיימת');
 
-      await tx.saveSales(toSaleRecords(input, boxesById, new Date()));
+      await tx.saveSales(toSaleRecords(input, boxesById, Date.now()));
       return toCreatedSale(input, boxesById);
     });
   }

@@ -1,4 +1,5 @@
 import { Season } from '@seasonal-manager/shared-types';
+import { dayInputToMs } from '@seasonal-manager/client-utils';
 import { getCategories, getSeasons, postCategory, postSeason } from '../Dal/Season.dal';
 import { NewSeasonForm } from '../Helpers/Season.helpers';
 
@@ -8,5 +9,5 @@ export async function createSeasonWithCategory(form: NewSeasonForm): Promise<Sea
   const name = form.category.trim();
   const existing = (await getCategories()).find((c) => c.name === name);
   const category = existing ?? (await postCategory({ name }));
-  return postSeason({ categoryId: category.id, year: Number(form.year), startDate: form.startDate, endDate: form.endDate });
+  return postSeason({ categoryId: category.id, year: Number(form.year), startDate: dayInputToMs(form.startDate), endDate: dayInputToMs(form.endDate) });
 }

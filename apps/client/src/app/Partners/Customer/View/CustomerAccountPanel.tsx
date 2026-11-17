@@ -1,11 +1,18 @@
+import { useEffect, useRef } from 'react';
 import { Season } from '@seasonal-manager/shared-types';
 import { formatMoney } from '@seasonal-manager/client-utils';
 import { useCustomerAccount } from '../Control/Customer.controll';
 
 /** Customer standing in the details popup: overall account (paid / owed / credit) and the selected season's order status. */
-export function CustomerAccountPanel({ customerId, season }: { customerId: number; season: Season }) {
-  const { data: account, error, reload } = useCustomerAccount(customerId, season.id);
-  if (error) {
+export function CustomerAccountPanel({ customerId, season, onGone }: { customerId: number; season: Season; onGone?: () => void }) {
+  const { data: account, error, gone, reload } = useCustomerAccount(customerId, season.id);
+  // Report a 404 once per failure so the parent can verify the record is really gone; the retry stays available meanwhile.
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!gone) { reported.current = false; return; }
+    if (!reported.current) { reported.current = true; onGone?.(); }
+  }, [gone, onGone]);
+  if (error || gone) {
     return (
       <div className="status error" role="alert">
         שגיאה בטעינת מצב החשבון <button type="button" className="secondary" onClick={reload}>נסה שוב</button>

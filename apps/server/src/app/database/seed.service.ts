@@ -6,6 +6,8 @@ import {
   BoxEntity, GoodsReceiptEntity, ProductCategoryEntity, ProductEntity, SeasonEntity, SupplierEntity,
 } from '../entities/entities';
 
+const dayAnchor = (isoDay: string) => Date.parse(`${isoDay}T00:00:00Z`);
+
 @Injectable()
 export class SeedService {
   private readonly log = new Logger(SeedService.name);
@@ -20,8 +22,8 @@ export class SeedService {
       if ((await m.count(SeasonEntity, { where: { userId: currentUserId() } })) > 0) return false;
       const [arba, matzot] = await m.save(ProductCategoryEntity, [{ name: 'ארבעת המינים' }, { name: 'מצות' }]);
       const [s1, s2] = await m.save(SeasonEntity, [
-        { categoryId: arba.id, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true },
-        { categoryId: matzot.id, year: 2026, name: 'מצות 2026', startDate: '2026-02-15', endDate: '2026-04-05', active: true },
+        { categoryId: arba.id, year: 2026, name: 'ארבעת המינים 2026', startDate: dayAnchor('2026-09-01'), endDate: dayAnchor('2026-10-10'), active: true },
+        { categoryId: matzot.id, year: 2026, name: 'מצות 2026', startDate: dayAnchor('2026-02-15'), endDate: dayAnchor('2026-04-05'), active: true },
       ]);
       const [sup1, sup2, sup3, sup4] = await m.save(SupplierEntity, [
         { name: 'משה כהן - מושב' }, { name: 'מטעי הגליל' }, { name: 'יבוא מקורפו' }, { name: 'מאפיית המצות' },
@@ -37,10 +39,10 @@ export class SeedService {
         { categoryId: arba.id, supplierId: sup3.id, name: 'אתרוג', species: Species.Etrog, grade: Grade.Mehudar, basePrice: 120 },
       ]);
       const [r1, r2, r3, r4] = await m.save(GoodsReceiptEntity, [
-        { seasonId: s1.id, supplierId: sup1.id, type: GoodsType.Regular, unitCost: 80, receivedAt: '2026-09-10' },
-        { seasonId: s1.id, supplierId: sup2.id, type: GoodsType.Consignment, consignmentPercent: 25, receivedAt: '2026-09-12' },
-        { seasonId: s1.id, supplierId: sup3.id, type: GoodsType.Consignment, consignmentPercent: 30, receivedAt: '2026-09-14' },
-        { seasonId: s2.id, supplierId: sup4.id, type: GoodsType.Regular, unitCost: 12, receivedAt: '2026-02-20' },
+        { seasonId: s1.id, supplierId: sup1.id, type: GoodsType.Regular, unitCost: 80, receivedAt: dayAnchor('2026-09-10') },
+        { seasonId: s1.id, supplierId: sup2.id, type: GoodsType.Consignment, consignmentPercent: 25, receivedAt: dayAnchor('2026-09-12') },
+        { seasonId: s1.id, supplierId: sup3.id, type: GoodsType.Consignment, consignmentPercent: 30, receivedAt: dayAnchor('2026-09-14') },
+        { seasonId: s2.id, supplierId: sup4.id, type: GoodsType.Regular, unitCost: 12, receivedAt: dayAnchor('2026-02-20') },
       ]);
       const box = (s: SeasonEntity, pr: ProductEntity, r: GoodsReceiptEntity, itemCount: number) => ({
         seasonId: s.id, productId: pr.id, goodsReceiptId: r.id, itemCount,
@@ -54,4 +56,4 @@ export class SeedService {
       return true;
     }
   }
-}
+         }

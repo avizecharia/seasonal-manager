@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { InventoryPage } from './InventoryPage';
 
-const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
+const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: Date.parse('2026-09-01T00:00:00Z'), endDate: Date.parse('2026-10-10T00:00:00Z'), active: true };
 
 const availability = [
   { productId: 3, productName: 'תפוח', supplierName: 'ספק א', gradeLabel: 'א', physical: 20, reserved: 0, available: 20 },
@@ -37,13 +37,16 @@ describe('InventoryPage - תצוגת מלאי מאוחדת', () => {
     expect(screen.queryByRole('button', { name: 'מלאי מפורט' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'לפי מוצר' })).toBeNull();
     // summary quantities visible for both groups, without any click
-    expect(screen.getAllByText(/מלאי פיזי/)).toHaveLength(2);
-    expect(screen.getAllByText(/תפוס \(הזמנות\)/)).toHaveLength(2);
-    expect(screen.getAllByText(/זמין/)).toHaveLength(2);
+    expect(screen.getAllByText(/מלאי פיזי/)).toHaveLength(1);
+    expect(screen.getAllByText(/תפוס \(הזמנות\)/)).toHaveLength(1);
+    expect(screen.getAllByText('זמין')).toHaveLength(1);
     expect(screen.getAllByText('ספק א').length).toBeGreaterThan(0);
     expect(screen.getAllByText('ספק ב').length).toBeGreaterThan(0);
-    // carton detail tables visible for both groups, without any expand/click
-    expect(screen.getAllByRole('table')).toHaveLength(2);
+    // One shared table, two product rows, with no separate summaries
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getAllByText('ספק א')).toHaveLength(1);
+    expect(screen.getAllByText('ספק ב')).toHaveLength(1);
+    expect(screen.getAllByRole('row')).toHaveLength(3);
   });
 
   it('מסננים משולבים מצמצמים קבוצות והפירוט נשאר של הקבוצה המתאימה', async () => {

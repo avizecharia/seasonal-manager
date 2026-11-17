@@ -25,10 +25,10 @@ export class AuthService {
     const result = await this.dal.withAuthWriteLock(async (users) => {
       const user = await users.findOneBy({ email: input.email });
       if (!user) return { kind: 'unknown' as const };
-      if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) return { kind: 'locked' as const };
+      if (user.lockedUntil && user.lockedUntil > Date.now()) return { kind: 'locked' as const };
       if (!verifyPassword(input.password, user.passwordHash)) {
         const failed = user.failedAttempts + 1;
-        const lock = failed >= MAX_FAILED_ATTEMPTS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null;
+        const lock = failed >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCK_MINUTES * 60_000 : null;
         await users.update({ id: user.id }, { failedAttempts: lock ? 0 : failed, lockedUntil: lock });
         return { kind: 'wrong' as const };
       }

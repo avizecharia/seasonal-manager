@@ -16,7 +16,7 @@ const line = (over: object = {}) => ({
 });
 const purchase = (over: object = {}, lines = [line()]) => ({
   id: 7, seasonId: 1, supplierId: 1, supplierName: 'ספק א', type: GoodsType.Regular, status: PurchaseStatus.Draft,
-  consignmentPercent: null, createdAt: '2026-09-01', activatedAt: null, fulfilledAt: null, lines, ...over,
+  consignmentPercent: null, createdAt: Date.parse('2026-09-01T00:00:00Z'), activatedAt: null, fulfilledAt: null, lines, ...over,
 });
 
 function render_list(actions: object) {
@@ -36,7 +36,7 @@ describe('PurchaseList', () => {
 
   it('פעילה: סימון הגעה מלאה וחלקית, וסימון לא יגיע', async () => {
     const actions = {
-      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' })], error: null, reload: vi.fn(),
+      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: Date.parse('2026-09-02T00:00:00Z') })], error: null, reload: vi.fn(),
       activate: vi.fn(), arriveLine: vi.fn(async () => ({ boxesCreated: 4 })), markNotArriving: vi.fn(async () => undefined), addLine: vi.fn(), removeLine: vi.fn(),
     };
     render_list(actions);
@@ -50,10 +50,10 @@ describe('PurchaseList', () => {
 
   it('הושלמה: שורה שהגיעה מציגה כמות, שורה שלא תגיע מסומנת, ויש קישור הפק קבלה', async () => {
     const lines = [
-      line({ status: PurchaseLineStatus.Arrived, arrivedBoxCount: 6, arrivedAt: '2026-09-20' }),
+      line({ status: PurchaseLineStatus.Arrived, arrivedBoxCount: 6, arrivedAt: Date.parse('2026-09-20T00:00:00Z') }),
       line({ id: 12, productId: 4, productName: 'לולב', gradeLabel: undefined, status: PurchaseLineStatus.NotArriving }),
     ];
-    const actions = { purchases: [purchase({ status: PurchaseStatus.Fulfilled, fulfilledAt: '2026-09-21' }, lines)], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
+    const actions = { purchases: [purchase({ status: PurchaseStatus.Fulfilled, fulfilledAt: Date.parse('2026-09-21T00:00:00Z') }, lines)], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
     render_list(actions);
     fireEvent.click((await screen.findAllByText('ספק א'))[0]);
     expect((await screen.findAllByText('הגיע (6/10) - מצב היתרה לא תועד'))[0]).toBeTruthy();
@@ -63,7 +63,7 @@ describe('PurchaseList', () => {
   });
 
   it('פרטים ומעקב הגעה נפתחים בפופאפ וסוגרים אותו', async () => {
-    const actions = { purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' })], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
+    const actions = { purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: Date.parse('2026-09-02T00:00:00Z') })], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
     render_list(actions);
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click((await screen.findAllByText('פרטים ומעקב הגעה'))[0]);
@@ -75,7 +75,7 @@ describe('PurchaseList', () => {
 
   it('שגיאת שרת בסימון הגעה מוצגת ולא נופלת', async () => {
     const actions = {
-      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' })], error: null, reload: vi.fn(),
+      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: Date.parse('2026-09-02T00:00:00Z') })], error: null, reload: vi.fn(),
       activate: vi.fn(), arriveLine: vi.fn(async () => { throw new Error('הוזמנו 10 קרטונים - אי אפשר לסמן שהגיעו יותר'); }),
       markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn(),
     };
@@ -87,7 +87,7 @@ describe('PurchaseList', () => {
 
   it('הגעה חלקית: מציג כמה ממתינים, ברירת המחדל היא היתרה, ואפשר לסגור את השאר', async () => {
     const actions = {
-      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' }, [line({ arrivedBoxCount: 6, arrivedAt: '2026-09-20' })])], error: null, reload: vi.fn(),
+      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: Date.parse('2026-09-02T00:00:00Z') }, [line({ arrivedBoxCount: 6, arrivedAt: Date.parse('2026-09-20T00:00:00Z') })])], error: null, reload: vi.fn(),
       activate: vi.fn(), arriveLine: vi.fn(async () => ({ boxesCreated: 4 })), markNotArriving: vi.fn(async () => undefined), addLine: vi.fn(), removeLine: vi.fn(),
     };
     render_list(actions);
@@ -103,10 +103,10 @@ describe('PurchaseList', () => {
 
   it('סגירת יתרה מפורשת מוצגת כך, ושורה שהגיעה במלואה מציגה רק את הכמות', async () => {
     const lines = [
-      line({ status: PurchaseLineStatus.Arrived, arrivedBoxCount: 6, arrivedAt: '2026-09-20', remainderClosedAt: '2026-09-21' }),
-      line({ id: 12, productId: 4, productName: 'לולב', gradeLabel: undefined, status: PurchaseLineStatus.Arrived, arrivedBoxCount: 10, arrivedAt: '2026-09-20' }),
+      line({ status: PurchaseLineStatus.Arrived, arrivedBoxCount: 6, arrivedAt: Date.parse('2026-09-20T00:00:00Z'), remainderClosedAt: Date.parse('2026-09-21T00:00:00Z') }),
+      line({ id: 12, productId: 4, productName: 'לולב', gradeLabel: undefined, status: PurchaseLineStatus.Arrived, arrivedBoxCount: 10, arrivedAt: Date.parse('2026-09-20T00:00:00Z') }),
     ];
-    const actions = { purchases: [purchase({ status: PurchaseStatus.Fulfilled, fulfilledAt: '2026-09-21' }, lines)], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
+    const actions = { purchases: [purchase({ status: PurchaseStatus.Fulfilled, fulfilledAt: Date.parse('2026-09-21T00:00:00Z') }, lines)], error: null, reload: vi.fn(), activate: vi.fn(), arriveLine: vi.fn(), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn() };
     render_list(actions);
     fireEvent.click(screen.getAllByText('ספק א')[0]);
     expect((await screen.findAllByText('הגיע (6/10) - השאר סומן שלא יגיע'))[0]).toBeTruthy();
@@ -116,7 +116,7 @@ describe('PurchaseList', () => {
   it('לחיצה כפולה על הגיע שולחת בקשה אחת בלבד וחוסמת עד שהיא חוזרת', async () => {
     let finish: (v: { boxesCreated: number }) => void = () => undefined;
     const actions = {
-      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: '2026-09-02' })], error: null, reload: vi.fn(),
+      purchases: [purchase({ status: PurchaseStatus.Active, activatedAt: Date.parse('2026-09-02T00:00:00Z') })], error: null, reload: vi.fn(),
       activate: vi.fn(), arriveLine: vi.fn(() => new Promise((res) => { finish = res as never; })), markNotArriving: vi.fn(), addLine: vi.fn(), removeLine: vi.fn(),
     };
     render_list(actions);

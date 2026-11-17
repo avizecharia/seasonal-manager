@@ -15,11 +15,13 @@ import { emptyLine, emptyPurchaseForm, purchaseFormToInput } from '../Helpers/Pu
 export { DUPLICATE_LINE_MESSAGE } from '@seasonal-manager/client-utils';
 
 export function usePurchases(seasonId: number) {
-  const { data, error, reload, runAndReload } = useReloadable(() => fetchPurchaseRecords(seasonId), [seasonId]);
+  const { data, error, refreshError, reload, update, runAndReload } = useReloadable(() => fetchPurchaseRecords(seasonId), [seasonId]);
   return {
     purchases: data,
     error,
+    refreshError,
     reload,
+    update,
     activate: (id: number) => runAndReload(() => activatePurchase(id, 'activate')),
     arriveLine: (purchaseId: number, lineId: number, boxCount: number, expectedRevision: number) =>
       runAndReload(() => arrivePurchaseLine(purchaseId, lineId, { boxCount, expectedRevision })),

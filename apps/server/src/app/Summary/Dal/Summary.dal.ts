@@ -7,7 +7,7 @@ import { BoxEntity, ExpenseEntity, PaymentEntity, SaleEntity, SeasonEntity } fro
 import { owedToSupplierSql } from '../../Partners/Supplier/Helpers/Supplier.helpers';
 import { SummaryTotals, roundToAgorot } from '../Helpers/Summary.helpers';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
-import { toPaymentRow, todayInIsrael } from '../../Payment/Helpers/Payment.helpers';
+import { toPaymentRow, todayIsraelAnchor } from '../../Payment/Helpers/Payment.helpers';
 
 
 @Injectable()
@@ -74,7 +74,7 @@ export class SummaryDal {
       .innerJoin('box.product', 'product')
       .innerJoin('receipt.supplier', 'supplier')
       .select('receipt.id', 'receiptId')
-      .addSelect("to_char(receipt.receivedAt, 'YYYY-MM-DD')", 'date')
+      .addSelect("(EXTRACT(EPOCH FROM date_trunc('day', to_timestamp(receipt.\"receivedAt\"/1000.0) AT TIME ZONE 'Asia/Jerusalem'))*1000)::bigint", 'date')
       .addSelect('supplier.name', 'supplierName')
       .addSelect('product.name', 'productName')
       .addSelect('product.grade', 'grade')
@@ -104,7 +104,7 @@ export class SummaryDal {
       .innerJoin('receipt.supplier', 'supplier')
       .innerJoin('sale.customer', 'customer')
       .select('sale.id', 'id')
-      .addSelect("to_char(sale.createdAt, 'YYYY-MM-DD')", 'date')
+      .addSelect('((sale."createdAt" / 86400000) * 86400000)', 'date')
       .addSelect('customer.name', 'customerName')
       .addSelect('product.name', 'productName')
       .addSelect('product.grade', 'grade')
@@ -120,7 +120,7 @@ export class SummaryDal {
       .getRawMany();
     const toGoods = (r: Record<string, string>) => ({
       receiptId: Number(r['receiptId']),
-      date: r['date'],
+      date: Number(r['date']),
       supplierName: r['supplierName'],
       productName: r['grade'] ? `${r['productName']} - ${gradeLabel(r['grade'])}` : r['productName'],
       itemCount: Number(r['itemCount']),
@@ -129,13 +129,13 @@ export class SummaryDal {
     });
     const expenseRows = await this.expenses.find({ where: { seasonId, userId: currentUserId() }, order: { spentAt: 'DESC', id: 'DESC' } });
     return {
-      payments: (await this.payments(seasonId)).map((p) => toPaymentRow(p, todayInIsrael())),
+      payments: (await this.payments(seasonId)).map((p) => toPaymentRow(p, todayIsraelAnchor())),
       sales: saleRows.map((r) => {
         const consignment = r.type === GoodsType.Consignment;
         const amount = Number(r.amount);
         return {
           id: Number(r.id),
-          date: r.date,
+          date: Number(r.date),
           customerName: r.customerName,
           productName: r.grade ? `${r.productName} - ${gradeLabel(r.grade)}` : r.productName,
           supplierName: r.supplierName,

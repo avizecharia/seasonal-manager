@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ProductsPage } from './ProductsPage';
 
-const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
+const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: Date.parse('2026-09-01T00:00:00Z'), endDate: Date.parse('2026-10-10T00:00:00Z'), active: true };
 const suppliers = [{ id: 7, name: 'ספק בדיקה' }];
 const products = [{ id: 3, categoryId: 1, supplierId: 7, supplierName: 'ספק בדיקה', name: 'לולב', carryOver: false, basePrice: 45 }];
 
@@ -106,4 +106,3 @@ describe('ProductsPage', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', carryOver: true, basePrice: 10, purchaseCost: 7 }));
   });
 });
-

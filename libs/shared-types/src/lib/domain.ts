@@ -83,8 +83,8 @@ export interface Season {
   categoryId: number;
   year: number;
   name: string;
-  startDate: string;
-  endDate: string;
+  startDate: number;
+  endDate: number;
   active: boolean;
 }
 
@@ -94,7 +94,7 @@ export interface Supplier {
   phone?: string;
   email?: string;
   notes?: string | null;
-  archivedAt?: string | null;
+  archivedAt?: number | null;
 }
 
 export interface UpdateSupplierInput {
@@ -114,7 +114,7 @@ export interface Product {
   basePrice: number;
   purchaseCost?: number | null;
   notes?: string | null;
-  archivedAt?: string | null;
+  archivedAt?: number | null;
 }
 
 export interface ProductRow extends Product {
@@ -146,7 +146,7 @@ export interface GoodsReceipt {
   supplierId: number;
   type: GoodsType;
   consignmentPercent?: number;
-  receivedAt: string;
+  receivedAt: number;
   unitCost?: number;
 }
 
@@ -173,7 +173,7 @@ export interface Customer {
   email?: string;
   type?: CustomerType;
   notes?: string | null;
-  archivedAt?: string | null;
+  archivedAt?: number | null;
 }
 
 export interface UpdateCustomerInput {
@@ -232,17 +232,17 @@ export interface CreatePaymentInput {
   customerId: number;
   method: PaymentMethod;
   amount: number;
-  paidAt: string;
-  dueDate?: string;
+  paidAt: number;
+  dueDate?: number;
 }
 
 export interface CreateSupplierPaymentInput {
-  dueDate?: string;
+  dueDate?: number;
   seasonId: number;
   supplierId: number;
   method?: PaymentMethod;
   amount: number;
-  paidAt: string;
+  paidAt: number;
 }
 
 export interface SupplierSettlement {
@@ -253,7 +253,7 @@ export interface SupplierSettlement {
   phone?: string | null;
   email?: string | null;
   notes?: string | null;
-  archivedAt?: string | null;
+  archivedAt?: number | null;
   soldAmount: number;
   owedAmount: number;
   paidAmount: number;
@@ -273,8 +273,8 @@ export interface PaymentRow {
   partyId: number;
   method: PaymentMethod;
   amount: number;
-  paidAt: string;
-  dueDate?: string;
+  paidAt: number;
+  dueDate?: number;
   pending: boolean;
   dueReached: boolean;
   notes?: string | null;
@@ -294,11 +294,11 @@ export interface CreateSaleInput {
 }
 
 export interface SaleRow {
-  cancelledAt?: string;
+  cancelledAt?: number;
   revision?: number;
   id: number;
   groupId: string;
-  createdAt: string;
+  createdAt: number;
   customerName: string;
   productName: string;
   gradeLabel?: string;
@@ -320,12 +320,12 @@ export interface SaleGroupItem {
 }
 
 export interface SaleGroupRow {
-  cancelledAt?: string;
+  cancelledAt?: number;
   revision?: number;
   groupId: string;
   /** Id of one sale row in the group, used for group-level actions such as notes. */
   id: number;
-  createdAt: string;
+  createdAt: number;
   customerName: string;
   mode: SaleMode;
   status: OrderStatus;
@@ -370,7 +370,7 @@ export interface Sale {
   quantity: number;
   overridePrice?: number;
   pickedUp?: boolean;
-  createdAt: string;
+  createdAt: number;
 }
 
 export interface Payment {
@@ -382,8 +382,8 @@ export interface Payment {
   supplierId?: number;
   method: PaymentMethod;
   amount: number;
-  paidAt: string;
-  dueDate?: string;
+  paidAt: number;
+  dueDate?: number;
 }
 
 export interface InventoryRow {
@@ -461,9 +461,9 @@ export interface PurchaseLineRecord {
   unitCost: number | null;
   arrivedBoxCount: number;
   status: PurchaseLineStatus;
-  arrivedAt: string | null;
+  arrivedAt: number | null;
   /** Date the user marked the remaining cartons as not arriving; null when never explicitly closed (including older rows). */
-  remainderClosedAt: string | null;
+  remainderClosedAt: number | null;
 }
 
 export const GOODS_TYPE_LABELS: Record<GoodsType, string> = {
@@ -507,9 +507,9 @@ export interface PurchaseRecord {
   type: GoodsType;
   status: PurchaseStatus;
   consignmentPercent: number | null;
-  createdAt: string;
-  activatedAt: string | null;
-  fulfilledAt: string | null;
+  createdAt: number;
+  activatedAt: number | null;
+  fulfilledAt: number | null;
   lines: PurchaseLineRecord[];
   notes?: string | null;
 }
@@ -535,7 +535,7 @@ export interface ExpenseRow {
   seasonId: number;
   description: string;
   amount: number;
-  spentAt: string;
+  spentAt: number;
   carriedFromId?: number;
   kind?: 'goods';
   purchaseId?: number;
@@ -551,19 +551,19 @@ export interface UpdateGoodsCostInput {
 export interface UpdateExpenseInput {
   description?: string;
   amount?: number;
-  spentAt?: string;
+  spentAt?: number;
 }
 
 export interface CreateExpenseInput {
   seasonId: number;
   description: string;
   amount: number;
-  spentAt: string;
+  spentAt: number;
 }
 
 export interface ExpenseCarryOverProposal {
   fromSeasonName?: string;
-  items: { sourceId: number; description: string; amount: number; spentAt: string; proposedDate: string }[];
+  items: { sourceId: number; description: string; amount: number; spentAt: number; proposedDate: number }[];
 }
 
 export interface ApproveCarryOverInput {
@@ -575,7 +575,7 @@ export interface ExpenseReminder {
   sourceId: number;
   description: string;
   amount: number;
-  expectedDate: string;
+  expectedDate: number;
   daysLeft: number;
 }
 
@@ -585,7 +585,7 @@ export interface DueCheck {
   id: number;
   customerName: string;
   amount: number;
-  dueDate: string;
+  dueDate: number;
   daysLeft: number;
 }
 
@@ -604,7 +604,7 @@ export interface SeasonSummary {
 
 export interface SummarySaleLine {
   id: number;
-  date: string;
+  date: number;
   customerName: string;
   productName: string;
   supplierName: string;
@@ -617,7 +617,7 @@ export interface SummarySaleLine {
 
 export interface SummaryGoodsLine {
   receiptId: number;
-  date: string;
+  date: number;
   supplierName: string;
   productName: string;
   itemCount: number;
@@ -628,7 +628,7 @@ export interface SummaryGoodsLine {
 export interface SummaryExpenseLine {
   id: number;
   description: string;
-  date: string;
+  date: number;
   amount: number;
 }
 
@@ -704,8 +704,8 @@ export interface CreateCategoryInput {
 export interface CreateSeasonInput {
   categoryId: number;
   year: number;
-  startDate: string;
-  endDate: string;
+  startDate: number;
+  endDate: number;
 }
 
 

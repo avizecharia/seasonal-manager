@@ -1,16 +1,16 @@
-import { useEntityForm, messageOf } from '@seasonal-manager/client-utils';
+import { useEntityForm, messageOf, dayInputToMs } from '@seasonal-manager/client-utils';
 import { useRef, useState } from 'react';
 import { ExpenseRow, validateExpenseInput, validateExpenseUpdate, validateGoodsCostUpdate } from '@seasonal-manager/shared-types';
 
-import { useAsync } from '@seasonal-manager/client-utils';
+import { useAsync, useReloadable } from '@seasonal-manager/client-utils';
 import { emptyExpenseForm, expenseFormToInput, expenseToForm, toggleSelection } from '../Helpers/Expense.helpers';
 import { approveCarryOver, createExpense, updateExpense, updateGoodsCost, fetchCarryOverProposal, fetchExpenseReminders, fetchExpenses } from '../Service/Expense.servise';
 
 export function useExpenses(seasonId: number) {
-  const [reloadKey, setReloadKey] = useState(0);
-  const expenses = useAsync(() => fetchExpenses(seasonId), [seasonId, reloadKey]);
-  const proposal = useAsync(() => fetchCarryOverProposal(seasonId), [seasonId, reloadKey]);
-  return { expenses: expenses.data, proposal: proposal.data, error: expenses.error || proposal.error, reload: () => setReloadKey((k) => k + 1) };
+  const expenses = useReloadable(() => fetchExpenses(seasonId), [seasonId]);
+  const proposal = useReloadable(() => fetchCarryOverProposal(seasonId), [seasonId]);
+  const reload = () => { expenses.reload(); proposal.reload(); };
+  return { expenses: expenses.data, proposal: proposal.data, error: expenses.error || proposal.error, refreshError: expenses.refreshError || proposal.refreshError, reload, update: expenses.update };
 }
 
 export function useExpenseForm(seasonId: number, onCreated: () => void) {
@@ -27,7 +27,7 @@ export function useExpenseForm(seasonId: number, onCreated: () => void) {
 export function useExpenseEditForm(expense: ExpenseRow, onSaved: () => void) {
   return useEntityForm({
     initial: () => expenseToForm(expense),
-    validate: (values) => validateExpenseUpdate({ description: values.description.trim(), amount: values.amount.trim() === '' ? NaN : Number(values.amount), spentAt: values.spentAt }),
+    validate: (values) => validateExpenseUpdate({ description: values.description.trim(), amount: values.amount.trim() === '' ? NaN : Number(values.amount), spentAt: dayInputToMs(values.spentAt) }),
     save: (input) => updateExpense(expense.id, input),
     onSaved,
     reset: (current) => current,
