@@ -105,12 +105,19 @@ describe('מנוע Groq: בטיחות ומכסות', () => {
 
   it.each([
     ['שגיאת שרת', () => ({ ok: false, status: 503, headers: { get: () => null }, json: async () => ({}) })],
-    ['תשובה ריקה', () => okResponse('   ')],
-    ['תשובה בלי תוכן', () => okResponse(undefined)],
   ])('%s: השמירה נשארת בעינה והשגיאה נזרקת', async (_n, respond) => {
     const { engine, ledger } = setup(ON, respond as never);
     await expect(engine.reply([{ role: 'user', content: 'a' }], ctx)).rejects.toThrow();
     expect(ledger.events.some((e) => e.startsWith('fail:7'))).toBe(true);
+  });
+
+  it.each([
+    ['תשובה ריקה', () => okResponse('   ')],
+    ['תשובה בלי תוכן', () => okResponse(undefined)],
+  ])('%s: הקריאה הושלמה, אז השימוש האמיתי נרשם, והשגיאה נזרקת', async (_n, respond) => {
+    const { engine, ledger } = setup(ON, respond as never);
+    await expect(engine.reply([{ role: 'user', content: 'a' }], ctx)).rejects.toThrow('empty answer');
+    expect(ledger.events[1]).toBe('settle:7:120');
   });
 
   it('פסק זמן או שגיאת רשת: השמירה נשארת', async () => {
