@@ -21,6 +21,6 @@
 .assistant-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: #fff; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 .assistant-form textarea { flex: 1; resize: none; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .assistant-form button { min-width: 64px; }
-@media (max-width: 600px) { .assistant-panel { width: 100vw; border-inline-start: 0; } }
+@media (max-width: 600px) { .assistant-panel { width: 100vw; border-inline-start: 0; } .assistant-form { padding-bottom: max(64px, calc(env(safe-area-inset-bottom) + 10px)); } }
 .assistant-panel .muted { color: #666; margin: 0; font-size: .9rem; }
 .assistant-error { margin: 0; padding: 8px 12px; color: #b00020; font-size: .9rem; }
