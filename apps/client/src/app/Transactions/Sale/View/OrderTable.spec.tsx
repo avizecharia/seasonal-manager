@@ -6,7 +6,7 @@ import { OrderTable } from './OrderTable';
 import { orderGroupStatus } from '../Helpers/Sale.helpers';
 
 const order: SaleGroupRow = {
-  groupId: '1:pre_order:2026-09-21T10:00:00.000Z', id: 5, createdAt: '2026-09-21T10:00:00.000Z', customerName: 'מזמין', mode: SaleMode.PreOrder,
+  groupId: '1:pre_order:2026-09-21T10:00:00.000Z', id: 5, createdAt: Date.parse('2026-09-21T10:00:00.000Z'), customerName: 'מזמין', mode: SaleMode.PreOrder,
   status: OrderStatus.Active, pickedUp: false, quantity: 3, total: 135, notes: null,
   items: [{ productName: 'לולב', gradeLabel: 'מהודר', quantity: 3, unitPrice: 45, lineTotal: 135 }],
 };
@@ -23,8 +23,8 @@ describe('orderGroupStatus', () => {
 
 describe('OrderTable', () => {
   it('הזמנה מבוטלת נשארת קריאה ללא עריכה, הפעלה, איסוף או קבלה', () => {
-    const cancelled = { ...order, status: OrderStatus.Cancelled, cancelledAt: '2026-11-16T21:00:00Z' };
-    render(<MemoryRouter><OrderTable orders={[cancelled]} season={{id:1,categoryId:1,year:2026,name:'בדיקה',startDate:'2026-01-01',endDate:'2026-12-31',active:true}} docHref={() => '/doc'} {...handlers()} /></MemoryRouter>);
+    const cancelled = { ...order, status: OrderStatus.Cancelled, cancelledAt: Date.parse('2026-11-16T21:00:00Z') };
+    render(<MemoryRouter><OrderTable orders={[cancelled]} season={{id:1,categoryId:1,year:2026,name:'בדיקה',startDate: Date.parse('2026-01-01T00:00:00Z'),endDate: Date.parse('2026-12-31T00:00:00Z'),active:true}} docHref={() => '/doc'} {...handlers()} /></MemoryRouter>);
     expect(orderGroupStatus(cancelled)).toBe('cancelled');
     expect(screen.getAllByText('מבוטלות').length).toBeGreaterThan(0);
     expect(screen.queryByText('בטל הזמנה')).toBeNull();
