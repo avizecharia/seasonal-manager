@@ -96,4 +96,4 @@ export function OrdersPage({ season }: { season: Season }) {
       )}
     </section>
   );
-    }
+          }
