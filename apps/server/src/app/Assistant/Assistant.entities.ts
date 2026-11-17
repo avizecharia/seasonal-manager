@@ -37,4 +37,19 @@ export class AssistantTurnClaimEntity {
   @Column({ type: 'uuid' }) ownerToken!: string;
 }
 
-export const ASSISTANT_ENTITIES = [AssistantConversationEntity, AssistantMessageEntity, AssistantTurnClaimEntity];
+/**
+ * Every model call reserves its worst-case tokens here before it is made. The row is settled to the provider's real count,
+ * or stays reserved if the call failed, so the free-tier limits hold even when requests run in parallel or crash.
+ */
+@Entity('assistant_token_ledger')
+@Index(['atMs'])
+export class AssistantTokenLedgerEntity {
+  @PrimaryGeneratedColumn() id!: number;
+  @Column({ type: 'bigint', transformer: ms }) atMs!: number;
+  @Column() reserved!: number;
+  @Column({ type: 'int', nullable: true }) actual!: number | null;
+  @Column({ type: 'varchar', length: 16 }) state!: 'reserved' | 'done' | 'failed';
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) blockedUntilMs!: number | null;
+}
+
+export const ASSISTANT_ENTITIES = [AssistantConversationEntity, AssistantMessageEntity, AssistantTurnClaimEntity, AssistantTokenLedgerEntity];

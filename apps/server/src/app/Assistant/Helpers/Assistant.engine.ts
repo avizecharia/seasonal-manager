@@ -3,10 +3,24 @@ export interface AssistantHistoryItem {
   content: string;
 }
 
-/** The part that produces answers. Nothing is connected yet, so the default engine is disabled. */
+/** Who is asking and about which conversation. Lets an engine refuse anyone it was not switched on for. */
+export interface AssistantCallContext {
+  userId: number;
+  /** Epoch ms the conversation was created. Absent when only the user is known (the status check). */
+  conversationCreatedAt?: number;
+}
+
+/** A refusal with a stable code and a Hebrew message the user can read. */
+export class AssistantRefusal extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+/** The part that produces answers. Nothing is connected unless the Groq engine is switched on, so the default is disabled. */
 export interface AssistantEngine {
-  isEnabled(): boolean;
-  reply(history: AssistantHistoryItem[]): Promise<string>;
+  isEnabled(ctx?: AssistantCallContext): boolean;
+  reply(history: AssistantHistoryItem[], ctx?: AssistantCallContext): Promise<string>;
 }
 
 export const ASSISTANT_ENGINE = Symbol('ASSISTANT_ENGINE');
