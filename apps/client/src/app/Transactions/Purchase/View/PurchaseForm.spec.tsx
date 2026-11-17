@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PurchaseForm } from './PurchaseForm';
 
-const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
+const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: Date.parse('2026-09-01T00:00:00Z'), endDate: Date.parse('2026-10-10T00:00:00Z'), active: true };
 const suppliers = [{ id: 1, name: 'ספק א' }];
 const products = [
   { id: 3, name: 'אתרוג', grade: 'a', supplierId: 1, basePrice: 50, purchaseCost: 17.5 },
