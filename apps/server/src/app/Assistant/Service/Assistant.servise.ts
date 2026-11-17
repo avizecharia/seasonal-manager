@@ -5,7 +5,8 @@ import {
   CreateConversationInput, RenameConversationInput, SendAssistantMessageInput,
 } from '@seasonal-manager/shared-types';
 import { AssistantDal, ClaimLostError } from '../Dal/Assistant.dal';
-import { ASSISTANT_ENGINE, AssistantEngine } from '../Helpers/Assistant.engine';
+import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
+import { ASSISTANT_ENGINE, AssistantEngine, AssistantRefusal } from '../Helpers/Assistant.engine';
 import { CLAIM_STALE_MS, HISTORY_WINDOW, titleFrom, toConversation, toMessage } from '../Helpers/Assistant.helpers';
 
 const NOT_FOUND = 'השיחה לא נמצאה';
@@ -16,7 +17,7 @@ export class AssistantService {
   constructor(private readonly dal: AssistantDal, @Inject(ASSISTANT_ENGINE) private readonly engine: AssistantEngine) {}
 
   status(): AssistantStatus {
-    return { enabled: this.engine.isEnabled() };
+    return { enabled: this.engine.isEnabled({ userId: currentUserId() }) };
   }
 
   async listConversations(): Promise<AssistantConversation[]> {
@@ -45,10 +46,15 @@ export class AssistantService {
    * so a failed send leaves no half conversation and the client can retry with the same clientMessageId.
    */
   async send(conversationId: number, { clientMessageId, content }: SendAssistantMessageInput): Promise<AssistantTurn> {
-    if (!this.engine.isEnabled()) {
+    const userId = currentUserId();
+    if (!this.engine.isEnabled({ userId })) {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
     }
     const conversation = await this.ownConversation(conversationId);
+    const ctx = { userId, conversationCreatedAt: conversation.createdAt };
+    if (!this.engine.isEnabled(ctx)) {
+      throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
+    }
     const existing = await this.dal.findTurn(conversationId, clientMessageId);
     if (existing.length === 2) return this.asTurn(existing);
 
@@ -67,9 +73,10 @@ export class AssistantService {
       const history = (await this.dal.recentMessages(conversationId, HISTORY_WINDOW)).map(({ role, content: c }) => ({ role, content: c }));
       let answer: string;
       try {
-        answer = (await this.engine.reply([...history, { role: 'user', content: text }])).trim();
+        answer = (await this.engine.reply([...history, { role: 'user', content: text }], ctx)).trim();
         if (!answer) throw new Error('empty answer');
-      } catch {
+      } catch (e) {
+        if (e instanceof AssistantRefusal) throw new ServiceUnavailableException({ code: e.code, message: e.message });
         throw new ServiceUnavailableException({ code: 'assistant_failed', message: 'העוזר לא הצליח לענות. ההודעה לא נשמרה, אפשר לנסות שוב' });
       }
       try {
