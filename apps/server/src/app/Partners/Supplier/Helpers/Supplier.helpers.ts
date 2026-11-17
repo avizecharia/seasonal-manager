@@ -7,7 +7,7 @@ export const toSupplier = (s: SupplierEntity): Supplier => ({
   phone: s.phone ?? undefined,
   email: s.email ?? undefined,
   notes: s.notes ?? null,
-  archivedAt: s.archivedAt ? s.archivedAt.toISOString() : null,
+  archivedAt: s.archivedAt ?? null,
 });
 
 export interface SupplierTotals {
@@ -24,7 +24,7 @@ export interface ConsignmentTotals {
 const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 
 export function toSupplierSettlement(
-  supplier: { id: number; name: string; phone?: string | null; email?: string | null; notes?: string | null; archivedAt?: Date | null },
+  supplier: { id: number; name: string; phone?: string | null; email?: string | null; notes?: string | null; archivedAt?: number | null },
   consignment: ConsignmentTotals[],
   payments: SupplierTotals[],
   regular: SupplierTotals[] = [],
@@ -41,7 +41,7 @@ export function toSupplierSettlement(
     phone: supplier.phone ?? null,
     email: supplier.email ?? null,
     notes: supplier.notes ?? null,
-    archivedAt: supplier.archivedAt ? supplier.archivedAt.toISOString() : null,
+    archivedAt: supplier.archivedAt ?? null,
     soldAmount: roundToAgorot(sold),
     owedAmount: roundToAgorot(totalOwed),
     regularPurchaseAmount: roundToAgorot(purchases),
