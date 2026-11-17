@@ -14,7 +14,7 @@ export class SecurityUserEntity {
   @Column() passwordHash!: string;
   @Column({ default: 0 }) failedAttempts!: number;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) lockedUntil?: number | null;
-  @Column({ type: 'bigint', transformer: ms, default: () => `(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
+  @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
 }
 
 /** Opaque revocable sessions. Only the sha256 of the token is stored; the raw token exists only in the user's cookie. */
@@ -23,7 +23,7 @@ export class AuthSessionEntity {
   @PrimaryGeneratedColumn() id!: number;
   @Index() @Column({ unique: true }) tokenHash!: string;
   @Index() @Column() userId!: number;
-  @Column({ type: 'bigint', transformer: ms, default: () => `(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
+  @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
   @Column({ type: 'bigint', transformer: ms }) expiresAt!: number;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) revokedAt?: number | null;
 }
@@ -44,7 +44,7 @@ export class LegacyExchangeEntity {
   @Column({ unique: true }) legacyTokenHash!: string;
   @Column() userId!: number;
   @Column() sessionTokenHash!: string;
-  @Column({ type: 'bigint', transformer: ms, default: () => `(EXTRACT(EPOCH FROM now())*1000)::bigint` }) exchangedAt!: number;
+  @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) exchangedAt!: number;
   /** Set when the minted session was revoked (logout): the legacy token is dead from that moment. */
   @Column({ type: 'bigint', nullable: true, transformer: ms }) closedAt?: number | null;
 }
