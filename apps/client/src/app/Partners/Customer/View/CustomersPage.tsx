@@ -17,7 +17,7 @@ const customerFilters: FilterField<CustomerWithBalance>[] = [
 
 export function CustomersPage({ season }: { season: Season }) {
   const [showArchived, setShowArchived] = useState(false);
-  const { customers, error, reload } = useCustomers(showArchived);
+  const { customers, error, refreshError, reload, update } = useCustomers(showArchived);
   const customerReport = useCustomerReport(season.id);
   const purchases = useCustomerPurchases(season.id);
   const [selected, setSelected] = useState<CustomerWithBalance | null>(null);
@@ -42,7 +42,8 @@ export function CustomersPage({ season }: { season: Season }) {
         הצג גם לקוחות בארכיון
       </label>
       {notice && <div className="notice" role="status">{notice}</div>}
-      {error && <div className="status error">שגיאה בטעינת הלקוחות</div>}
+      {error && !customers && <div className="status error">שגיאה בטעינת הלקוחות <button type="button" className="secondary" onClick={reload}>נסה שוב</button></div>}
+      {refreshError && customers && <div className="notice" role="status">הרשימה לא התרעננה - מוצגים הנתונים האחרונים <button type="button" className="link" onClick={reload}>נסה שוב</button></div>}
       {!error && customers === null && <div className="status">טוען...</div>}
       {customers && (
         <Filterable rows={customers} fields={customerFilters}>
@@ -55,7 +56,14 @@ export function CustomersPage({ season }: { season: Season }) {
           season={season}
           onClose={() => setSelected(null)}
           onChanged={reload}
-          onDeleted={(result) => { reload(); setNotice(result.archived ? 'הלקוח הועבר לארכיון' : 'הלקוח נמחק'); }}
+          onDeleted={(result) => {
+            // The server confirmed the delete - remove the row now, so it can't look active even if the reload fails.
+            const id = selected.id;
+            update((list) => list?.flatMap((c) => (c.id !== id ? [c] : result.archived && showArchived ? [{ ...c, archivedAt: new Date().toISOString() }] : [])) ?? list);
+            reload();
+            setNotice(result.archived ? 'הלקוח הועבר לארכיון' : 'הלקוח נמחק');
+          }}
+          onGone={() => { reload(); setSelected(null); setNotice('הלקוח כבר נמחק - הרשימה עודכנה'); }}
           onEdited={() => setNotice('הלקוח עודכן בהצלחה')}
           onReport={customerReport.open}
           onPurchases={purchases.open}
@@ -80,4 +88,4 @@ export function CustomersPage({ season }: { season: Season }) {
       ))}
     </section>
   );
-}
+      }
