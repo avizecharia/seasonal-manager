@@ -1,5 +1,5 @@
 import { ProductAvailabilityRow, SeasonSummary } from '@seasonal-manager/shared-types';
-import { COMPOSE_SCHEMA, COMPOSE_SYSTEM_PROMPT, FALLBACK_TEXT, FETCH_FAILED_TEXT, REFS, REFUSAL_OTHER, REFUSAL_SUPPLIER_PRICE, formatNumber, parseCompose, providerText, renderInventory, renderSummary } from '../Assistant/Helpers/Assistant.compose';
+import { COMPOSE_SCHEMA, COMPOSE_SYSTEM_PROMPT, FALLBACK_TEXT, FETCH_FAILED_TEXT, REFS, REFUSAL_OTHER, REFUSAL_SUPPLIER_PRICE, formatNumber, parseCompose, parseComposeDetailed, providerText, renderInventory, renderSummary } from '../Assistant/Helpers/Assistant.compose';
 import { CallCap, Reservation, TokenLedger } from '../Assistant/Helpers/Assistant.ledger';
 import { INVENTORY_MAX_ROWS, INVENTORY_TEXT_MAX, SEASON_SUMMARY_FIELDS, cleanLabel, pickSummary, prepareInventory } from '../Assistant/Helpers/Assistant.tools';
 import { COMPOSE_HISTORY, GroqAssistantEngine, readGroqConfig } from '../Assistant/Helpers/GroqAssistant.engine';
@@ -105,16 +105,28 @@ describe('parseCompose: רק JSON קפדני, ובלי טענות עסקיות �
     ['ספרה הינדית', JSON.stringify(chat('יש ٥'))],
     ['מספר במילים', JSON.stringify(chat('הנה שלושה תפוחים'))],
     ['מספר במילים עם תחילית', JSON.stringify(chat('והמלאי אלף'))],
-    ['הערכה', JSON.stringify(ok('המלאי מספיק', ['inventory.table']))],
-    ['הערכה בסיומת', JSON.stringify(ok('הנה', ['summary.profit'], 'הרווח גבוה?'))],
     ['קיום', JSON.stringify(chat('אין מלאי'))],
     ['סימון הפניה בטקסט', JSON.stringify(chat('[summary.profit]'))],
     ['מרקדאון', JSON.stringify(chat('**הנה**'))],
     ['סימן מטבע', JSON.stringify(chat('זה ₪'))],
-    ['סיומת בלי סימן שאלה', JSON.stringify(ok('הנה', ['summary.all'], 'רוצה עוד.'))],
     ['ארוך מדי', JSON.stringify(chat('א'.repeat(201)))],
   ])('דוחה: %s', (_n, content) => {
     expect(parseCompose(content as never)).toBeNull();
+  });
+  it('עם חלקי נתונים, משפט פתיחה או סיום שנפסל מושמט והחלקים נשארים', () => {
+    const bad = (lead: string, tail: string) => parseCompose(JSON.stringify(ok(lead, ['summary.profit'], tail)));
+    expect(bad('הנה', 'הרווח גבוה?')).toMatchObject({ lead: 'הנה', tail: '' });
+    expect(bad('המלאי מספיק', 'רוצה עוד?')).toMatchObject({ lead: '', tail: 'רוצה עוד?' });
+    expect(bad('הנה', 'רוצה עוד.')).toMatchObject({ tail: '' });
+    expect(bad('יש 5', 'אין עוד')).toMatchObject({ lead: '', tail: '', parts: [{ kind: 'show_data', refs: ['summary.profit'] }] });
+    const r = parseComposeDetailed(JSON.stringify(ok('המלאי מספיק', ['summary.profit'], 'רוצה עוד.')));
+    expect(r).toMatchObject({ ok: true, dropped: ['lead_guard', 'tail_guard'] });
+    expect(JSON.stringify(r)).not.toContain('מספיק');
+  });
+  it('משפט פסול לא מציל חלק פסול, ובשיחה בלי חלקים הוא עדיין נדחה', () => {
+    expect(parseCompose(JSON.stringify(withParts([part('show_data', ['summary.profit'], '')], '', 'הרווח גבוה?')))).toBeNull();
+    expect(parseCompose(JSON.stringify(withParts([part('show_data', ['summary.nope' as never], 'רווח')], '', 'רוצה עוד.')))).toBeNull();
+    expect(parseComposeDetailed(JSON.stringify(chat('המלאי מספיק')))).toMatchObject({ ok: false, reason: 'lead_guard' });
   });
   it('הסכמה קפדנית: כל השדות חובה, בלי שדות נוספים, וההפניות הן האפשרויות המוכרות', () => {
     expect(COMPOSE_SCHEMA).toMatchObject({ additionalProperties: false, required: ['lead', 'parts', 'tail'] });
@@ -180,6 +192,25 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
     expect(inv).toHaveBeenCalledWith(QA_USER, SEASON);
   });
 
+  it('שתי בקשות נתונים והמודל כתב סיום פסול (כמו בבדיקה החיה): הנתונים מהשרת מוצגים, והסיום הפסול לא', async () => {
+    const two = withParts([part('show_data', ['summary.profit'], 'הרווח של העונה'), part('show_data', ['inventory.table'], 'מלאי התפוחים', 'תפוחים')], 'הנה', 'רוצה לראות את הרווח בפירוט.');
+    const { engine, sum, inv } = setup(two);
+    const out = (await engine.reply([{ role: 'user', content: 'תראה לי את הרווח של העונה ואת מלאי התפוחים' }], ctx)) as { text: string; providerText: string };
+    expect(out.text).not.toBe(FALLBACK_TEXT);
+    expect(out.text).toContain('רווח: \u2066-1,190 ₪\u2069');
+    expect(out.text).toContain('פיזי \u2066550\u2069');
+    expect(out.text).not.toContain('בפירוט');
+    expect(out.providerText).not.toMatch(/\d|בפירוט/);
+    expect(sum).toHaveBeenCalledWith(QA_USER, SEASON);
+    expect(inv).toHaveBeenCalledWith(QA_USER, SEASON);
+  });
+  it('סיום פסול לא מדלג על בדיקת העוגן: עוגן שלא בהודעה נדחה והשרת לא קורא נתונים', async () => {
+    const { engine, sum, inv } = setup(withParts([part('show_data', ['summary.profit'], 'משהו אחר')], '', 'רוצה עוד.'));
+    const out = (await engine.reply([{ role: 'user', content: 'תראה לי את הרווח' }], ctx)) as { text: string };
+    expect(out.text).toBe(FALLBACK_TEXT);
+    expect(sum).not.toHaveBeenCalled();
+    expect(inv).not.toHaveBeenCalled();
+  });
   it('שאלה על ספק ומחיר: הסבר קבוע וברור, גם אם הטקסט של המודל היה נפסל, ובלי קריאה למקור נתונים', async () => {
     const { engine, sum, inv } = setup(withParts([part('unsupported_supplier_price', [], 'הספק')], 'אין לי ספקים 5', 'x'));
     const out = await engine.reply([{ role: 'user', content: 'מי הספק?' }], ctx);
