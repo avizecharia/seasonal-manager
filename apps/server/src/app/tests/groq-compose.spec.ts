@@ -40,8 +40,10 @@ function setup(content: unknown, opts: { summary?: unknown; inventory?: unknown;
   return { ledger, fetchMock, sum, inv, engine };
 }
 const bodyOf = (m: jest.Mock) => JSON.parse((m.mock.calls[0] as unknown as [string, { body: string }])[1].body);
-const ok = (lead: string, refs: string[], tail = '', extra: Record<string, unknown> = {}) => ({ intent: 'show_data', lead, refs, product_query: '', tail, ...extra });
-const chat = (lead: string, tail = '') => ({ intent: 'chat', lead, refs: [], product_query: '', tail });
+const part = (kind: string, refs: string[], anchor: string, product_query = '') => ({ kind, refs, product_query, anchor });
+const ok = (lead: string, refs: string[], tail = '', extra: { anchor?: string; product_query?: string } = {}) => ({ lead, parts: [part('show_data', refs, extra.anchor ?? 'רווח', extra.product_query ?? '')], tail });
+const chat = (lead: string, tail = '') => ({ lead, parts: [], tail });
+const withParts = (parts: unknown[], lead = '', tail = '') => ({ lead, parts, tail });
 const textOf = (r: unknown) => (typeof r === 'string' ? r : (r as { text: string }).text);
 
 describe('prepareInventory: שדות מותרים בלבד, גבולות ואי-עקביות', () => {
@@ -76,7 +78,7 @@ describe('prepareInventory: שדות מותרים בלבד, גבולות ואי-
 
 describe('parseCompose: רק JSON קפדני, ובלי טענות עסקיות בטקסט החופשי', () => {
   it('מקבל תשובה תקינה, כולל שיחה בלי נתונים', () => {
-    expect(parseCompose(JSON.stringify(ok('הנה מה שביקשת', ['summary.profit'], 'לבדוק גם את המלאי?')))).toEqual({ intent: 'show_data', lead: 'הנה מה שביקשת', refs: ['summary.profit'], productQuery: '', tail: 'לבדוק גם את המלאי?' });
+    expect(parseCompose(JSON.stringify(ok('הנה מה שביקשת', ['summary.profit'], 'לבדוק גם את המלאי?')))).toEqual({ lead: 'הנה מה שביקשת', parts: [{ kind: 'show_data', refs: ['summary.profit'], productQuery: '', anchor: 'רווח' }], tail: 'לבדוק גם את המלאי?' });
     expect(parseCompose(JSON.stringify(chat('אפשר לעזור בסיכום העונה או במלאי.')))).not.toBeNull();
     expect(parseCompose(JSON.stringify(ok('', ['inventory.table'])))).not.toBeNull();
   });
@@ -85,13 +87,17 @@ describe('parseCompose: רק JSON קפדני, ובלי טענות עסקיות �
     ['לא מחרוזת', undefined],
     ['מערך', '[]'],
     ['שדה נוסף', JSON.stringify({ ...chat('שלום'), extra: 1 })],
-    ['שדה חסר', JSON.stringify({ intent: 'chat', lead: 'שלום', refs: [], tail: '' })],
-    ['סוג לא נכון', JSON.stringify({ intent: 'chat', lead: 1, refs: [], product_query: '', tail: '' })],
-    ['כוונה לא מוכרת', JSON.stringify({ ...chat('שלום'), intent: 'do_anything' })],
-    ['שיחה עם נתונים', JSON.stringify({ ...chat('שלום'), refs: ['summary.profit'] })],
+    ['שדה חסר', JSON.stringify({ lead: 'שלום', parts: [] })],
+    ['סוג לא נכון', JSON.stringify({ lead: 1, parts: [], tail: '' })],
+    ['סוג חלק לא מוכר', JSON.stringify(withParts([part('do_anything', [], 'שלום')]))],
+    ['חלק לא נתמך עם הפניות', JSON.stringify(withParts([part('unsupported_other', ['summary.profit'], 'מחק')]))],
+    ['חלק בלי עוגן', JSON.stringify(withParts([part('show_data', ['summary.profit'], '')]))],
+    ['יותר מדי חלקים', JSON.stringify(withParts(Array.from({ length: 5 }, (_, i) => part('unsupported_other', [], `מילה${i}`))))],
+    ['שאילתה מחוץ לעוגן', JSON.stringify(withParts([part('show_data', ['inventory.table'], 'המלאי', 'תפוח')]))],
+    ['שדה נוסף בחלק', JSON.stringify(withParts([{ ...part('show_data', ['summary.profit'], 'רווח'), extra: 1 }]))],
     ['הצגת נתונים בלי הפניות', JSON.stringify(ok('הנה', []))],
-    ['שאילתת מוצר בלי טבלת מלאי', JSON.stringify(ok('הנה', ['summary.profit'], '', { product_query: 'תפוח' }))],
-    ['שאילתת מוצר עם סוגריים', JSON.stringify(ok('הנה', ['inventory.table'], '', { product_query: '[x]' }))],
+    ['שאילתת מוצר בלי טבלת מלאי', JSON.stringify(ok('הנה', ['summary.profit'], '', { anchor: 'תפוח', product_query: 'תפוח' }))],
+    ['שאילתת מוצר עם סוגריים', JSON.stringify(ok('הנה', ['inventory.table'], '', { anchor: '[x]', product_query: '[x]' }))],
     ['הפניה לא מוכרת', JSON.stringify(ok('הנה', ['summary.supplier']))],
     ['הפניה כפולה', JSON.stringify(ok('הנה', ['summary.profit', 'summary.profit']))],
     ['הכול ריק', JSON.stringify(chat(''))],
@@ -111,8 +117,9 @@ describe('parseCompose: רק JSON קפדני, ובלי טענות עסקיות �
     expect(parseCompose(content as never)).toBeNull();
   });
   it('הסכמה קפדנית: כל השדות חובה, בלי שדות נוספים, וההפניות הן האפשרויות המוכרות', () => {
-    expect(COMPOSE_SCHEMA).toMatchObject({ additionalProperties: false, required: ['intent', 'lead', 'refs', 'product_query', 'tail'] });
-    expect(COMPOSE_SCHEMA.properties.refs.items.enum).toEqual([...REFS]);
+    expect(COMPOSE_SCHEMA).toMatchObject({ additionalProperties: false, required: ['lead', 'parts', 'tail'] });
+    expect(COMPOSE_SCHEMA.properties.parts.items).toMatchObject({ additionalProperties: false, required: ['kind', 'refs', 'product_query', 'anchor'] });
+    expect(COMPOSE_SCHEMA.properties.parts.items.properties.refs.items.enum).toEqual([...REFS]);
   });
 });
 
@@ -137,14 +144,14 @@ describe('הצגה בשרת: ערכים, תוויות ושמות מגיעים מ
     expect(formatNumber(-0.5)).toBe('\u2066-0.5\u2069');
   });
   it('הגרסה למודל מכילה סימונים בלבד ולא ערכים', () => {
-    expect(providerText({ intent: 'show_data', productQuery: '', lead: 'הנה', refs: ['summary.profit', 'inventory.table'], tail: 'עוד משהו?' })).toBe('הנה [summary.profit] [inventory.table] עוד משהו?');
+    expect(providerText('הנה', ['[summary.profit]', '[inventory.table]'], 'עוד משהו?')).toBe('הנה [summary.profit] [inventory.table] עוד משהו?');
   });
 });
 
 describe('המנוע במצב ניסוח (בדיקות שליטה של השרת, לא הוכחה על התנהגות המודל)', () => {
   it('קריאה אחת קפדנית בלי כלים, עם תקרת קריאות מהמונה, וההיסטוריה מקוצרת', async () => {
     const { engine, fetchMock, ledger } = setup(ok('הנה', ['summary.profit']));
-    const hist = Array.from({ length: 9 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `הודעה ${i}` }) as const);
+    const hist = Array.from({ length: 9 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: i === 8 ? 'רווח' : `הודעה ${i}` }) as const);
     await engine.reply(hist, ctx);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = bodyOf(fetchMock);
@@ -174,14 +181,14 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
   });
 
   it('שאלה על ספק ומחיר: הסבר קבוע וברור, גם אם הטקסט של המודל היה נפסל, ובלי קריאה למקור נתונים', async () => {
-    const { engine, sum, inv } = setup({ intent: 'unsupported_supplier_price', lead: 'אין לי ספקים 5', refs: [], product_query: '', tail: 'x' });
+    const { engine, sum, inv } = setup(withParts([part('unsupported_supplier_price', [], 'הספק')], 'אין לי ספקים 5', 'x'));
     const out = await engine.reply([{ role: 'user', content: 'מי הספק?' }], ctx);
     expect(out).toEqual({ text: REFUSAL_SUPPLIER_PRICE, providerText: '[הסבר: אין גישה לספקים ולמחירים]' });
     expect(sum).not.toHaveBeenCalled();
     expect(inv).not.toHaveBeenCalled();
   });
   it('בקשה לא נתמכת אחרת: הסבר קבוע, שונה מהודעת תקלת הניסוח', async () => {
-    const { engine } = setup({ intent: 'unsupported_other', lead: '', refs: [], product_query: '', tail: '' });
+    const { engine } = setup(withParts([part('unsupported_other', [], 'מחק')]));
     const out = (await engine.reply([{ role: 'user', content: 'מחק הזמנה' }], ctx)) as { text: string };
     expect(out.text).toBe(REFUSAL_OTHER);
     expect(out.text).not.toBe(FALLBACK_TEXT);
@@ -210,19 +217,19 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
   it.each([
     ['המקור מחזיר null (עונה לא של המשתמש)', { summary: null, inventory: null }],
   ])('%s: הודעה קבועה בלבד, בלי טקסט המודל ובלי מספרים', async (_n, o) => {
-    const { engine } = setup(ok('הנה מה שביקשת', ['summary.all'], 'עוד?'), o);
+    const { engine } = setup(ok('הנה מה שביקשת', ['summary.all'], 'עוד?', { anchor: 'סיכום' }), o);
     expect(await engine.reply([{ role: 'user', content: 'סיכום' }], ctx)).toEqual({ text: FETCH_FAILED_TEXT, providerText: '[הנתונים לא נקראו]' });
   });
 
   it('שגיאה במקור הנתונים נבלעת להודעה קבועה', async () => {
-    const { engine } = setup(ok('הנה', ['inventory.table']), { inventory: undefined });
-    const e2 = new GroqAssistantEngine(new FakeLedger(), () => ON, (async () => reply(ok('הנה', ['inventory.table']))) as never, () => 5_000_000, async () => summary, async () => { throw new Error('db'); });
+    const { engine } = setup(ok('הנה', ['inventory.table'], '', { anchor: 'מלאי' }), { inventory: undefined });
+    const e2 = new GroqAssistantEngine(new FakeLedger(), () => ON, (async () => reply(ok('הנה', ['inventory.table'], '', { anchor: 'מלאי' }))) as never, () => 5_000_000, async () => summary, async () => { throw new Error('db'); });
     expect(await e2.reply([{ role: 'user', content: 'מלאי' }], ctx)).toMatchObject({ text: FETCH_FAILED_TEXT });
     expect(engine).toBeDefined();
   });
 
   it('תקרת הקריאות: נדחה בלי קריאה, וההגדרה לא עולה על 6', async () => {
-    const { engine, fetchMock, ledger } = setup(ok('הנה', ['summary.all']));
+    const { engine, fetchMock, ledger } = setup(ok('הנה', ['summary.all'], '', { anchor: 'סיכום' }));
     ledger.next = { ok: false, reason: 'calls', retryAfterMs: 1 };
     await expect(engine.reply([{ role: 'user', content: 'סיכום' }], ctx)).rejects.toMatchObject({ code: 'assistant_call_cap' });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -249,7 +256,7 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
   });
 
   it('משתמש אחר או שיחה ישנה: נדחה לפני כל קריאה', async () => {
-    const { engine, fetchMock, sum } = setup(ok('הנה', ['summary.all']));
+    const { engine, fetchMock, sum } = setup(ok('הנה', ['summary.all'], '', { anchor: 'x' }));
     await expect(engine.reply([{ role: 'user', content: 'x' }], { userId: QA_USER + 1, conversationCreatedAt: SINCE + 1 })).rejects.toMatchObject({ code: 'assistant_disabled' });
     await expect(engine.reply([{ role: 'user', content: 'x' }], { userId: QA_USER, conversationCreatedAt: SINCE - 1 })).rejects.toMatchObject({ code: 'assistant_disabled' });
     expect(fetchMock).not.toHaveBeenCalled();
