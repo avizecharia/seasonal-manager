@@ -8,8 +8,8 @@ import { emptySupplierForm, emptySupplierPaymentForm, supplierEditToInput, suppl
 import { createSupplier, fetchSettlements, updateSupplier } from '../Service/Supplier.servise';
 
 export function useSettlements(includeArchived = false) {
-  const { data, error, reload } = useReloadable(() => fetchSettlements(includeArchived), [includeArchived]);
-  return { settlements: data, error, reload };
+  const { data, error, refreshError, reload, update } = useReloadable(() => fetchSettlements(includeArchived), [includeArchived]);
+  return { settlements: data, error, refreshError, reload, update };
 }
 
 export function useSupplierEditForm(supplier: Supplier, onSaved: () => void) {
