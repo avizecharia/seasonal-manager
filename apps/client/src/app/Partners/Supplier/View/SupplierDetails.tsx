@@ -1,6 +1,6 @@
 import { PartnerSeasonAccount } from '../../../Payment/View/PartnerSeasonAccount';
 import { DeleteResult, SupplierSettlement } from '@seasonal-manager/shared-types';
-import { EntityDetailsFlow, formatMoney } from '@seasonal-manager/client-utils';
+import { ActionButton, EntityDetailsFlow, formatMoney } from '@seasonal-manager/client-utils';
 import { fetchSupplierDeletePreview, removeSupplier, restoreArchivedSupplier, saveSupplierNotes } from '../Service/Supplier.servise';
 import { SupplierEditForm } from './SupplierEditForm';
 
@@ -48,7 +48,7 @@ export function SupplierDetails({ settlement, onClose, onChanged, onDeleted, onE
             }
       }
       notes={{ value: settlement.notes, save: (notes) => saveSupplierNotes(settlement.supplierId, notes), onSaved: onChanged }}
-      actions={archived ? <button type="button" className="secondary" onClick={restore}>שחזר מהארכיון</button> : undefined}
+      actions={archived ? <ActionButton className="secondary" action={restore} pendingLabel="משחזר..." successMessage="שוחזר מהארכיון">שחזר מהארכיון</ActionButton> : undefined}
     />
   );
 }
