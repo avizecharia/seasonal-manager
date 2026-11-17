@@ -4,7 +4,7 @@ import { ConfirmDialog, EntityCreateFlow, Filterable, FilterField, optionsFromRo
 import { useOrders } from '../Control/Sale.controll';
 import { cancelOrder, fetchOrderGroups } from '../Service/Sale.servise';
 import { ORDER_STATUS_LABELS, OrderGroupStatus, orderGroupStatus } from '../Helpers/Sale.helpers';
-import { ORDER_DOC_PATH } from '../Route/Sale.route';
+import { ORDER_DOC_PATH } from '../../../Shared/routes.config';
 import { OrderTable } from './OrderTable';
 import { SaleForm } from './SaleForm';
 
