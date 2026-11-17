@@ -26,11 +26,12 @@ export const PART_KINDS = ['show_data', 'unsupported_supplier_price', 'unsupport
 export type PartKind = (typeof PART_KINDS)[number];
 export const MAX_PARTS = 4;
 export const MAX_PRODUCT_QUERY = 40;
-export const MAX_ANCHOR = 60;
+export const PRODUCT_SOURCES = ['none', 'message', 'last_shown'] as const;
+export type ProductSource = (typeof PRODUCT_SOURCES)[number];
 
 /**
  * Strict schema for the one provider call. A request is split into parts; each part names its kind, what to show and the words of the
- * user's latest message it answers (anchor). Plain conversation has no parts and uses lead/tail. The server validates everything itself.
+ * product, if any, and where that product comes from (the user's words, or the product the server showed last). Plain conversation has no parts and uses lead/tail. The server validates everything itself.
  */
 export const COMPOSE_SCHEMA = {
   type: 'object',
@@ -44,9 +45,9 @@ export const COMPOSE_SCHEMA = {
           kind: { type: 'string', enum: [...PART_KINDS] },
           refs: { type: 'array', items: { type: 'string', enum: [...REFS] } },
           product_query: { type: 'string' },
-          anchor: { type: 'string' },
+          product_source: { type: 'string', enum: [...PRODUCT_SOURCES] },
         },
-        required: ['kind', 'refs', 'product_query', 'anchor'],
+        required: ['kind', 'refs', 'product_query', 'product_source'],
         additionalProperties: false,
       },
     },
@@ -61,10 +62,10 @@ export const RESPONSE_FORMAT = { type: 'json_schema', json_schema: { name: 'assi
 export const COMPOSE_SYSTEM_PROMPT = [
   'אתה עוזר ניסיוני באפליקציית ניהול עסק עונתי, ומשוחח בעברית טבעית וקצרה. אתה לא רואה שום נתוני עסק ולא יכול לבצע פעולות או לשנות דבר.',
   'התשובה שלך היא JSON בלבד עם שלושה שדות: lead, parts, tail.',
-  'חלק את ההודעה האחרונה של המשתמש לחלקים (parts), חלק אחד לכל דבר שהוא ביקש. לכל חלק: kind, refs, product_query, anchor. anchor הוא המילים של המשתמש בהודעה האחרונה שהחלק עונה עליהן, מועתקות בדיוק כפי שנכתבו (בלי לתקן ובלי לנחש). הוא חייב להופיע בהודעה האחרונה ולא להיחפף עם anchor של חלק אחר.',
-  'kind: show_data (מבקשים להציג סיכום עונה או מלאי), unsupported_supplier_price (שואלים על ספקים או מחירים), unsupported_other (לקוחות, הזמנות, עונות אחרות או כל פעולה או שינוי נתונים), needs_product (מתייחסים למוצר מסוים בלי לציין את שמו, למשל "שלו" או "אותם", ואי אפשר לדעת איזה). עבור כל kind חוץ מ-show_data השאר refs ו-product_query ריקים. אם יש בהודעה גם בקשה נתמכת וגם בקשה שלא נתמכת, צור חלק נפרד לכל אחת. שיחה כללית, הבהרה או הסבר בלי נתונים: parts ריק, ורק lead ו-tail.',
+  'חלק את ההודעה האחרונה של המשתמש לחלקים (parts), חלק אחד לכל דבר שהוא ביקש. לכל חלק: kind, refs, product_query, product_source. אין צורך להעתיק משפטים מהשאלה, מספיק להבין מה מבקשים, גם כשהניסוח שונה או ארוך.',
+  'kind: show_data (מבקשים להציג סיכום עונה או מלאי), unsupported_supplier_price (שואלים על ספקים או מחירים), unsupported_other (לקוחות, הזמנות, עונות אחרות או כל פעולה או שינוי נתונים), needs_product (מתייחסים למוצר מסוים בלי לציין את שמו, למשל "שלו" או "אותם", ואי אפשר לדעת איזה). עבור כל kind חוץ מ-show_data השאר refs ו-product_query ריקים ו-product_source none. אם יש בהודעה גם בקשה נתמכת וגם בקשה שלא נתמכת, צור חלק נפרד לכל אחת. שיחה כללית, הבהרה או הסבר בלי נתונים: parts ריק, ורק lead ו-tail.',
   'ב-show_data מלא refs במה שצריך להציג. השרת יציג את הנתונים בעצמו, עם שם השדה וערכו. אפשרויות: summary.revenue (הכנסות), summary.goodsCost (עלות סחורה), summary.consignmentOwed (חוב קונסיגנציה), summary.expenses (הוצאות), summary.profit (רווח), summary.spoilageLoss (הפסד מפחת), summary.paymentsReceived (תשלומים שהתקבלו), summary.paymentsDelivered (תשלומים שנמסרו), summary.all (כל הסיכום), inventory.table (טבלת המלאי: מוצר, סוג, דרגה, פיזי, שמור וזמין). כל זה של עונת בדיקה מדומה אחת וקבועה. בקשה של מלאי לכמה מוצרים: חלק נפרד לכל מוצר. אם ביקשו הסבר על מושג ולא להציג נתונים, אל תשתמש ב-show_data.',
-  'product_query: ב-show_data עם inventory.table, אם מבקשים מוצר מסוים, כתוב את המילים של המוצר בדיוק כפי שנכתבו בתוך ה-anchor של אותו חלק, אחרת השאר ריק. אל תשתמש במוצר שהוזכר בהודעות קודמות או בחלק אחר.',
+  'product_source ב-show_data עם inventory.table: message אם המשתמש כתב בהודעה האחרונה שם של מוצר (אז product_query הוא המילה או המילים של המוצר כפי שכתב, בלי תיקון); last_shown אם הוא מתייחס למוצר בלי לציין את שמו (למשל "ממנו", "שלו", "אותם") - אז product_query ריק, והשרת יחליט לאיזה מוצר הכוונה ואם אי אפשר הוא ישאל; none אם מבקשים את כל המלאי. אל תנחש מוצר מהודעות קודמות ואל תכתוב שם מוצר שהמשתמש לא כתב בהודעה האחרונה.',
   'lead: משפט פתיחה קצר ונייטרלי, למשל "הנה מה שביקשת". tail: שאלת המשך קצרה שמסתיימת בסימן שאלה, או ריקה. כל אחד מהם יכול להיות ריק, ואינם בשימוש אם יש חלק שאינו show_data. בלי ספרות ובלי מספרים במילים, בלי סכומים, בלי הערכות או מסקנות על הנתונים (למשל האם משהו גבוה, נמוך, מספיק, חסר, רווחי או מפסיד), בלי לכתוב אם יש או אין משהו, ובלי לחזור על ערכים מהשיחה. התשובות הקודמות בשיחה מופיעות עם סימונים בסוגריים מרובעים: כך מסומנים נתונים שכבר הוצגו. אל תכתוב סימונים כאלה בטקסט.',
 ].join(' ');
 
@@ -81,7 +82,7 @@ export const FETCH_FAILED_TEXT = 'לא הצלחתי לקרוא את הנתוני
 export const FETCH_FAILED_PROVIDER = '[הנתונים לא נקראו]';
 export const OLD_ANSWER_STUB = '[תשובה קודמת]';
 
-export interface ComposePart { kind: PartKind; refs: Ref[]; productQuery: string; anchor: string }
+export interface ComposePart { kind: PartKind; refs: Ref[]; productQuery: string; source: ProductSource }
 export interface ComposeOutput { lead: string; parts: ComposePart[]; tail: string }
 export type ComposeParse = { ok: true; out: ComposeOutput; dropped: string[] } | { ok: false; reason: string };
 
@@ -117,22 +118,22 @@ export function parseComposeDetailed(content: unknown): ComposeParse {
   const out: ComposePart[] = [];
   for (const raw of parts) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return no('part_type');
-    if (Object.keys(raw).sort().join(',') !== 'anchor,kind,product_query,refs') return no('part_keys');
-    const { kind, refs, product_query: pq, anchor } = raw as Record<string, unknown>;
+    if (Object.keys(raw).sort().join(',') !== 'kind,product_query,product_source,refs') return no('part_keys');
+    const { kind, refs, product_query: pq, product_source: src } = raw as Record<string, unknown>;
     if (typeof kind !== 'string' || !(PART_KINDS as readonly string[]).includes(kind)) return no('kind');
-    if (typeof pq !== 'string' || typeof anchor !== 'string' || !Array.isArray(refs)) return no('part_types');
+    if (typeof pq !== 'string' || typeof src !== 'string' || !Array.isArray(refs)) return no('part_types');
+    if (!(PRODUCT_SOURCES as readonly string[]).includes(src)) return no('product_source');
     if (refs.length > REFS.length || refs.some((r) => typeof r !== 'string' || !REF_SET.has(r))) return no('refs');
     if (new Set(refs).size !== refs.length) return no('refs_dup');
     const q = pq.trim();
-    const a = anchor.trim();
-    if (!a || a.length > MAX_ANCHOR || BAD_QUERY.test(a)) return no('anchor');
     if (q.length > MAX_PRODUCT_QUERY || BAD_QUERY.test(q)) return no('product_query');
     if (kind === 'show_data') {
       if (refs.length === 0) return no('show_data_without_refs');
-      if (q && !refs.includes('inventory.table')) return no('query_without_inventory');
-      if (q && !a.includes(q)) return no('query_outside_anchor');
-    } else if (refs.length > 0 || q) return no('refs_with_non_data_kind');
-    out.push({ kind: kind as PartKind, refs: refs as Ref[], productQuery: q, anchor: a });
+      if (src !== 'none' && !refs.includes('inventory.table')) return no('source_without_inventory');
+      if (src === 'message' && !q) return no('message_source_without_query');
+      if (src !== 'message' && q) return no('query_without_message_source');
+    } else if (refs.length > 0 || q || src !== 'none') return no('refs_with_non_data_kind');
+    out.push({ kind: kind as PartKind, refs: refs as Ref[], productQuery: q, source: src as ProductSource });
   }
   // The model's free text is used only when every part is data (or there are no parts); with an unsupported part the server writes the whole answer.
   const proseUsed = out.every((p) => p.kind === 'show_data');
@@ -143,7 +144,7 @@ export function parseComposeDetailed(content: unknown): ComposeParse {
     l = lead.trim();
     t = tail.trim();
     // With data parts the sentences around them are optional decoration, so a sentence that fails its rule is dropped (never shown) and
-    // the answer still goes on to anchor placement and the server's own reads. In plain conversation the text is the answer, so it still rejects.
+    // the answer still goes on to the product word check and the server's own reads. In plain conversation the text is the answer, so it still rejects.
     if (!textOk(l, false)) { if (out.length === 0) return no('lead_guard'); l = ''; dropped.push('lead_guard'); }
     if (!textOk(t, true)) { if (out.length === 0) return no('tail_guard'); t = ''; dropped.push('tail_guard'); }
   }
@@ -190,3 +191,18 @@ export function renderInventory(v: InventoryView, productName?: string): string 
 export function providerText(lead: string, markers: string[], tail: string): string {
   return [lead, ...markers, tail].filter(Boolean).join(' ');
 }
+
+/**
+ * The product the last answer showed is kept on the server inside the stored copy of that answer, as a marker with the product id.
+ * It is written only by the server, read only from the assistant message right before the user's new one, checked against the user's
+ * own rows of the season, and removed from every message before anything goes to the provider.
+ */
+const FOCUS_RE = /\[focus:(\d{1,10})\]/g;
+export const focusMarker = (productId: number) => `[focus:${productId}]`;
+export function readFocus(assistantText: string): number | null {
+  const found = [...assistantText.matchAll(FOCUS_RE)];
+  if (found.length !== 1) return null;
+  const id = Number(found[0][1]);
+  return Number.isSafeInteger(id) ? id : null;
+}
+export const stripFocus = (text: string) => text.replace(FOCUS_RE, '').replace(/ {2,}/g, ' ').trim();
