@@ -3,10 +3,10 @@ import { UpdateOrderInput, updateOrderSchema, CreateSaleInput, UpdateNotesInput,
 import { JoiValidationPipe } from '../../../Shared/Helpers/JoiValidation.pipe';
 import { normalizeNotes } from '../../../Shared/Helpers/Notes.helpers';
 import { idParam, seasonQuery } from '../../../Shared/Helpers/SeasonQuery.helpers';
-import { SALE_ROUTE } from '../Route/Sale.route';
+
 import { SaleService } from '../Service/Sale.servise';
 
-@Controller(SALE_ROUTE)
+@Controller('sales')
 export class SaleController {
   constructor(private readonly service: SaleService) {}
 
