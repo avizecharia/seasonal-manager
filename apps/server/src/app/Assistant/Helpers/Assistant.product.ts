@@ -1,4 +1,5 @@
 import { ProductAvailabilityRow } from '@seasonal-manager/shared-types';
+import { ComposePart } from './Assistant.compose';
 import { cleanLabel } from './Assistant.tools';
 
 /**
@@ -92,3 +93,33 @@ export function productNames(rows: ProductAvailabilityRow[]): string[] {
 export const clarifyMany = (names: string[]) => `יותר ממוצר אחד מתאים: ${names.join(', ')}. לאיזה מהם התכוונת?`;
 export const clarifyNeeds = (names: string[]) => (names.length ? `לאיזה מוצר התכוונת? אפשר לכתוב את שמו, למשל: ${names.join(', ')}.` : 'לאיזה מוצר התכוונת? אפשר לכתוב את שמו.');
 export const noProduct = (query: string) => `לא מצאתי מוצר שמתאים ל"${cleanLabel(query)}" בעונת הבדיקה.`;
+
+/**
+ * Checks every part's anchor against the user's latest message and puts the parts in the order the user wrote them. An anchor must be whole words
+ * of that message and anchors must not overlap. Identical parts (same kind, refs and product phrase) are merged; different parts are never dropped.
+ * With no parts (plain conversation) there is nothing to place.
+ */
+export function placeParts(parts: ComposePart[], latestUserMessage: string): { parts: ComposePart[] } | { reason: string } {
+  const hay = ` ${normalizeText(latestUserMessage)} `;
+  const placed: { p: ComposePart; start: number; end: number }[] = [];
+  for (const p of parts) {
+    const a = normalizeText(p.anchor);
+    // Whole words of the message; one or two Hebrew prefix letters on the first word are allowed (the user wrote "ומי", the model copied "מי").
+    const m = a ? new RegExp(` [${PREFIX_LETTERS}]{0,2}${a} `, 'u').exec(hay) : null;
+    if (!m) return { reason: 'anchor_not_in_latest_message' };
+    placed.push({ p, start: m.index, end: m.index + m[0].length });
+  }
+  const key = (p: ComposePart) => `${p.kind}|${[...p.refs].sort().join(',')}|${normalizeText(p.productQuery)}`;
+  const merged: typeof placed = [];
+  for (const x of placed) {
+    const twin = merged.find((m) => key(m.p) === key(x.p));
+    if (twin) continue;
+    merged.push(x);
+  }
+  merged.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < merged.length; i++) {
+    // Two anchors on exactly the same words with a different meaning are ambiguous, and so is any overlap.
+    if (merged[i].start < merged[i - 1].end - 1) return { reason: 'anchors_overlap' };
+  }
+  return { parts: merged.map((m) => m.p) };
+}
