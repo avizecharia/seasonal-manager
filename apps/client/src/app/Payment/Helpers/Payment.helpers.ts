@@ -1,4 +1,5 @@
 import { CreatePaymentInput, PAYMENT_METHOD_LABELS, PaymentMethod } from '@seasonal-manager/shared-types';
+import { dayInputToMs } from '@seasonal-manager/client-utils';
 
 export interface PaymentFormState {
   customerId: string;
@@ -22,7 +23,7 @@ export function paymentFormToInput({ customerId, seasonId, method, amount, paidA
     seasonId: Number(seasonId),
     method,
     amount: amount.trim() === '' ? NaN : Number(amount),
-    paidAt,
-    ...(method === PaymentMethod.Check && deferredCheck ? { dueDate } : {}),
+    paidAt: dayInputToMs(paidAt),
+    ...(method === PaymentMethod.Check && deferredCheck ? { dueDate: dayInputToMs(dueDate) } : {}),
   };
 }

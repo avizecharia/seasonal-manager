@@ -8,7 +8,7 @@ import { IsNull, Repository } from 'typeorm';
 import { ProductEntity, PurchaseEntity, PurchaseLineEntity, SeasonEntity, SupplierEntity } from '../../../entities/entities';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
-import { todayInIsrael } from '../../../Shared/Helpers/BusinessDate.helpers';
+import { nowMs } from '../../../Shared/Helpers/BusinessDate.helpers';
 
 @Injectable()
 export class PurchaseService {
@@ -34,7 +34,7 @@ export class PurchaseService {
         type: input.type,
         consignmentPercent: input.type === GoodsType.Consignment ? input.consignmentPercent : null,
         status: active ? PurchaseStatus.Active : PurchaseStatus.Draft,
-        activatedAt: active ? new Date() : null,
+        activatedAt: active ? nowMs() : null,
       } as PurchaseEntity);
       for (const line of input.lines)
         await tx.saveLine({
@@ -57,7 +57,7 @@ export class PurchaseService {
       p.seasonId = input.seasonId; p.supplierId = input.supplierId; p.type = input.type;
       p.consignmentPercent = input.type === GoodsType.Consignment ? input.consignmentPercent ?? null : null;
       p.status = input.status === PurchaseStatus.Draft ? PurchaseStatus.Draft : PurchaseStatus.Active;
-      p.activatedAt = p.status === PurchaseStatus.Active ? p.activatedAt ?? new Date() : null;
+      p.activatedAt = p.status === PurchaseStatus.Active ? p.activatedAt ?? nowMs() : null;
       await tx.replaceLines(p.id, input.lines.map((l) => ({ ...l, unitCost: p.type === GoodsType.Regular ? l.unitCost ?? null : null })));
       p.lines = undefined; // Do not resave the removed relation objects.
       await tx.savePurchase(p);
@@ -69,7 +69,7 @@ export class PurchaseService {
     await this.dal.transaction(async (tx) => {
       const p = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
       if (p.status !== PurchaseStatus.Draft || !p.lines?.length) throw new BadRequestException('אפשר להפעיל רק טיוטה עם שורות');
-      p.status = PurchaseStatus.Active; p.activatedAt = new Date(); await tx.savePurchase(p);
+      p.status = PurchaseStatus.Active; p.activatedAt = nowMs(); await tx.savePurchase(p);
     });
   }
   async addLine(id: number, input: PurchaseLineInput): Promise<void> {
@@ -103,20 +103,20 @@ export class PurchaseService {
       if (input.boxCount > remaining) throw new BadRequestException(line.arrivedBoxCount ? `נותרו ${remaining} קרטונים להגעה - אי אפשר לסמן שהגיעו יותר` : `הוזמנו ${line.boxCount} קרטונים - אי אפשר לסמן שהגיעו יותר`);
       if (input.boxCount !== remaining) throw new BadRequestException('יש לערוך את הכמות ברכישה לפני הקליטה. קולטים את מלוא הכמות הרשומה בלבד');
 
-      const arrivalDay = todayInIsrael();
+      const arrivalMs = nowMs();
       const receipt = await tx.saveReceipt({
         seasonId: purchase.seasonId,
         supplierId: purchase.supplierId,
         type: purchase.type,
         consignmentPercent: purchase.type === GoodsType.Consignment ? purchase.consignmentPercent ?? null : null,
         unitCost: purchase.type === GoodsType.Regular ? line.unitCost ?? null : null,
-        receivedAt: arrivalDay,
+        receivedAt: arrivalMs,
         purchaseId: purchase.id,
       });
       await tx.insertBoxes(buildArrivalBoxes(purchase.seasonId, line, receipt.id, input.boxCount));
       line.arrivedBoxCount += input.boxCount;
       line.status = line.arrivedBoxCount >= line.boxCount ? PurchaseLineStatus.Arrived : PurchaseLineStatus.Pending;
-      line.arrivedAt = arrivalDay;
+      line.arrivedAt = arrivalMs;
       await tx.saveLine(line);
       await this.fulfillIfResolved(purchase, tx);
       return { boxesCreated: input.boxCount };
@@ -174,7 +174,7 @@ export class PurchaseService {
       const line = this.requireLine(purchase, lineId);
       if (line.status !== PurchaseLineStatus.Pending) throw new BadRequestException('השורה כבר טופלה');
       // Part of the line already arrived: the user explicitly closes the rest. The line stays at the arrived quantity and the closure is recorded.
-      if (line.arrivedBoxCount > 0) line.remainderClosedAt = todayInIsrael();
+      if (line.arrivedBoxCount > 0) line.remainderClosedAt = nowMs();
       line.status = line.arrivedBoxCount > 0 ? PurchaseLineStatus.Arrived : PurchaseLineStatus.NotArriving;
       await tx.saveLine(line);
       await this.fulfillIfResolved(purchase, tx);
@@ -202,7 +202,7 @@ export class PurchaseService {
   private async fulfillIfResolved(purchase: PurchaseEntity, tx: PurchaseTx): Promise<void> {
     if (allLinesResolved(purchase.lines ?? [])) {
       purchase.status = PurchaseStatus.Fulfilled;
-      purchase.fulfilledAt = new Date();
+      purchase.fulfilledAt = nowMs();
     }
     await tx.savePurchase(purchase);
   }
@@ -216,4 +216,4 @@ export class PurchaseService {
       if (product.supplierId !== supplierId) throw new BadRequestException(`המוצר "${product.name}" שייך לספק אחר`);
     }
   }
-                               }
+          }

@@ -15,7 +15,7 @@ describe('SummaryPage', () => {
 
   it('לחיצה על כרטיס פותחת פופאפ עם הרשומות שמרכיבות את הסכום', async () => {
     const breakdown = {
-      sales: [{ id: 1, date: '2026-09-02', customerName: 'לקוח א', productName: 'אתרוג', supplierName: 'ספק', quantity: 10, unitPrice: 100, amount: 1000, consignmentPercent: null, owedAmount: 0 }],
+      sales: [{ id: 1, date: Date.parse('2026-09-02T00:00:00Z'), customerName: 'לקוח א', productName: 'אתרוג', supplierName: 'ספק', quantity: 10, unitPrice: 100, amount: 1000, consignmentPercent: null, owedAmount: 0 }],
       goods: [], spoilage: [], expenses: [],
     };
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => new Response(JSON.stringify(String(url).includes('breakdown') ? breakdown : { seasonId: 1, revenue: 1000, goodsCost: 0, consignmentOwed: 0, expenses: 0, profit: 1000, spoilageLoss: 0 }))) as unknown as typeof fetch;
@@ -39,7 +39,7 @@ describe('SummaryPage', () => {
   });
 });
   it('תשלומי העונה מוצגים בנפרד מהרווח עם פירוט צק עתידי', async () => {
-    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => new Response(JSON.stringify(String(url).includes('breakdown') ? { ...emptyBreakdown, payments: [{id:9, direction:'from_customer', partyName:'לקוח צק עתידי', customerName:'לקוח צק עתידי', amount:123, paidAt:'2026-11-16',method:'check',dueDate:'2099-01-01'}] } : { seasonId:1,revenue:0,goodsCost:0,consignmentOwed:0,expenses:0,profit:0,spoilageLoss:0,paymentsReceived:123,paymentsDelivered:45 }))) as unknown as typeof fetch;
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => new Response(JSON.stringify(String(url).includes('breakdown') ? { ...emptyBreakdown, payments: [{id:9, direction:'from_customer', partyName:'לקוח צק עתידי', customerName:'לקוח צק עתידי', amount:123, paidAt: Date.parse('2026-11-16T00:00:00Z'),method:'check',dueDate: Date.parse('2099-01-01T00:00:00Z')}] } : { seasonId:1,revenue:0,goodsCost:0,consignmentOwed:0,expenses:0,profit:0,spoilageLoss:0,paymentsReceived:123,paymentsDelivered:45 }))) as unknown as typeof fetch;
     render(<SummaryPage season={season}/>);
     fireEvent.click(await screen.findByText('תשלומים שהתקבלו'));
     expect(await screen.findByText('לקוח צק עתידי')).toBeTruthy();

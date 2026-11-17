@@ -112,17 +112,17 @@ d('ארכיון, מחיקה והערות מול PostgreSQL', () => {
   };
   it('payment attribution, pending checks and two same-year seasons reconcile without changing dates', async () => {
     const id = await createCustomer('season-account');
-    expect((await call('/payments', 'POST', { customerId: id, seasonId: 1, method: 'cash', amount: 100, paidAt: '2026-11-16' })).status).toBe(201);
-    expect((await call('/payments', 'POST', { customerId: id, seasonId: 2, method: 'check', amount: 40, paidAt: '2026-11-16', dueDate: '2026-12-01' })).status).toBe(201);
+    expect((await call('/payments', 'POST', { customerId: id, seasonId: 1, method: 'cash', amount: 100, paidAt: Date.parse('2026-11-16T00:00:00Z') })).status).toBe(201);
+    expect((await call('/payments', 'POST', { customerId: id, seasonId: 2, method: 'check', amount: 40, paidAt: Date.parse('2026-11-16T00:00:00Z'), dueDate: Date.parse('2026-12-01T00:00:00Z') })).status).toBe(201);
     const account = (await call(`/payments/customer/${id}/account`)).value;
     expect(account.balance).toBe(-100);
     expect(account.seasons).toEqual(expect.arrayContaining([expect.objectContaining({ seasonId: 1, balance: -100 }), expect.objectContaining({ seasonId: 2, balance: 0, pendingChecks: 40 })]));
     const pending = account.seasons.find((s: any) => s.seasonId === 2).payments[0];
-    expect(pending.paidAt).toBe('2026-11-16');
+    expect(pending.paidAt).toBe(Date.parse('2026-11-16T00:00:00Z'));
     await call(`/payments/${pending.id}/redeem`, 'PATCH');
     expect((await call(`/payments/customer/${id}/account`)).value.balance).toBe(-140);
-    expect((await call('/payments', 'POST', { customerId: id, method: 'cash', amount: 10, paidAt: '2026-11-16' })).status).toBe(400);
-    expect((await call('/payments', 'POST', { customerId: id, seasonId: 999999, method: 'cash', amount: 10, paidAt: '2026-11-16' })).status).toBe(404);
+    expect((await call('/payments', 'POST', { customerId: id, method: 'cash', amount: 10, paidAt: Date.parse('2026-11-16T00:00:00Z') })).status).toBe(400);
+    expect((await call('/payments', 'POST', { customerId: id, seasonId: 999999, method: 'cash', amount: 10, paidAt: Date.parse('2026-11-16T00:00:00Z') })).status).toBe(404);
   });
   it('supplier seasonal balances match the unchanged settlement formula, including consignment and prior-season payment', async () => {
     const customerId = await createCustomer('supplier-season-check');
@@ -130,7 +130,7 @@ d('ארכיון, מחיקה והערות מול PostgreSQL', () => {
     const box = stock.find((b: any) => b.goodsType === 'consignment' && b.supplierName === 'מטעי הגליל');
     expect(box).toBeTruthy();
     await call('/sales', 'POST', { seasonId: 1, customerId, mode: 'pre_order', status: 'active', lines: [{ boxId: box.boxId, overridePrice: 10 }] });
-    const payment = await call('/payments/supplier', 'POST', { supplierId: 2, seasonId: 2, amount: 30, paidAt: '2026-11-16' });
+    const payment = await call('/payments/supplier', 'POST', { supplierId: 2, seasonId: 2, amount: 30, paidAt: Date.parse('2026-11-16T00:00:00Z') });
     expect(payment.status).toBe(201);
     const old = (await call('/suppliers/settlements')).value;
     for (const id of [1, 2, 3, 4]) {

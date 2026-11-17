@@ -1,4 +1,4 @@
-import { useEntityForm, messageOf } from '@seasonal-manager/client-utils';
+import { useEntityForm, messageOf, dayInputToMs } from '@seasonal-manager/client-utils';
 import { useRef, useState } from 'react';
 import { ExpenseRow, validateExpenseInput, validateExpenseUpdate, validateGoodsCostUpdate } from '@seasonal-manager/shared-types';
 
@@ -27,7 +27,7 @@ export function useExpenseForm(seasonId: number, onCreated: () => void) {
 export function useExpenseEditForm(expense: ExpenseRow, onSaved: () => void) {
   return useEntityForm({
     initial: () => expenseToForm(expense),
-    validate: (values) => validateExpenseUpdate({ description: values.description.trim(), amount: values.amount.trim() === '' ? NaN : Number(values.amount), spentAt: values.spentAt }),
+    validate: (values) => validateExpenseUpdate({ description: values.description.trim(), amount: values.amount.trim() === '' ? NaN : Number(values.amount), spentAt: dayInputToMs(values.spentAt) }),
     save: (input) => updateExpense(expense.id, input),
     onSaved,
     reset: (current) => current,

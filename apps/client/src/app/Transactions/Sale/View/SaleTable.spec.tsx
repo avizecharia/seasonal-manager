@@ -6,7 +6,7 @@ import { SaleTable } from './SaleTable';
 const sale: SaleGroupRow = {
   id: 7,
   groupId: '7:on_spot:2026-09-21T10:00:00.000Z',
-  createdAt: '2026-09-21T10:00:00.000Z',
+  createdAt: Date.parse('2026-09-21T10:00:00.000Z'),
   customerName: 'דוד לוי',
   mode: SaleMode.OnSpot,
   status: 'active' as SaleGroupRow['status'],

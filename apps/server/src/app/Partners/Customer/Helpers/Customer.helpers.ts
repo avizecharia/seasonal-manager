@@ -22,7 +22,7 @@ export function toCustomerWithBalance(
     email: customer.email ?? undefined,
     type: customer.type ?? undefined,
     notes: customer.notes ?? null,
-    archivedAt: customer.archivedAt ? customer.archivedAt.toISOString() : null,
+    archivedAt: customer.archivedAt ?? null,
     balance: roundToAgorot(totalOf(salesTotals) - totalOf(paymentsTotals)),
     pendingChecks: roundToAgorot(totalOf(pendingChecksTotals)),
   };

@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi, describe, it, expect } from 'vitest';
 import { PurchasesPage } from './PurchasesPage';
 
-const season = { id: 1, categoryId: 1, year: 2026, name: 'עונת בדיקה', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
+const season = { id: 1, categoryId: 1, year: 2026, name: 'עונת בדיקה', startDate: Date.parse('2026-09-01T00:00:00Z'), endDate: Date.parse('2026-10-10T00:00:00Z'), active: true };
 
 it('shows the list first, opens a modal, closes it on save and announces success', async () => {
   let saved = false;

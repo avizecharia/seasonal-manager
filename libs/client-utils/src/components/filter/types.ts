@@ -7,7 +7,7 @@ export interface FilterOption {
 export type FilterField<T> =
   | { kind: 'text'; key: string; label: string; placeholder?: string; text: (row: T) => string }
   | { kind: 'select'; key: string; label: string; allLabel: string; options: FilterOption[] | ((rows: T[]) => FilterOption[]); value: (row: T) => string }
-  | { kind: 'date'; key: string; label: string; date: (row: T) => string };
+  | { kind: 'date'; key: string; label: string; date: (row: T) => number };
 
 /** Raw control values by key. Date fields use `<key>From` and `<key>To` (YYYY-MM-DD). */
 export type FilterValues = Record<string, string>;

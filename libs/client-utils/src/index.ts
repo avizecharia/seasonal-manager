@@ -12,7 +12,7 @@ export { MissingPrereq } from './components/MissingPrereq';
 export { DataTable } from './components/data-table/DataTable';
 export type { Column } from './components/data-table/types';
 export { ApiError, HttpStatusError, UNAUTHORIZED_EVENT, confirmGone, getJson, isNotFoundError, isUncertainOutcome, postJson, patchJson, patchBody, deleteJson, patch, post, remove } from './http/Http';
-export { formatDate } from './helpers/Date.helpers';
+export { dayInputToMs, formatDate, msToDayInput } from './helpers/Date.helpers';
 export { formatMoney } from './helpers/Money.helpers';
 export { useAsync } from './hooks/UseAsync';
 export { messageOf } from './helpers/Errors';

@@ -22,7 +22,7 @@ export function hasConflictingProductPrices(input: CreateSaleInput, boxesById: M
   return false;
 }
 
-export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, BoxEntity>, now: Date): Partial<SaleEntity>[] {
+export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, BoxEntity>, now: number): Partial<SaleEntity>[] {
   const transactionId = randomUUID();
   return input.lines.map((line) => ({
     transactionId,
@@ -49,9 +49,9 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
   const unitPrice = unitPriceOf(sale.box, sale.overridePrice ?? undefined);
   return {
     id: sale.id,
-    groupId: sale.transactionId ?? `${sale.customerId}:${sale.mode}:${sale.createdAt.toISOString()}`,
+    groupId: sale.transactionId ?? `${sale.customerId}:${sale.mode}:${sale.createdAt}`,
     revision: sale.revision,
-    createdAt: sale.createdAt.toISOString(),
+    createdAt: sale.createdAt,
     customerName: sale.customer.name,
     productName: sale.box.product.name,
     gradeLabel: sale.box.product.grade ? gradeLabel(sale.box.product.grade) : undefined,

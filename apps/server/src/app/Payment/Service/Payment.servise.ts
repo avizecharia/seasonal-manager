@@ -2,14 +2,14 @@ import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { CreatePaymentInput, PaymentMethod, CreateSupplierPaymentInput, DueCheck, PaymentRow, PartnerSeasonAccount } from '@seasonal-manager/shared-types';
 import { PaymentDal } from '../Dal/Payment.dal';
-import { toDueChecks, toPaymentRow, todayInIsrael } from '../Helpers/Payment.helpers';
+import { nowMs, toDueChecks, toPaymentRow, todayIsraelAnchor } from '../Helpers/Payment.helpers';
 
 @Injectable()
 export class PaymentService {
   constructor(private readonly dal: PaymentDal) {}
 
   async list(customerId?: number): Promise<PaymentRow[]> {
-    const today = todayInIsrael();
+    const today = todayIsraelAnchor();
     const payments = customerId ? await this.dal.findCustomerPayments(customerId) : await this.dal.findAllPayments();
     return payments.map((payment) => toPaymentRow(payment, today));
   }
@@ -25,13 +25,13 @@ export class PaymentService {
       const total = charges.filter((c) => c.seasonId === s.id).reduce((n, c) => n + c.amount, 0);
       const paid = mine.filter((p) => supplier || !p.dueDate || !!p.redeemedAt).reduce((n, p) => n + p.amount, 0);
       const pendingChecks = supplier ? 0 : mine.filter((p) => !!p.dueDate && !p.redeemedAt).reduce((n, p) => n + p.amount, 0);
-      return { seasonId: s.id, seasonName: s.name, charges: round(total), paid: round(paid), pendingChecks: round(pendingChecks), balance: round(total - paid), payments: mine.map((p) => toPaymentRow(p, todayInIsrael())) };
+      return { seasonId: s.id, seasonName: s.name, charges: round(total), paid: round(paid), pendingChecks: round(pendingChecks), balance: round(total - paid), payments: mine.map((p) => toPaymentRow(p, todayIsraelAnchor())) };
     }).filter((s) => s.charges !== 0 || s.payments.length > 0);
     return { balance: round(rows.reduce((n, s) => n + s.balance, 0)), seasons: rows };
   }
 
   async dueChecks(): Promise<DueCheck[]> {
-    return toDueChecks(await this.dal.findAllPayments(), todayInIsrael());
+    return toDueChecks(await this.dal.findAllPayments(), todayIsraelAnchor());
   }
 
   async createSupplierPayment(input: CreateSupplierPaymentInput): Promise<{ id: number }> {
@@ -45,7 +45,7 @@ export class PaymentService {
     const payment = ensureOwned(await this.dal.findAny(id), 'התשלום לא נמצא');
     if (payment.method !== PaymentMethod.Check || !payment.dueDate) throw new BadRequestException('רק צ׳ק דחוי אפשר לסמן כנפרע');
     if (payment.redeemedAt) throw new ConflictException('הצ׳ק כבר סומן כנפרע');
-    await this.dal.markRedeemed(id, todayInIsrael());
+    await this.dal.markRedeemed(id, nowMs());
   }
 
   async setNotes(id: number, notes: string | null): Promise<void> {
@@ -56,6 +56,6 @@ export class PaymentService {
   async create(input: CreatePaymentInput): Promise<PaymentRow> {
     ensureOwned(await this.dal.seasonExists(input.seasonId), 'העונה לא נמצאה');
     ensureOwned(await this.dal.customerExists(input.customerId), 'הלקוח לא נמצא');
-    return toPaymentRow(await this.dal.createFromCustomer(input), todayInIsrael());
+    return toPaymentRow(await this.dal.createFromCustomer(input), todayIsraelAnchor());
   }
-                                                                                                    }
+}

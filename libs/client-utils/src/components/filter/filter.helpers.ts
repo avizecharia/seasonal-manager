@@ -14,7 +14,8 @@ function matches<T>(row: T, field: FilterField<T>, values: FilterValues): boolea
   const from = values[`${field.key}From`] ?? '';
   const to = values[`${field.key}To`] ?? '';
   if (!from && !to) return true;
-  const day = field.date(row).slice(0, 10);
+  // UTC-day bucket of the stored epoch ms; matches the previous ISO-string slice behavior.
+  const day = new Date(field.date(row)).toISOString().slice(0, 10);
   return (!from || day >= from) && (!to || day <= to);
 }
 

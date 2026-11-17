@@ -1,4 +1,10 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
+
+/** Epoch milliseconds. node-pg returns bigint columns as strings, so read back as numbers. */
+const ms: ValueTransformer = {
+  to: (v?: number | null) => v,
+  from: (v?: string | null) => (v === null || v === undefined ? v : Number(v)),
+};
 
 /** Mirrors the app DB's app_user columns exactly (AddUsers1731700000000); ids are copied as-is by the migration script. */
 @Entity('app_user')
@@ -7,8 +13,8 @@ export class SecurityUserEntity {
   @Column({ unique: true }) email!: string;
   @Column() passwordHash!: string;
   @Column({ default: 0 }) failedAttempts!: number;
-  @Column({ type: 'timestamp', nullable: true }) lockedUntil?: Date | null;
-  @Column({ type: 'timestamp', default: () => 'now()' }) createdAt!: Date;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) lockedUntil?: number | null;
+  @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
 }
 
 /** Opaque revocable sessions. Only the sha256 of the token is stored; the raw token exists only in the user's cookie. */
@@ -17,9 +23,9 @@ export class AuthSessionEntity {
   @PrimaryGeneratedColumn() id!: number;
   @Index() @Column({ unique: true }) tokenHash!: string;
   @Index() @Column() userId!: number;
-  @Column({ type: 'timestamp', default: () => 'now()' }) createdAt!: Date;
-  @Column({ type: 'timestamp' }) expiresAt!: Date;
-  @Column({ type: 'timestamptz', nullable: true }) revokedAt?: Date | null;
+  @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
+  @Column({ type: 'bigint', transformer: ms }) expiresAt!: number;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) revokedAt?: number | null;
 }
 
 /** Operational flags readable by every running instance (e.g. freeze=true blocks signup/login during cutover). */
@@ -38,9 +44,9 @@ export class LegacyExchangeEntity {
   @Column({ unique: true }) legacyTokenHash!: string;
   @Column() userId!: number;
   @Column() sessionTokenHash!: string;
-  @Column({ type: 'timestamp', default: () => 'now()' }) exchangedAt!: Date;
+  @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) exchangedAt!: number;
   /** Set when the minted session was revoked (logout): the legacy token is dead from that moment. */
-  @Column({ type: 'timestamp', nullable: true }) closedAt?: Date | null;
+  @Column({ type: 'bigint', nullable: true, transformer: ms }) closedAt?: number | null;
 }
 
 export const ALL_SECURITY_ENTITIES = [SecurityUserEntity, AuthSessionEntity, AuthControlEntity, LegacyExchangeEntity];

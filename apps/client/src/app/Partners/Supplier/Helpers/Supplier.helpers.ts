@@ -1,4 +1,5 @@
 import { CreateSupplierInput, CreateSupplierPaymentInput, PaymentMethod, UpdateSupplierInput } from '@seasonal-manager/shared-types';
+import { dayInputToMs } from '@seasonal-manager/client-utils';
 import { todayIso } from '../../../Payment/Helpers/Payment.helpers';
 
 export interface SupplierPaymentFormState {
@@ -18,8 +19,8 @@ export const supplierPaymentToInput = ({ supplierId, seasonId, method, amount, p
   seasonId: Number(seasonId),
   method,
   amount: amount.trim() === '' ? NaN : Number(amount),
-  paidAt,
-  ...(method === PaymentMethod.Check && deferredCheck ? { dueDate } : {}),
+  paidAt: dayInputToMs(paidAt),
+  ...(method === PaymentMethod.Check && deferredCheck ? { dueDate: dayInputToMs(dueDate) } : {}),
 });
 
 export interface SupplierFormState {

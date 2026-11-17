@@ -54,11 +54,11 @@ export class SaleTx {
       where: { id: In(ids), userId: currentUserId() },
       relations: { customer: true, box: { product: true } }, order: { id: 'ASC' },
     });
-    const cancelledAt = new Date();
+    const cancelledAt = Date.now();
     await this.m.insert(CancelledOrderEntity, {
       userId: currentUserId(), transactionId: rows[0].transactionId,
       seasonId: rows[0].seasonId, customerId: rows[0].customerId, cancelledAt,
-      rows: snapshots.map((row) => ({ ...toSaleRow(row), status: OrderStatus.Cancelled, cancelledAt: cancelledAt.toISOString() })),
+      rows: snapshots.map((row) => ({ ...toSaleRow(row), status: OrderStatus.Cancelled, cancelledAt })),
       originalRecords: rows.map((row) => ({ ...row })),
     });
     await this.m.delete(SaleEntity, { id: In(ids), userId: currentUserId() });
@@ -135,4 +135,4 @@ export class SaleDal {
   transaction<T>(work: (tx: SaleTx) => Promise<T>): Promise<T> {
     return this.ds.transaction((m) => work(new SaleTx(m)));
   }
-                              }
+  }
