@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { AssistantAnswer, AssistantCallContext, AssistantEngine, AssistantHistoryItem, AssistantRefusal } from './Assistant.engine';
 import {
-  COMPOSE_SYSTEM_PROMPT, FALLBACK_PROVIDER, FALLBACK_TEXT, FETCH_FAILED_PROVIDER, FETCH_FAILED_TEXT, RESPONSE_FORMAT,
-  parseCompose, providerText, renderInventory, renderSummary, summaryFields,
+  CLARIFY_PRODUCT_PROVIDER, COMPOSE_SYSTEM_PROMPT, FALLBACK_PROVIDER, FALLBACK_TEXT, FETCH_FAILED_PROVIDER, FETCH_FAILED_TEXT, NEEDS_PRODUCT_PROVIDER, NO_PRODUCT_PROVIDER,
+  REFUSAL_OTHER, REFUSAL_OTHER_PROVIDER, REFUSAL_SUPPLIER_PRICE, REFUSAL_SUPPLIER_PRICE_PROVIDER, RESPONSE_FORMAT,
+  ComposeOutput, parseComposeDetailed, providerText, renderInventory, renderSummary, summaryFields,
 } from './Assistant.compose';
+import { clarifyMany, clarifyNeeds, isFromMessage, noProduct, productNames, resolveProduct } from './Assistant.product';
 import { CallCap, TokenLedger } from './Assistant.ledger';
 import { InventoryFetcher, SeasonSummaryFetcher, pickSummary, prepareInventory } from './Assistant.tools';
 
@@ -12,7 +14,7 @@ export const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 /** Output limit for one answer. For this model it also covers the hidden reasoning tokens. */
 export const MAX_COMPLETION_TOKENS = 700;
 /** The most prompt tokens one call may carry (system prompt, framing and history together). */
-export const PROMPT_TOKEN_CAP = 3_500;
+export const PROMPT_TOKEN_CAP = 4_800;
 /** A fake-test conversation holds at most this many turns (a turn is a user message and the answer). */
 export const QA_MAX_TURNS = 10;
 const REQUEST_TIMEOUT_MS = 9_000;
@@ -103,28 +105,59 @@ export class GroqAssistantEngine implements AssistantEngine {
       if (typeof content !== 'string' || !content.trim()) throw new Error('empty answer');
       return content;
     }
-    const out = parseCompose(content);
-    if (!out) {
-      this.log.warn('compose output rejected');
+    const parsed = parseComposeDetailed(content);
+    if ('reason' in parsed) {
+      // The reason is a code only: neither the model's text nor any value is logged.
+      this.log.warn(`compose output rejected reason=${parsed.reason}`);
+      return { text: FALLBACK_TEXT, providerText: FALLBACK_PROVIDER };
+    }
+    const out = (parsed as { out: ComposeOutput }).out;
+    if (out.intent === 'unsupported_supplier_price') {
+      this.log.log('compose ok intent=unsupported_supplier_price');
+      return { text: REFUSAL_SUPPLIER_PRICE, providerText: REFUSAL_SUPPLIER_PRICE_PROVIDER };
+    }
+    if (out.intent === 'unsupported_other') {
+      this.log.log('compose ok intent=unsupported_other');
+      return { text: REFUSAL_OTHER, providerText: REFUSAL_OTHER_PROVIDER };
+    }
+    if (out.intent === 'chat') {
+      this.log.log('compose ok intent=chat');
+      return { text: [out.lead, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out) };
+    }
+    const latest = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
+    if (out.intent === 'show_data' && out.productQuery && !isFromMessage(out.productQuery, latest)) {
+      this.log.warn('compose output rejected reason=query_not_in_latest_message');
       return { text: FALLBACK_TEXT, providerText: FALLBACK_PROVIDER };
     }
     const fields = summaryFields(out.refs);
     const blocks: string[] = [];
+    const markers: string[] = [];
     let failed = false;
     if (fields.length > 0) {
       let values = null;
       try { const s = await this.summary!(ctx.userId, cfg.qaSeasonId as number); values = s ? pickSummary(s) : null; } catch { values = null; }
       if (values) blocks.push(renderSummary(values, fields)); else failed = true;
     }
-    if (!failed && out.refs.includes('inventory.table')) {
-      let view = null;
-      try { const rows = await this.inventory!(ctx.userId, cfg.qaSeasonId as number); view = rows ? prepareInventory(rows) : null; } catch { view = null; }
-      if (view) blocks.push(renderInventory(view)); else failed = true;
+    if (!failed && (out.intent === 'needs_product' || out.refs.includes('inventory.table'))) {
+      let rows = null;
+      try { rows = await this.inventory!(ctx.userId, cfg.qaSeasonId as number); } catch { rows = null; }
+      if (!rows) failed = true;
+      else if (out.intent === 'needs_product') {
+        blocks.push(clarifyNeeds(productNames(rows)));
+        markers.push(NEEDS_PRODUCT_PROVIDER);
+      } else {
+        // The server resolves the user's own words (the validated query, else the latest message) against the user's own products.
+        const res = resolveProduct(rows, out.productQuery || latest);
+        if (res.kind === 'one') blocks.push(renderInventory(prepareInventory(res.rows), res.name));
+        else if (res.kind === 'many') { blocks.push(clarifyMany(res.names)); markers.push(CLARIFY_PRODUCT_PROVIDER); }
+        else if (out.productQuery) { blocks.push(noProduct(out.productQuery)); markers.push(NO_PRODUCT_PROVIDER); }
+        else blocks.push(renderInventory(prepareInventory(rows)));
+      }
     }
-    this.log.log(`compose ok refs=${out.refs.length} ${failed ? 'fetch_failed' : 'rendered'}`);
+    this.log.log(`compose ok intent=${out.intent} refs=${out.refs.length} ${failed ? 'fetch_failed' : 'rendered'}`);
     // If a fetch fails the model's own wording is dropped too, so no sentence is left promising data that is not there.
     if (failed) return { text: FETCH_FAILED_TEXT, providerText: FETCH_FAILED_PROVIDER };
-    return { text: [out.lead, ...blocks, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out) };
+    return { text: [out.lead, ...blocks, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out, markers) };
   }
 
   /** One provider call: reserve first (the call cap is checked in the same locked step), settle to the real usage. Returns the model's content. */
