@@ -110,4 +110,4 @@ export function useConfirmedAction<Preview, Result>(args: {
   };
 
   return { busy, error, freshPreview, confirm, reset };
-  }
+}
