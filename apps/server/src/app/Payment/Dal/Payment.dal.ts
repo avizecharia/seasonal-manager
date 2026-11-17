@@ -81,7 +81,7 @@ export class PaymentDal {
     return this.payments.findOneBy({ id, userId: currentUserId(), direction: PaymentDirection.FromCustomer });
   }
 
-  markRedeemed(id: number, redeemedAt: string) {
+  markRedeemed(id: number, redeemedAt: number) {
     return this.payments.update({ id, userId: currentUserId() }, { redeemedAt });
   }
 
@@ -91,4 +91,4 @@ export class PaymentDal {
     );
     return this.payments.findOneOrFail({ where: { id: saved.id }, relations: { season: true, customer: true } });
   }
-}
+      }
