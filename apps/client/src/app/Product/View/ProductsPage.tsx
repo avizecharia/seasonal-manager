@@ -69,4 +69,4 @@ export function ProductsPage({ season }: { season: Season }) {
       )}
     </section>
   );
-                                               }
+      }
