@@ -1,10 +1,11 @@
+import { OrdersPage } from '../../Transactions/Sale/View/OrdersPage';
 import { ProductsPage } from '../../Product/View/ProductsPage';
 import { SuppliersPage } from '../../Partners/Supplier/View/SuppliersPage';
 import { CustomersPage } from '../../Partners/Customer/View/CustomersPage';
 import { MemoryRouter } from 'react-router-dom';
 import { PurchaseList } from '../../Transactions/Purchase/View/PurchaseList';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { EntityDetailsFlow, NoticeHost } from '@seasonal-manager/client-utils';
+import { ApiError, EntityDetailsFlow, NoticeHost } from '@seasonal-manager/client-utils';
 import { NotesSection } from '@seasonal-manager/client-utils';
 import { ProductDetails } from '../../Product/View/ProductDetails';
 import { CustomerDetails } from '../../Partners/Customer/View/CustomerDetails';
@@ -211,3 +212,133 @@ for (const archiveResult of [true, false])
             await waitFor(() => expect(screen.queryByText('QA archive', { exact: true })).toBeNull());
             expect(listReads).toBeGreaterThan(1);
         });
+
+describe('delete lifecycle under connection drops', () => {
+    const setup = () => {
+        const preview = vi.fn(async () => ({ action: 'delete', info: ['x'] } as never));
+        const confirm = vi.fn(async () => ({ archived: false } as never));
+        const onDone = vi.fn();
+        render(<><NoticeHost /><EntityDetailsFlow title="record" onClose={() => { }} view={<div>record</div>} deleteFlow={{ entityName: 'record', preview, confirm, onDone }} /></>);
+        return { preview, confirm, onDone };
+    };
+    const openConfirm = async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+        return screen.findByRole('button', { name: 'אישור מחיקה' });
+    };
+    it('connection drop shows no false success and a checked retry: probe finds it deleted, delete never re-sent', async () => {
+        const { preview, confirm, onDone } = setup();
+        confirm.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        const button = await openConfirm();
+        fireEvent.click(button);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('החיבור נותק'));
+        expect(onDone).not.toHaveBeenCalled();
+        preview.mockRejectedValueOnce(new ApiError('לא נמצא', [], 404));
+        fireEvent.click(button);
+        await waitFor(() => expect(onDone).toHaveBeenCalledWith({ archived: false }));
+        expect(confirm).toHaveBeenCalledTimes(1);
+    });
+    it('connection drop then retry: probe finds the record, delete is NOT re-sent until a fresh explicit confirmation of the current preview', async () => {
+        const { preview, confirm, onDone } = setup();
+        confirm.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({ archived: true } as never);
+        const button = await openConfirm();
+        fireEvent.click(button);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('החיבור נותק'));
+        fireEvent.click(button);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('עדיין קיימת'));
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(onDone).not.toHaveBeenCalled();
+        expect(preview).toHaveBeenCalledTimes(2);
+        fireEvent.click(button);
+        await waitFor(() => expect(onDone).toHaveBeenCalledWith({ archived: true }));
+        expect(confirm).toHaveBeenCalledTimes(2);
+    });
+    it('a 404 on confirm means the record is no longer available: recovered without claiming who removed it', async () => {
+        const { confirm, onDone } = setup();
+        confirm.mockRejectedValueOnce(new ApiError('הלקוח לא נמצא', [], 404));
+        fireEvent.click(await openConfirm());
+        await waitFor(() => expect(onDone).toHaveBeenCalledWith({ archived: false }));
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+    it('a proxy 502 after a possible commit is uncertain, not a definitive failure: retry checks status first', async () => {
+        const { preview, confirm, onDone } = setup();
+        confirm.mockRejectedValueOnce(new ApiError('שגיאה בשמירה', [], 502));
+        const button = await openConfirm();
+        fireEvent.click(button);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('החיבור נותק'));
+        expect(onDone).not.toHaveBeenCalled();
+        preview.mockRejectedValueOnce(new ApiError('לא נמצא', [], 404));
+        fireEvent.click(button);
+        await waitFor(() => expect(onDone).toHaveBeenCalledWith({ archived: false }));
+        expect(confirm).toHaveBeenCalledTimes(1);
+    });
+    it('still offline on the retry check: status stays unknown, nothing is re-sent', async () => {
+        const { preview, confirm, onDone } = setup();
+        confirm.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        const button = await openConfirm();
+        fireEvent.click(button);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('החיבור נותק'));
+        preview.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        fireEvent.click(button);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('החיבור עדיין לא חזר'));
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(onDone).not.toHaveBeenCalled();
+    });
+    it('order cancel under a connection drop: no false success, probe decides, local status update', async () => {
+        const row = { id: 5, groupId: 'g1', createdAt: '2026-11-17T00:00:00', customerName: 'דוד', productName: 'עגבניה', mode: 'preorder', status: 'active', pickedUp: false, quantity: 2, unitPrice: 10, lineTotal: 20 };
+        let deletes = 0;
+        globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+            if (init?.method === 'DELETE') { deletes++; if (deletes === 1) throw new TypeError('Failed to fetch'); return new Response(null, { status: 204 }); }
+            if (String(url).includes('/api/sales')) return new Response(JSON.stringify([deletes >= 2 ? { ...row, status: 'cancelled', cancelledAt: '2026-11-17T01:00:00' } : row]));
+            return new Response('{}');
+        }) as typeof fetch;
+        render(<MemoryRouter><NoticeHost /><OrdersPage season={{ id: 1, name: 'QA' } as never} /></MemoryRouter>);
+        fireEvent.click(await screen.findByRole('button', { name: 'בטל הזמנה' }));
+        const confirmButton = await screen.findByRole('button', { name: 'אישור ביטול' });
+        fireEvent.click(confirmButton);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('החיבור נותק באמצע הביטול'));
+        expect(screen.queryByText('מבוטלות')).toBeNull();
+        fireEvent.click(confirmButton);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('ההזמנה עדיין פעילה'));
+        expect(deletes).toBe(1);
+        fireEvent.click(confirmButton);
+        await waitFor(() => expect(screen.getByText('מבוטלות')).toBeTruthy());
+        expect(deletes).toBe(2);
+    });
+    it('order cancel recovered when the probe shows it already cancelled: delete never re-sent', async () => {
+        const row = { id: 5, groupId: 'g1', createdAt: '2026-11-17T00:00:00', customerName: 'דוד', productName: 'עגבניה', mode: 'preorder', status: 'active', pickedUp: false, quantity: 2, unitPrice: 10, lineTotal: 20 };
+        let deletes = 0;
+        let reads = 0;
+        globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+            if (init?.method === 'DELETE') { deletes++; throw new TypeError('Failed to fetch'); }
+            if (String(url).includes('/api/sales')) { reads++; return new Response(JSON.stringify([reads > 1 ? { ...row, status: 'cancelled', cancelledAt: '2026-11-17T01:00:00' } : row])); }
+            return new Response('{}');
+        }) as typeof fetch;
+        render(<MemoryRouter><NoticeHost /><OrdersPage season={{ id: 1, name: 'QA' } as never} /></MemoryRouter>);
+        fireEvent.click(await screen.findByRole('button', { name: 'בטל הזמנה' }));
+        const confirmButton = await screen.findByRole('button', { name: 'אישור ביטול' });
+        fireEvent.click(confirmButton);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('החיבור נותק באמצע הביטול'));
+        fireEvent.click(confirmButton);
+        await waitFor(() => expect(screen.getByText('מבוטלות')).toBeTruthy());
+        expect(deletes).toBe(1);
+    });
+    it('customer row is removed locally after a confirmed delete even when the list reload fails', async () => {
+        let listReads = 0;
+        const row = { id: 1, name: 'QA offline', balance: 0 };
+        globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+            const path = String(url);
+            if (init?.method === 'DELETE') return new Response(JSON.stringify({ archived: false }));
+            if (path.includes('delete-preview')) return new Response(JSON.stringify({ action: 'delete', info: ['x'] }));
+            if (path.includes('account')) return new Response(JSON.stringify({ balance: 0, ordersTotal: 0, paid: 0, season: { waitingDeliveryTotal: 0, deliveredTotal: 0, total: 0 }, seasons: [] }));
+            listReads++;
+            if (listReads > 1) return new Response('x', { status: 500 });
+            return new Response(JSON.stringify([row]));
+        }) as typeof fetch;
+        render(<MemoryRouter><CustomersPage season={{ id: 1, name: 'QA' } as never} /></MemoryRouter>);
+        fireEvent.click((await screen.findAllByRole('button', { name: 'פרטים ועריכה' }))[0]);
+        fireEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'אישור מחיקה' }));
+        await waitFor(() => expect(screen.queryByText('QA offline', { exact: true })).toBeNull());
+        expect(await screen.findByText(/הרשימה לא התרעננה/)).toBeTruthy();
+    });
+});

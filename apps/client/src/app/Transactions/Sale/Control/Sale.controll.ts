@@ -5,7 +5,7 @@ import { OrderEditData, CreatedSale, OrderStatus, SaleMode, Season, validateSale
 import { fetchCustomers } from '../../../Partners/Customer/Service/Customer.servise';
 import { fetchInventory } from '../../../Inventory/Service/Inventory.servise';
 
-import { useAsync } from '@seasonal-manager/client-utils';
+import { useAsync, useReloadable } from '@seasonal-manager/client-utils';
 import { SaleLineState, emptySaleLine, groupInventory, quantityErrors, saleFormToInput, saleTotal } from '../Helpers/Sale.helpers';
 import { getJson, patchBody } from '@seasonal-manager/client-utils';
 import { activateOrder, cancelOrder, createSale, fetchOrderGroups, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../Service/Sale.servise';
@@ -67,18 +67,13 @@ export const useSales = (seasonId: number) => useAsync(() => fetchSales(seasonId
 export const useSaleGroups = (seasonId: number) => useAsync(() => fetchSaleGroups(seasonId), [seasonId]);
 
 export function useOrders(seasonId: number) {
-  const [reloadKey, setReloadKey] = useState(0);
-  const { data, error } = useAsync(() => fetchOrderGroups(seasonId), [seasonId, reloadKey]);
+  const { data, error, refreshError, reload, update, runAndReload } = useReloadable(() => fetchOrderGroups(seasonId), [seasonId]);
 
   // Errors propagate to the shared action lifecycle (ActionButton), which shows them and never reports false success.
-  async function runAndReload(action: () => Promise<void>) {
-    await action();
-    setReloadKey((k) => k + 1);
-  }
-
   return {
-    orders: data, error,
-    reload: () => setReloadKey((k) => k + 1),
+    orders: data, error, refreshError,
+    reload,
+    update,
     markPickedUp: (saleId: number) => runAndReload(() => markOrderPickedUp(saleId)),
     activate: (saleId: number) => runAndReload(() => activateOrder(saleId)),
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),

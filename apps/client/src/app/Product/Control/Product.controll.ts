@@ -9,8 +9,8 @@ import { editFormToInput, emptyProductForm, productFormToInput, productToEditFor
 import { createProduct, fetchProducts, updateProduct, fetchProductBuyers } from '../Service/Product.servise';
 
 export function useProducts(seasonId: number, includeArchived = false) {
-  const { data, error, reload } = useReloadable(() => fetchProducts(seasonId, undefined, includeArchived), [seasonId, includeArchived]);
-  return { products: data, error, reload };
+  const { data, error, refreshError, reload, update } = useReloadable(() => fetchProducts(seasonId, undefined, includeArchived), [seasonId, includeArchived]);
+  return { products: data, error, refreshError, reload, update };
 }
 
 export function useProductEditForm(product: Product, onSaved: () => void) {
@@ -45,5 +45,4 @@ export function useProductBuyers(seasonId: number) {
   );
   return { buyers: data, error, open: setProductId, close: () => setProductId(null), isOpen: productId !== null };
 }
-
 

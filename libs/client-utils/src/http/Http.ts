@@ -5,22 +5,52 @@ function notifyIfUnauthorized(res: Response) {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, readonly errors: string[] = []) {
+  constructor(message: string, readonly errors: string[] = [], readonly status?: number) {
     super(message);
   }
 }
 
+/** Read failure carrying the HTTP status, so callers can react to a specific one (e.g. 404 = record is gone). */
+export class HttpStatusError extends Error {
+  constructor(readonly status: number) {
+    super(String(status));
+  }
+}
+
+/** True when a request failed because the record no longer exists (deleted, or never visible to this user). */
+export const isNotFoundError = (error: unknown): boolean =>
+  (error instanceof HttpStatusError && error.status === 404) || (error instanceof ApiError && error.status === 404);
+
+/**
+ * True when no usable server verdict arrived, so on a mutation the outcome is UNKNOWN and the record's
+ * status must be checked before any retry: a connection drop (fetch TypeError), an abort/timeout,
+ * an unreadable response body after a possible commit, or a proxy 502/503/504 (the upstream may have
+ * committed even though the proxy reported failure). Never a server "no" - a 4xx is a definitive answer.
+ */
+export const isUncertainOutcome = (error: unknown): boolean =>
+  error instanceof TypeError ||
+  error instanceof SyntaxError ||
+  (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'AbortError') ||
+  (error instanceof ApiError && (error.status === 502 || error.status === 503 || error.status === 504));
+
+/**
+ * A panel's 404 does not by itself prove its record was deleted (the failing endpoint may 404 for a related
+ * record, e.g. a missing season). Probe the record's own endpoint: true only when the record itself is gone.
+ */
+export const confirmGone = (probe: () => Promise<unknown>): Promise<boolean> =>
+  probe().then(() => false).catch((error) => isNotFoundError(error));
+
 export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   notifyIfUnauthorized(res);
-  if (!res.ok) throw new Error(String(res.status));
+  if (!res.ok) throw new HttpStatusError(res.status);
   return res.json();
 }
 
 async function throwApiError(res: Response): Promise<never> {
   notifyIfUnauthorized(res);
   const data = await res.json().catch(() => ({}));
-  throw new ApiError(data.message ?? 'שגיאה בשמירה', Array.isArray(data.errors) ? data.errors : []);
+  throw new ApiError(data.message ?? 'שגיאה בשמירה', Array.isArray(data.errors) ? data.errors : [], res.status);
 }
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {

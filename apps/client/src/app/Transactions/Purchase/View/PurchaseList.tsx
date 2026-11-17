@@ -5,7 +5,7 @@ import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { Column, DataTable, ConfirmDialog, EntityDetailsFlow, messageOf } from '@seasonal-manager/client-utils';
+import { Column, DataTable, ConfirmDialog, EntityDetailsFlow, HttpStatusError, messageOf } from '@seasonal-manager/client-utils';
 import { purchaseCostLabel } from '../Helpers/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
 import { usePurchases } from '../Control/Purchase.controll';
@@ -13,7 +13,7 @@ import { PURCHASE_DOC_PATH } from '../Route/Purchase.route';
 import { Link } from 'react-router-dom';
 import { Product } from '@seasonal-manager/shared-types';
 import { fetchProducts } from '../../../Product/Service/Product.servise';
-import { savePurchaseNotes } from '../Service/Purchase.servise';
+import { fetchPurchaseRecords, removePurchase, savePurchaseNotes } from '../Service/Purchase.servise';
 
 /** Status text for a purchase line. A partly arrived line says what is still waiting. The rest is called "won't arrive" only when the user explicitly closed it; older partial rows never recorded that. */
 export function lineStatusText(l: PurchaseLineRecord): string {
@@ -129,7 +129,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
 }
 
 export function PurchaseList({ seasonId, actions, season }: { seasonId: number; actions: ReturnType<typeof usePurchases>; season?: Season }) {
-  const { purchases, error, reload } = actions;
+  const { purchases, error, refreshError, reload } = actions;
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   // One activation at a time: a second tap while the request runs is ignored (it would only come back as a misleading "draft only" error).
@@ -152,7 +152,7 @@ export function PurchaseList({ seasonId, actions, season }: { seasonId: number; 
   const [productsState, setProductsState] = useState<'loading' | 'ready' | 'error'>('ready');
   const loadToken = useRef(0);
 
-  if (error) return <div className="status error">{error}</div>;
+  if (error && !purchases) return <div className="status error" role="alert">שגיאה בטעינת הרכישות <button type="button" className="secondary" onClick={reload}>נסה שוב</button></div>;
   if (!purchases) return <div className="status">טוען...</div>;
 
   const open = purchases.find((p) => p.id === expandedId) ?? null;
@@ -181,6 +181,7 @@ export function PurchaseList({ seasonId, actions, season }: { seasonId: number; 
   return (
     <>
       {message && !open && <div className="notice" role="status">{message}</div>}
+      {refreshError && <div className="notice" role="status">הרשימה לא התרעננה - מוצגים הנתונים האחרונים <button type="button" className="link" onClick={reload}>נסה שוב</button></div>}
       <DataTable rows={purchases} rowKey={(p) => p.id} emptyText="אין רכישות בעונה הזו" onRowClick={toggle} columns={[
         {key:'supplier',header:'ספק',primary:true,render:(p)=>p.supplierName},
         {key:'type',header:'סוג',render:(p)=>p.type===GoodsType.Regular?'קנייה רגילה':'קונסיגנציה'},
@@ -214,8 +215,14 @@ export function PurchaseList({ seasonId, actions, season }: { seasonId: number; 
           deleteFlow={{
             entityName: `הרכישה מ"${open.supplierName}"`,
             preview: async () => ({ action: 'delete', info: ['הרכישה ושורותיה יימחקו לצמיתות.', 'רכישה שיש בה סחורה שסומנה כמגיעה לא תימחק. יש לבטל קודם את ההגעה בכל שורה.'] } as never),
-            confirm: async () => { await actions.removePurchase(open.id); return { archived: false } as never; },
-            onDone: close,
+            // Static preview cannot 404, so after a dropped connection the probe checks the record itself.
+            probe: async () => {
+              const rows = await fetchPurchaseRecords(seasonId);
+              if (!rows.some((r) => r.id === open.id)) throw new HttpStatusError(404);
+            },
+            confirm: async () => { await removePurchase(open.id); return { archived: false } as never; },
+            // The confirmed removal is local at once - it does not depend on the background reload succeeding.
+            onDone: () => { close(); actions.update((list) => list?.filter((p) => p.id !== open.id) ?? list); reload(); },
           }}
           notes={{ value: open.notes, save: (notes) => savePurchaseNotes(open.id, notes), onSaved: reload }}
           actions={
