@@ -1,6 +1,9 @@
 import { ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
+const closeIconProps = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+export const CloseIcon = () => <svg {...closeIconProps}><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>;
+
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
@@ -12,7 +15,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <div className="modal" role="dialog" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button type="button" className="link" onClick={onClose}>סגור</button>
+          <button type="button" className="modal-close" onClick={onClose} aria-label="סגור" title="סגור"><CloseIcon /></button>
         </div>
         {children}
       </div>
@@ -45,3 +48,4 @@ export function LoadingModal({ title, onClose, loading, error, onRetry, children
     </Modal>
   );
 }
+
