@@ -119,6 +119,21 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
     const out = await ask(e, ['כמה תפוחים יש?']);
     expect(out.text).toBe('יותר ממוצר אחד מתאים: תפוח (א), תפוח גולדן. לאיזה מהם התכוונת?');
   });
+  it('הפניה עמומה אחרי תשובה של רווח ומוצר: needs_product עם שדות מיותרים תקינים מקבל שאלה בלי נתונים', async () => {
+    for (const p of [part('needs_product', ['inventory.table'], '', '', 'last_shown'), part('needs_product', ['inventory.table'])]) {
+      const { e } = engineFor(parts(p));
+      const out = await ask(e, ['הרווח ומלאי תפוחים', 'סיכום [summary.profit] [inventory.table]', 'וכמה נשאר ממנו?']);
+      expect(out.text).toContain('לאיזה מוצר התכוונת');
+      expect(out.text).not.toContain('פיזי');
+      expect(out.providerText).not.toContain('focus');
+    }
+  });
+  it('needs_product מבקש הבהרה גם כשיש מיקוד תקין, ולא בוחר מוצר', async () => {
+    const { e } = engineFor(parts(part('needs_product', ['inventory.table'])));
+    const out = await ask(e, ['x', 'תפוח (א) [focus:1]', 'וכמה נשאר ממנו?']);
+    expect(out.text).toContain('לאיזה מוצר התכוונת');
+    expect(out.text).not.toContain('פיזי');
+  });
   it('הפניה למוצר בלי שם (needs_product): שואל לאיזה מוצר, ולא מציג את כל המלאי', async () => {
     const { e } = engineFor({ lead: 'כמה 5', parts: [part('needs_product', [], 'ממנו')], tail: '' });
     const out = await ask(e, ['כמה יש ממנו?']);
