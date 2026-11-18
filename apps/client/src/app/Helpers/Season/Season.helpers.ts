@@ -33,6 +33,6 @@ export function newSeasonErrors(form: NewSeasonForm): string[] {
   if (form.category.trim().length < 2) errors.push('שם הקטגוריה חייב להכיל לפחות 2 תווים');
   if (!/^\d{4}$/.test(form.year)) errors.push('שנה חייבת להיות 4 ספרות');
   if (!form.startDate || !form.endDate) errors.push('יש למלא תאריך התחלה וסיום');
-  else if (form.endDate < form.startDate) errors.push('תאריך הסיום חייב להיות אחרי ההתחלה');
+  else if (form.endDate < form.startDate) errors.push('תאריך ההתחלה לא יכול להיות מאוחר מתאריך הסיום');
   return errors;
 }

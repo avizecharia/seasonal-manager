@@ -317,7 +317,7 @@ export const createSeasonSchema = Joi.object({
   year: Joi.number().integer().min(2000).max(2100).required(),
   startDate: epochMs().required(),
   endDate: epochMs().required(),
-}).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך הסיום חייב להיות אחרי ההתחלה' });
+}).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך ההתחלה לא יכול להיות מאוחר מתאריך הסיום' });
 
 
 
