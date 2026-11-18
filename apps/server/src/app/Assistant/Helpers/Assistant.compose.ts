@@ -132,7 +132,17 @@ export function parseComposeDetailed(content: unknown): ComposeParse {
       if (src !== 'none' && !refs.includes('inventory.table')) return no('source_without_inventory');
       if (src === 'message' && !q) return no('message_source_without_query');
       if (src !== 'message' && q) return no('query_without_message_source');
-    } else if (refs.length > 0 || q || src !== 'none') return no('refs_with_non_data_kind');
+    } else if (kind === 'needs_product') {
+      // "A product was meant but not named". The server only asks which product, so extra product fields are never used. Refs are tolerated only
+      // when empty or exactly the inventory table (anything else, such as a summary figure, could be a real data request and stays rejected).
+      if (refs.length > 1 || (refs.length === 1 && refs[0] !== 'inventory.table')) return no('needs_product_with_other_refs');
+      out.push({ kind: 'needs_product', refs: [], productQuery: '', source: 'none' });
+      continue;
+    } else {
+      if (refs.length > 0) return no('non_data_kind_refs');
+      if (q) return no('non_data_kind_query');
+      if (src !== 'none') return no('non_data_kind_source');
+    }
     out.push({ kind: kind as PartKind, refs: refs as Ref[], productQuery: q, source: src as ProductSource });
   }
   // The model's free text is used only when every part is data (or there are no parts); with an unsupported part the server writes the whole answer.
