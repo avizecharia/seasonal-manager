@@ -17,9 +17,9 @@ export class SecurityUserEntity {
   @Column({ type: 'bigint', nullable: true, transformer: ms }) lockedUntil?: number | null;
   @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
   /** Only admins may create further users. Elevated by migration/ops, never through the request body. */
-  @Column({ default: 'user' }) role!: UserRole;
+  @Column({ type: 'varchar', default: 'user' }) role!: UserRole;
   /** Admin-created users must replace the temporary password before any other API call. */
-  @Column({ default: false }) mustChangePassword!: boolean;
+  @Column({ type: 'boolean', default: false }) mustChangePassword!: boolean;
 }
 
 /** Opaque revocable sessions. Only the sha256 of the token is stored; the raw token exists only in the user's cookie. */
