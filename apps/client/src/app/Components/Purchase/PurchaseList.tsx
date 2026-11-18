@@ -5,7 +5,7 @@ import {
   GoodsType, PurchaseLineRecord, PurchaseLineStatus, PurchaseRecord, PurchaseStatus,
   PURCHASE_LINE_STATUS_LABELS, PURCHASE_STATUS_LABELS,
 } from '@seasonal-manager/shared-types';
-import { Column, DataTable, ConfirmDialog, EntityDetailsFlow, HttpStatusError, messageOf } from '@seasonal-manager/client-utils';
+import { Column, DataTable, ConfirmDialog, EntityDetailsFlow, HttpStatusError, messageOf, useReadOnly } from '@seasonal-manager/client-utils';
 import { purchaseCostLabel } from '../../Helpers/Purchase/Purchase.helpers';
 import { ApiError } from '@seasonal-manager/client-utils';
 import { usePurchases } from '../../Hooks/Purchase/Purchase.controll';
@@ -81,6 +81,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
     }
   };
 
+  const readOnly = useReadOnly();
   const arrive = (l: PurchaseLineRecord) =>
     run(() => actions.arriveLine(purchase.id, l.id, l.boxCount - l.arrivedBoxCount, purchase.revision ?? 0),
       (r) => `נוספו ${(r as { boxesCreated: number }).boxesCreated} קרטונים למלאי`);
@@ -94,7 +95,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
               <div className="line-title">{l.productName}{l.gradeLabel ? ` ${l.gradeLabel}` : ''}</div>
               <div className="line-meta">{`${l.boxCount} קרטונים · ${l.itemsPerBox} יחידות בקרטון`}{regular && l.unitCost != null ? ` · ₪${l.unitCost} ליחידה` : ''}</div>
               <div className="line-status">{lineStatusText(l)}</div>
-              <div className="line-actions-row">
+              <div className="line-actions-row" hidden={readOnly}>
                   {(l.status === PurchaseLineStatus.Arrived || l.arrivedBoxCount > 0) && (
                     <button type="button" className="link" onClick={() => { setUndoError(''); setUndoing(l); }}>בטל הגעה</button>
                   )}
