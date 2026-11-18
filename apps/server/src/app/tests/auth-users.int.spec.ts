@@ -7,7 +7,7 @@ import { buildDataSourceOptions } from '../database/data-source';
 import { AuthController } from '../Auth/Control/Auth.controll';
 import { AuthDal } from '../Auth/Dal/Auth.dal';
 import { AuthMiddleware } from '../Auth/Helpers/Auth.middleware';
-import { hashPassword, signSession } from '../Auth/Helpers/Auth.helpers';
+import { hashPassword, resetAuthModeCache, signSession } from '../Auth/Helpers/Auth.helpers';
 import { AuthService } from '../Auth/Service/Auth.servise';
 import { ALL_ENTITIES, UserEntity } from '../entities/entities';
 
@@ -118,5 +118,47 @@ d('ניהול משתמשים וסיסמאות מול PostgreSQL', () => {
     const newLogin = await post('/auth/login', { email: 'user@test.local', password: 'betterpass1' });
     expect(newLogin.status).toBe(200);
     expect(((await newLogin.json()) as { mustChangePassword: boolean }).mustChangePassword).toBe(false);
+  });
+
+  it('סשן מת ב-remote: הכניסה נשארת פתוחה, נתיב סגור מנקה את העוגייה המתה', async () => {
+    const ds = app.get(DataSource);
+    const prevUrl = process.env['SECURITY_API_URL'];
+    const prevKey = process.env['SECURITY_INTERNAL_KEY'];
+    const fakeSecurity = (u: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(u);
+      if (path.includes('/api/internal/introspect')) return Promise.resolve(new Response('{}', { status: 401 }));
+      if (path.includes('/api/auth/login')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ user: { id: userId, email: 'user@test.local', role: 'user', mustChangePassword: false }, token: 'opaque-session-token' }), { status: 200, headers: { 'content-type': 'application/json' } }),
+        );
+      }
+      return realFetch(u, init);
+    };
+    const dead = { cookie: 'sid=dead-token-value' };
+    try {
+      await ds.query(`INSERT INTO "auth_control" ("key", "value") VALUES ('mode', 'remote') ON CONFLICT ("key") DO UPDATE SET "value" = 'remote'`);
+      process.env['SECURITY_API_URL'] = 'https://security.test';
+      process.env['SECURITY_INTERNAL_KEY'] = 'test-key';
+      resetAuthModeCache();
+      globalThis.fetch = fakeSecurity as typeof fetch;
+
+      // Public path: a dead cookie must not block re-login; the fresh session cookie wins.
+      const loginRes = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', ...dead }, body: JSON.stringify({ email: 'user@test.local', password: 'userpass12' }) });
+      expect(loginRes.status).toBe(200);
+      const loginCookie = loginRes.headers.get('set-cookie') ?? '';
+      expect(loginCookie).toContain('sid=opaque-session-token');
+      expect(loginCookie).not.toContain('Max-Age=0');
+
+      // Closed path: still 401, and the response clears the dead cookie so the browser stops presenting it.
+      const meRes = await fetch(`${base}/auth/me`, { headers: dead });
+      expect(meRes.status).toBe(401);
+      expect(meRes.headers.get('set-cookie') ?? '').toContain('Max-Age=0');
+    } finally {
+      await ds.query(`DELETE FROM "auth_control" WHERE "key" = 'mode'`);
+      resetAuthModeCache();
+      globalThis.fetch = realFetch;
+      if (prevUrl === undefined) delete process.env['SECURITY_API_URL']; else process.env['SECURITY_API_URL'] = prevUrl;
+      if (prevKey === undefined) delete process.env['SECURITY_INTERNAL_KEY']; else process.env['SECURITY_INTERNAL_KEY'] = prevKey;
+    }
   });
 });

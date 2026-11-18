@@ -233,6 +233,11 @@ function hebrewMessage(d: Joi.ValidationErrorItem): string {
     if (d.type === 'array.max') return `מקסימום ${MAX_LINES} שורות`;
     return 'חובה לפחות שורה אחת';
   }
+  if (first === 'password' || first === 'newPassword') {
+    if (d.type === 'any.required' || d.type === 'string.empty') return first === 'password' ? 'חובה להזין סיסמה' : 'חובה להזין סיסמה חדשה';
+    return 'הסיסמה חייבת להיות באורך 8 תווים לפחות';
+  }
+  if (first === 'currentPassword') return 'חובה להזין את הסיסמה הנוכחית';
   return FIELD_MESSAGES[String(first)] ?? 'קלט לא תקין';
 }
 

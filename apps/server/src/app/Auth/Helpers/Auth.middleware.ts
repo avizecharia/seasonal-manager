@@ -3,8 +3,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { DataSource } from 'typeorm';
 import { runAsUser } from '../../Shared/Tenant/Tenant.helpers';
 import {
-  PASSWORD_CHANGE_PATHS, PUBLIC_AUTH_PATHS, SESSION_COOKIE, SecurityUnavailableError, ensureLocalUserRow, exchangeLegacySession,
-  introspectRemote, isSecure, localAcceptanceAllowed, readCookie, readSession, remoteAuthMode, sessionCookie,
+  PASSWORD_CHANGE_PATHS, PUBLIC_AUTH_PATHS, SESSION_COOKIE, SecurityUnavailableError, clearedCookie, ensureLocalUserRow,
+  exchangeLegacySession, introspectRemote, isSecure, localAcceptanceAllowed, readCookie, readSession, remoteAuthMode, sessionCookie,
 } from './Auth.helpers';
 
 const UNAUTHORIZED = { message: 'נדרשת התחברות', statusCode: 401 };
@@ -57,6 +57,12 @@ export class AuthMiddleware implements NestMiddleware {
         }
       }
       if (!identity) {
+        // Dead cookie (revoked or expired server-side, e.g. after a password change on another
+        // device): clear it so the browser stops presenting it, and treat the request as
+        // anonymous so public auth paths stay reachable - otherwise re-login is blocked for
+        // the whole cookie lifetime even though the credentials themselves are fine.
+        res.setHeader('Set-Cookie', clearedCookie(isSecure(req)));
+        if (PUBLIC_AUTH_PATHS.some((path) => req.originalUrl.split('?')[0].endsWith(path))) return next();
         res.status(401).json(UNAUTHORIZED);
         return;
       }

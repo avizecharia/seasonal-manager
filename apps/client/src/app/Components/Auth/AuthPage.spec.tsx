@@ -151,6 +151,18 @@ describe('החלפת סיסמה', () => {
     expect(calls.some((c) => c.url.endsWith('/auth/change-password'))).toBe(false);
   });
 
+  it('שדה חובה וסיסמה קצרה מקבלים הודעות מנחות ולא שגיאה גנרית', async () => {
+    respond(200, { status: 204, body: {} }, { id: 1, email: 'a@test.local', role: 'user', mustChangePassword: true });
+    render(<MemoryRouter><App /></MemoryRouter>);
+    await screen.findByRole('heading', { name: 'החלפת סיסמה' });
+    fillChange('', 'newpass99', 'newpass99');
+    fireEvent.click(screen.getByRole('button', { name: 'שמור סיסמה' }));
+    expect(await screen.findByText('חובה להזין את הסיסמה הנוכחית')).toBeTruthy();
+    fillChange('temp1234', 'short', 'short');
+    fireEvent.click(screen.getByRole('button', { name: 'שמור סיסמה' }));
+    expect(await screen.findByText('הסיסמה חייבת להיות באורך 8 תווים לפחות')).toBeTruthy();
+  });
+
   it('שינוי סיסמה יזום מהכותרת זמין לכל משתמש', async () => {
     const calls = respond(200, { status: 204, body: {} });
     render(<MemoryRouter><App /></MemoryRouter>);
