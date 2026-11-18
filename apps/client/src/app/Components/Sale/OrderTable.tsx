@@ -3,7 +3,7 @@ import { Season } from '@seasonal-manager/shared-types';
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SALE_MODE_LABELS, SaleGroupRow, SaleMode } from '@seasonal-manager/shared-types';
-import { ActionButton, Column, DataTable, EntityDetailsFlow, formatDate, formatMoney } from '@seasonal-manager/client-utils';
+import { ActionButton, Column, DataTable, EntityDetailsFlow, formatDate, formatMoney, useReadOnly } from '@seasonal-manager/client-utils';
 import { ORDER_STATUS_LABELS, orderGroupStatus } from '../../Helpers/Sale/Sale.helpers';
 import { saveSaleNotes } from '../../Services/Sale/Sale.servise';
 
@@ -18,12 +18,13 @@ interface OrderActions {
 /** The buttons an order can have in its current state; shared by the row and the details popup. */
 function OrderButtons({ order, actions, afterAction, stop }: { order: SaleGroupRow; actions: OrderActions; afterAction?: () => void; stop?: boolean }) {
   const status = orderGroupStatus(order);
+  const readOnly = useReadOnly();
   if (status === 'cancelled') return null;
   const run = (fn: (id: number) => unknown) => async () => { await fn(order.id); afterAction?.(); };
   const buttons: ReactNode[] = [];
   if (status === 'draft') buttons.push(<ActionButton key="activate" className="secondary" stopPropagation={stop} action={run(actions.onActivate)} successMessage="ההזמנה הופעלה">הפעל</ActionButton>);
   if (status === 'active') buttons.push(<ActionButton key="pickup" className="secondary" stopPropagation={stop} action={run(actions.onPickedUp)} successMessage="ההזמנה סומנה כנאספה">סמן כנאסף</ActionButton>);
-  if (status !== 'completed' || order.mode !== SaleMode.PreOrder) buttons.push(<button key="cancel" type="button" className="link" onClick={(e) => { if (stop) e.stopPropagation(); actions.onCancelRequest(order); }}>{status === 'draft' ? 'בטל' : status === 'completed' ? 'בטל מכירה' : 'בטל הזמנה'}</button>);
+  if (!readOnly && (status !== 'completed' || order.mode !== SaleMode.PreOrder)) buttons.push(<button key="cancel" type="button" className="link" onClick={(e) => { if (stop) e.stopPropagation(); actions.onCancelRequest(order); }}>{status === 'draft' ? 'בטל' : status === 'completed' ? 'בטל מכירה' : 'בטל הזמנה'}</button>);
   if (order.pickedUp && actions.docHref) buttons.push(<Link key="doc" className="secondary" to={actions.docHref(order)} onClick={(e) => { if (stop) e.stopPropagation(); }}>הפק קבלה</Link>);
   return <>{buttons}</>;
 }
