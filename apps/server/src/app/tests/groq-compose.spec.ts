@@ -7,7 +7,7 @@ import { COMPOSE_HISTORY, GroqAssistantEngine, readGroqConfig } from '../Assista
 const QA_USER = 42;
 const SINCE = 1_000_000;
 const SEASON = 7;
-const ON = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'test-key', ASSISTANT_QA_USER_ID: String(QA_USER), ASSISTANT_QA_SINCE: String(SINCE), ASSISTANT_QA_SEASON_ID: String(SEASON) } as NodeJS.ProcessEnv;
+const ON = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'test-key', ASSISTANT_QA_USER_ID: String(QA_USER), ASSISTANT_QA_SINCE: String(SINCE), ASSISTANT_QA_UNTIL: String(SINCE + 1_200_000), ASSISTANT_QA_SEASON_ID: String(SEASON) } as NodeJS.ProcessEnv;
 const ctx = { userId: QA_USER, conversationCreatedAt: SINCE + 1 };
 
 class FakeLedger implements TokenLedger {
@@ -36,7 +36,7 @@ function setup(content: unknown, opts: { summary?: unknown; inventory?: unknown;
   const fetchMock = jest.fn(async () => reply(content as never));
   const sum = jest.fn(async (..._a: number[]) => ('summary' in opts ? opts.summary : summary) as SeasonSummary | null);
   const inv = jest.fn(async (..._a: number[]) => ('inventory' in opts ? opts.inventory : rows) as ProductAvailabilityRow[] | null);
-  const engine = new GroqAssistantEngine(ledger, () => opts.env ?? ON, fetchMock as never, () => 5_000_000, sum, inv);
+  const engine = new GroqAssistantEngine(ledger, () => opts.env ?? ON, fetchMock as never, () => 1_001_000, sum, inv);
   return { ledger, fetchMock, sum, inv, engine };
 }
 const bodyOf = (m: jest.Mock) => JSON.parse((m.mock.calls[0] as unknown as [string, { body: string }])[1].body);
@@ -280,7 +280,7 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
 
   it('שגיאה במקור הנתונים נבלעת להודעה קבועה', async () => {
     const { engine } = setup(ok('הנה', ['inventory.table'], ''), { inventory: undefined });
-    const e2 = new GroqAssistantEngine(new FakeLedger(), () => ON, (async () => reply(ok('הנה', ['inventory.table'], ''))) as never, () => 5_000_000, async () => summary, async () => { throw new Error('db'); });
+    const e2 = new GroqAssistantEngine(new FakeLedger(), () => ON, (async () => reply(ok('הנה', ['inventory.table'], ''))) as never, () => 1_001_000, async () => summary, async () => { throw new Error('db'); });
     expect(await e2.reply([{ role: 'user', content: 'מלאי' }], ctx)).toMatchObject({ text: FETCH_FAILED_TEXT });
     expect(engine).toBeDefined();
   });
@@ -298,7 +298,7 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
   it('עומס (429) נספר כניסיון ולא גורם לקריאה שנייה', async () => {
     const ledger = new FakeLedger();
     const f = jest.fn(async () => ({ ok: false, status: 429, headers: { get: () => '10' }, json: async () => ({}) }));
-    const engine = new GroqAssistantEngine(ledger, () => ON, f as never, () => 5_000_000, async () => summary, async () => rows);
+    const engine = new GroqAssistantEngine(ledger, () => ON, f as never, () => 1_001_000, async () => summary, async () => rows);
     await expect(engine.reply([{ role: 'user', content: 'סיכום' }], ctx)).rejects.toMatchObject({ code: 'assistant_busy_quota' });
     expect(f).toHaveBeenCalledTimes(1);
   });
@@ -308,7 +308,7 @@ describe('המנוע במצב ניסוח (בדיקות שליטה של השרת,
     expect(await noSeason.engine.reply([{ role: 'user', content: 'היי' }], ctx)).toBe('שלום');
     expect(bodyOf(noSeason.fetchMock).response_format).toBeUndefined();
     const f = jest.fn(async () => reply('שלום'));
-    const plain = new GroqAssistantEngine(new FakeLedger(), () => ON, f as never, () => 5_000_000);
+    const plain = new GroqAssistantEngine(new FakeLedger(), () => ON, f as never, () => 1_001_000);
     expect(await plain.reply([{ role: 'user', content: 'היי' }], ctx)).toBe('שלום');
   });
 

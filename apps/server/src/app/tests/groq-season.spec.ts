@@ -70,7 +70,7 @@ describe('server-owned fake-season resolution', () => {
   });
 });
 
-const enabled = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'local-test-key', ASSISTANT_QA_USER_ID: '42', ASSISTANT_QA_SINCE: '1000', ASSISTANT_QA_SEASON_IDS: '71,72' };
+const enabled = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'local-test-key', ASSISTANT_QA_USER_ID: '42', ASSISTANT_QA_SINCE: '1000', ASSISTANT_QA_UNTIL: '1201000', ASSISTANT_QA_SEASON_IDS: '71,72' };
 const ctx = { userId: 42, conversationCreatedAt: 1001, currentSeasonId: 72 };
 const part = (source = 'none') => ({ kind: 'show_data', refs: ['inventory.table'], product_query: source === 'message' ? 'תפוחים' : '', product_source: source });
 const response = (season = explicit('2025', 's1'), parts: unknown[] = [{ kind: 'show_data', refs: ['summary.profit'], product_query: '', product_source: 'none' }]) => ({ season, lead: '', parts, tail: '' });

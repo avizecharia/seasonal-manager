@@ -4,7 +4,7 @@ import { GroqAssistantEngine, MAX_COMPLETION_TOKENS, PROMPT_TOKEN_CAP, SYSTEM_PR
 
 const QA_USER = 42;
 const SINCE = 1_000_000;
-const ON = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'test-key', ASSISTANT_QA_USER_ID: String(QA_USER), ASSISTANT_QA_SINCE: String(SINCE) } as NodeJS.ProcessEnv;
+const ON = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'test-key', ASSISTANT_QA_USER_ID: String(QA_USER), ASSISTANT_QA_SINCE: String(SINCE), ASSISTANT_QA_UNTIL: String(SINCE + 1_200_000) } as NodeJS.ProcessEnv;
 const ctx = { userId: QA_USER, conversationCreatedAt: SINCE + 1 };
 
 class FakeLedger implements TokenLedger {
@@ -24,7 +24,7 @@ const okResponse = (content: unknown, total: number | undefined = 120) => ({
 function setup(env: NodeJS.ProcessEnv, respond: () => unknown | Promise<unknown> = () => okResponse('שלום')) {
   const ledger = new FakeLedger();
   const fetchMock = jest.fn(async () => respond());
-  const engine = new GroqAssistantEngine(ledger, () => env, fetchMock as never, () => 5_000_000);
+  const engine = new GroqAssistantEngine(ledger, () => env, fetchMock as never, () => 1_001_000);
   return { ledger, fetchMock, engine };
 }
 
@@ -100,7 +100,7 @@ describe('מנוע Groq: בטיחות ומכסות', () => {
     const { engine, fetchMock, ledger } = setup(ON, () => ({ ok: false, status: 429, headers: { get: () => '12' }, json: async () => ({}) }));
     await expect(engine.reply([{ role: 'user', content: 'a' }], ctx)).rejects.toBeInstanceOf(AssistantRefusal);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(ledger.events[1]).toBe(`block:7:${5_000_000 + 12_000}`);
+    expect(ledger.events[1]).toBe(`block:7:${1_001_000 + 12_000}`);
   });
 
   it.each([

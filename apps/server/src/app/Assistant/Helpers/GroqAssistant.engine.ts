@@ -29,6 +29,8 @@ export const SYSTEM_PROMPT = 'אתה עוזר ניסיוני באפליקציי�
 
 /** The most provider calls a test window may make, counted in the ledger (failed, blocked and crashed attempts included). */
 export const QA_CALL_CAP = 6;
+/** A QA activation must expire within twenty minutes, even if deployment-based shutdown stalls. */
+export const QA_MAX_WINDOW_MS = 20 * 60_000;
 /** How many earlier messages the model sees. */
 export const COMPOSE_HISTORY = 6;
 
@@ -37,6 +39,7 @@ export interface GroqConfig {
   apiKey: string;
   qaUserId: number | null;
   qaSince: number | null;
+  qaUntil: number | null;
   qaSeasonId: number | null;
   maxCalls: number;
   model: string;
@@ -44,12 +47,17 @@ export interface GroqConfig {
 
 /** Reads the switches at call time. Anything missing or malformed means off. */
 export function readGroqConfig(env: NodeJS.ProcessEnv = process.env): GroqConfig {
-  const num = (v: string | undefined) => (v && /^\d+$/.test(v) ? Number(v) : null);
+  const num = (v: string | undefined) => {
+    if (!v || !/^\d+$/.test(v)) return null;
+    const n = Number(v);
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  };
   return {
     enabled: env['ASSISTANT_ENGINE_ENABLED'] === '1',
     apiKey: env['GROQ_API_KEY'] ?? '',
     qaUserId: num(env['ASSISTANT_QA_USER_ID']),
     qaSince: num(env['ASSISTANT_QA_SINCE']),
+    qaUntil: num(env['ASSISTANT_QA_UNTIL']),
     qaSeasonId: num(env['ASSISTANT_QA_SEASON_ID']),
     maxCalls: Math.min(num(env['ASSISTANT_QA_MAX_CALLS']) ?? QA_CALL_CAP, QA_CALL_CAP),
     model: env['ASSISTANT_MODEL'] || DEFAULT_MODEL,
@@ -91,6 +99,8 @@ export class GroqAssistantEngine implements AssistantEngine {
     const ids = qaSeasonIds(this.env()['ASSISTANT_QA_SEASON_IDS']);
     if (ids !== null && (ids.length !== 2 || !this.seasons)) return false;
     if (!cfg.enabled || !cfg.apiKey || cfg.qaUserId === null || cfg.qaSince === null) return false;
+    const now = this.now();
+    if (!Number.isSafeInteger(now) || cfg.qaSince <= 0 || cfg.qaUntil === null || cfg.qaUntil <= cfg.qaSince || cfg.qaUntil - cfg.qaSince > QA_MAX_WINDOW_MS || now < cfg.qaSince || now >= cfg.qaUntil) return false;
     if (!ctx || ctx.userId !== cfg.qaUserId) return false;
     if (ctx.conversationCreatedAt !== undefined && ctx.conversationCreatedAt < cfg.qaSince) return false;
     return true;
@@ -124,7 +134,7 @@ export class GroqAssistantEngine implements AssistantEngine {
     const bound = promptTokenBound(messages, compose ? (scoped ? Buffer.byteLength(JSON.stringify(composeFormat(true)), 'utf8') : 600) : 0);
     if (bound > PROMPT_TOKEN_CAP) throw new AssistantRefusal('assistant_too_long', 'ההודעה ארוכה מדי לבדיקה. קצר אותה או פתח שיחה חדשה');
 
-    let content = await this.callOnce(cfg, messages, compose, bound + MAX_COMPLETION_TOKENS, scoped);
+    let content = await this.callOnce(cfg, messages, compose, bound + MAX_COMPLETION_TOKENS, scoped, ctx);
     let resolved: AssistantSeason | undefined;
     if (scoped) {
       let object: Record<string, unknown> | null = null;
@@ -244,7 +254,7 @@ export class GroqAssistantEngine implements AssistantEngine {
   }
 
   /** One provider call: reserve first (the call cap is checked in the same locked step), settle to the real usage. Returns the model's content. */
-  private async callOnce(cfg: GroqConfig, messages: ChatMessage[], compose: boolean, reserved: number, scoped = false): Promise<unknown> {
+  private async callOnce(cfg: GroqConfig, messages: ChatMessage[], compose: boolean, reserved: number, scoped = false, ctx?: AssistantCallContext): Promise<unknown> {
     const cap: CallCap | undefined = cfg.qaSince === null ? undefined : { sinceMs: cfg.qaSince, maxCalls: cfg.maxCalls };
     const reservation = await this.ledger.reserve(reserved, this.now(), cap);
     if ('reason' in reservation) {
@@ -256,12 +266,20 @@ export class GroqAssistantEngine implements AssistantEngine {
     try {
       const body: Record<string, unknown> = { model: cfg.model, messages, max_completion_tokens: MAX_COMPLETION_TOKENS, reasoning_effort: 'low', temperature: 0.3, stream: false };
       if (compose) body['response_format'] = composeFormat(scoped);
-      const resp = await this.doFetch(GROQ_URL, {
+      const init = {
         method: 'POST',
         headers: { authorization: `Bearer ${cfg.apiKey}`, 'content-type': 'application/json' },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
+      };
+      // reserve may wait on the ledger lock. Revalidate at the last synchronous boundary before sending.
+      // Keep the reservation counted if expiry or a configuration change closes the gate while waiting.
+      const fresh = readGroqConfig(this.env());
+      if (JSON.stringify(fresh) !== JSON.stringify(cfg) || !this.isEnabled(ctx)) {
+        await this.ledger.fail(res.id);
+        throw new AssistantRefusal('assistant_disabled', 'העוזר עדיין לא מחובר');
+      }
+      const resp = await this.doFetch(GROQ_URL, init);
       if (resp.status === 429) {
         const wait = Number(resp.headers.get('retry-after'));
         const ms = Number.isFinite(wait) && wait > 0 ? Math.min(wait * 1000, MAX_BLOCK_MS) : DEFAULT_BLOCK_MS;

@@ -7,7 +7,7 @@ import { GroqAssistantEngine } from '../Assistant/Helpers/GroqAssistant.engine';
 
 const QA_USER = 42;
 const SINCE = 1_000_000;
-const ON = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'k', ASSISTANT_QA_USER_ID: String(QA_USER), ASSISTANT_QA_SINCE: String(SINCE), ASSISTANT_QA_SEASON_ID: '7' } as NodeJS.ProcessEnv;
+const ON = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'k', ASSISTANT_QA_USER_ID: String(QA_USER), ASSISTANT_QA_SINCE: String(SINCE), ASSISTANT_QA_UNTIL: String(SINCE + 1_200_000), ASSISTANT_QA_SEASON_ID: '7' } as NodeJS.ProcessEnv;
 const ctx = { userId: QA_USER, conversationCreatedAt: SINCE + 1 };
 
 class FakeLedger implements TokenLedger {
@@ -27,7 +27,7 @@ const data = (query: string, anchor = query || 'מלאי') => parts(part('show_d
 function engineFor(content: unknown, rows: ProductAvailabilityRow[] = apple) {
   const f = jest.fn(async () => model(content));
   const inv = jest.fn(async () => rows);
-  const e = new GroqAssistantEngine(new FakeLedger(), () => ON, f as never, () => 5_000_000, async () => null, inv as never);
+  const e = new GroqAssistantEngine(new FakeLedger(), () => ON, f as never, () => 1_001_000, async () => null, inv as never);
   return { e, f, inv };
 }
 const ask = async (e: GroqAssistantEngine, msgs: string[]) => {
@@ -174,7 +174,7 @@ describe('מנוע: בחירת מוצר, הבהרה ושגיאות נפרדות'
   });
   it('חלק עמום לא מפיל חלק תקין: ההבהרה רק לחלק הזה, והסיכום מוצג', async () => {
     const { e } = engineFor(parts(part('show_data', ['summary.profit'], 'הרווח'), part('show_data', ['inventory.table'], 'תפוחים', 'תפוחים')), [row(1, 'תפוח (א)'), row(2, 'תפוח גולדן')]);
-    const e2 = new GroqAssistantEngine(new FakeLedger(), () => ON, (async () => model(parts(part('show_data', ['summary.profit'], 'הרווח'), part('show_data', ['inventory.table'], 'תפוחים', 'תפוחים')))) as never, () => 5_000_000, async () => ({ seasonId: 1, revenue: 520, goodsCost: 0, consignmentOwed: 0, expenses: 0, profit: -1190, spoilageLoss: 0, paymentsReceived: 0, paymentsDelivered: 0 }), async () => [row(1, 'תפוח (א)'), row(2, 'תפוח גולדן')]);
+    const e2 = new GroqAssistantEngine(new FakeLedger(), () => ON, (async () => model(parts(part('show_data', ['summary.profit'], 'הרווח'), part('show_data', ['inventory.table'], 'תפוחים', 'תפוחים')))) as never, () => 1_001_000, async () => ({ seasonId: 1, revenue: 520, goodsCost: 0, consignmentOwed: 0, expenses: 0, profit: -1190, spoilageLoss: 0, paymentsReceived: 0, paymentsDelivered: 0 }), async () => [row(1, 'תפוח (א)'), row(2, 'תפוח גולדן')]);
     const out = await ask(e2, ['הרווח ומלאי תפוחים']);
     expect(out.text).toContain('רווח: \u2066-1,190 ₪\u2069');
     expect(out.text).toContain('יותר ממוצר אחד מתאים: תפוח (א), תפוח גולדן');
