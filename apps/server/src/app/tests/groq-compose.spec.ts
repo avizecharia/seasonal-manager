@@ -130,6 +130,30 @@ describe('parseCompose: רק JSON קפדני, ובלי טענות עסקיות �
     expect(parseCompose(JSON.stringify(withParts([part('show_data', ['summary.nope' as never], 'רווח')], '', 'רוצה עוד.')))).toBeNull();
     expect(parseComposeDetailed(JSON.stringify(chat('המלאי מספיק')))).toMatchObject({ ok: false, reason: 'lead_guard' });
   });
+  it('needs_product: מתקבל נקי עם refs ריק או טבלת המלאי בלבד (גם עם שאילתה או מקור תקינים), ושום דבר אחר לא', () => {
+    const clean = { kind: 'needs_product', refs: [], productQuery: '', source: 'none' };
+    for (const p of [
+      part('needs_product', []),
+      part('needs_product', ['inventory.table']),
+      part('needs_product', ['inventory.table'], '', '', 'last_shown'),
+      part('needs_product', [], '', 'ממנו', 'message'),
+    ]) expect(parseCompose(JSON.stringify(withParts([p])))).toEqual({ lead: '', parts: [clean], tail: '' });
+    for (const [p, reason] of [
+      [part('needs_product', ['summary.profit']), 'needs_product_with_other_refs'],
+      [part('needs_product', ['inventory.table', 'summary.profit']), 'needs_product_with_other_refs'],
+      [part('needs_product', ['summary.nope' as never]), 'refs'],
+      [part('needs_product', ['inventory.table', 'inventory.table']), 'refs_dup'],
+      [part('needs_product', [], '', '[x]', 'message'), 'product_query'],
+      [part('needs_product', [], '', '', 'other' as never), 'product_source'],
+    ] as [unknown, string][]) expect(parseComposeDetailed(JSON.stringify(withParts([p])))).toMatchObject({ ok: false, reason });
+  });
+  it('חלק לא נתמך עם שדות נוספים נדחה עם סיבה נפרדת לכל שדה', () => {
+    for (const [p, reason] of [
+      [part('unsupported_other', ['inventory.table']), 'non_data_kind_refs'],
+      [part('unsupported_supplier_price', [], '', 'תפוח', 'message'), 'non_data_kind_query'],
+      [part('unsupported_other', [], '', '', 'last_shown'), 'non_data_kind_source'],
+    ] as [unknown, string][]) expect(parseComposeDetailed(JSON.stringify(withParts([p])))).toMatchObject({ ok: false, reason });
+  });
   it('הסכמה קפדנית: כל השדות חובה, בלי שדות נוספים, וההפניות הן האפשרויות המוכרות', () => {
     expect(COMPOSE_SCHEMA).toMatchObject({ additionalProperties: false, required: ['lead', 'parts', 'tail'] });
     expect(COMPOSE_SCHEMA.properties.parts.items).toMatchObject({ additionalProperties: false, required: ['kind', 'refs', 'product_query', 'product_source'] });
