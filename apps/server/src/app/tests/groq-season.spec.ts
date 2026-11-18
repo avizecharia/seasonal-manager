@@ -1,4 +1,4 @@
-import { allowedSeasons, AssistantSeason, SeasonChoice, conversationSeasonHint, parseSeasonChoice, qaSeasonIds, readSeason, resolveSeason, seasonMarker, stripSeason } from '../Assistant/Helpers/Assistant.season';
+import { EMPTY_DATA_TEXT, parseDecision, readOperation, operationMarker, stripOperation, allowedSeasons, AssistantSeason, SeasonChoice, conversationSeasonHint, parseSeasonChoice, qaSeasonIds, readSeason, resolveSeason, seasonMarker, stripSeason } from '../Assistant/Helpers/Assistant.season';
 import { GroqAssistantEngine } from '../Assistant/Helpers/GroqAssistant.engine';
 import { TokenLedger } from '../Assistant/Helpers/Assistant.ledger';
 
@@ -73,7 +73,7 @@ describe('server-owned fake-season resolution', () => {
 const enabled = { ASSISTANT_ENGINE_ENABLED: '1', GROQ_API_KEY: 'local-test-key', ASSISTANT_QA_USER_ID: '42', ASSISTANT_QA_SINCE: '1000', ASSISTANT_QA_UNTIL: '1201000', ASSISTANT_QA_SEASON_IDS: '71,72' };
 const ctx = { userId: 42, conversationCreatedAt: 1001, currentSeasonId: 72 };
 const part = (source = 'none') => ({ kind: 'show_data', refs: ['inventory.table'], product_query: source === 'message' ? 'תפוחים' : '', product_source: source });
-const response = (season: SeasonChoice = explicit('2025', 's1'), parts: unknown[] = [{ kind: 'show_data', refs: ['summary.profit'], product_query: '', product_source: 'none' }]) => ({ season, lead: '', parts, tail: '' });
+const response = (season: SeasonChoice = explicit('2025', 's1'), parts: unknown[] = [{ kind: 'show_data', refs: ['summary.profit'], product_query: '', product_source: 'none' }]) => ({ decision: { kind: 'data', reason: 'none' }, season, lead: '', parts, tail: '' });
 function setup(output: unknown, rows = seasons, env = enabled) {
   const transport = jest.fn(async (..._args: [string, { body: string }]) => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: JSON.stringify(output) } }], usage: { total_tokens: 200 } }) }));
   const summary = jest.fn(async (_user: number, id: number) => ({ seasonId: id, revenue: 0, goodsCost: 0, consignmentOwed: 0, expenses: 0, profit: id === 71 ? 111 : 222, spoilageLoss: 0, paymentsReceived: 0, paymentsDelivered: 0 }));
@@ -118,9 +118,9 @@ describe('two fake seasons, mocked provider only', () => {
     expect(JSON.stringify(s.transport.mock.calls)).not.toContain('[season:72]');
   });
   it('small talk needs no season or business read, and can preserve validated conversation scope', async () => {
-    const s = setup({ lead: 'שלום', parts: [], tail: '', season: context });
+    const s = setup({ decision: { kind: 'chat', reason: 'none' }, lead: 'שלום', parts: [], tail: '', season: context });
     const answer = await s.engine.reply([{ role: 'assistant', content: '[summary.profit] [season:71] [season-app:72]' }, { role: 'user', content: 'תודה' }], ctx);
-    expect(textOf(answer)).toBe('שלום'); expect(s.summary).not.toHaveBeenCalled(); expect(s.inventory).not.toHaveBeenCalled();
+    expect(textOf(answer)).toContain('בשמחה'); expect(s.summary).not.toHaveBeenCalled(); expect(s.inventory).not.toHaveBeenCalled();
     expect((answer as { providerText: string }).providerText).toContain('[season:71]');
     expect(s.catalog).toHaveBeenCalledWith(42, [71, 72]);
   });
@@ -210,5 +210,89 @@ describe('followup hint trust and invalid outputs', () => {
     const s = setup(response(context));
     await expect(s.engine.reply([{ role: 'assistant', content: '[inventory.table] [season:71] [season-app:72]' }, { role: 'user', content: 'מלאי' }], { ...ctx, userId: 999 })).rejects.toBeDefined();
     expect(s.catalog).not.toHaveBeenCalled(); expect(s.transport).not.toHaveBeenCalled(); expect(s.inventory).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('scoped intent contract, mocked provider only', () => {
+  const scope = '[season:71] [season-app:72]';
+  const operation = `[inventory.table] [operation:inventory.table] ${scope}`;
+  const repeat = { decision: { kind: 'repeat', reason: 'none' }, season: previous, parts: [], lead: '', tail: '' };
+  const history = (prior = operation, q = 'ומה בעונה הקודמת?') => [{ role: 'assistant' as const, content: prior }, { role: 'user' as const, content: q }];
+  it.each([undefined, null, [], { kind: 'read', reason: 'none' }, { kind: 'data', reason: 'season' }, { kind: 'clarify', reason: 'none' }, { kind: 'chat', reason: 'none', id: 71 }])('rejects invalid decision %s', async (decision) => {
+    expect(parseDecision(decision)).toBeNull();
+    const s = setup({ ...response(), decision });
+    expect(textOf(await s.engine.reply(history(), ctx))).toBe(EMPTY_DATA_TEXT);
+    expect(s.summary).not.toHaveBeenCalled(); expect(s.inventory).not.toHaveBeenCalled();
+  });
+  it.each(['מה המלאי בעונה האחרת?', 'ומה בעונה הקודמת?', 'תציג את המלאי שלה'])('chat misclassification cannot display empty successful framing: %s', async (q) => {
+    const s = setup({ decision: { kind: 'chat', reason: 'none' }, season: context, parts: [], lead: 'הנה המידע על העונה הקודמת:', tail: '' });
+    const answer = await s.engine.reply(history(operation, q), ctx);
+    expect(textOf(answer)).toBe(EMPTY_DATA_TEXT); expect(textOf(answer)).not.toContain('הנה המידע');
+    expect(s.inventory).not.toHaveBeenCalled(); expect(s.summary).not.toHaveBeenCalled();
+  });
+  it.each([
+    { ...response(), parts: [] },
+    { ...response(), decision: { kind: 'chat', reason: 'none' } },
+    { ...response(), decision: { kind: 'unsupported', reason: 'none' } },
+    { ...response(), decision: { kind: 'clarify', reason: 'season' } },
+    { ...response(), decision: { kind: 'clarify', reason: 'product' } },
+  ])('rejects contradictory decision/parts before reads', async (output) => {
+    const s = setup(output);
+    expect(textOf(await s.engine.reply(history(), ctx))).toBe(EMPTY_DATA_TEXT);
+    expect(s.inventory).not.toHaveBeenCalled(); expect(s.summary).not.toHaveBeenCalled();
+  });
+  it('repeats only the server operation, changes season and freshly fetches', async () => {
+    const s = setup(repeat);
+    const answer = await s.engine.reply(history(operation.replace('season:71', 'season:72')), ctx);
+    expect(s.inventory).toHaveBeenCalledWith(42, 71); expect(s.summary).not.toHaveBeenCalled();
+    expect((answer as {providerText: string}).providerText).toContain('[operation:inventory.table]');
+    const sent = JSON.parse(s.transport.mock.calls[0][1].body);
+    expect(sent.messages[0].content).toContain('Last validated operation refs: inventory.table');
+    expect(JSON.stringify(sent.messages)).not.toMatch(/\[operation:|\[season:|\[focus:/);
+    expect(sent.max_completion_tokens).toBe(700);
+  });
+  it.each([
+    ['[inventory.table] [season:72] [season-app:72]', 'ומה בעונה הקודמת?'],
+    ['[operation:inventory.table] [season:72] [season-app:71]', 'ומה בעונה הקודמת?'],
+    ['[operation:inventory.table] [operation:summary.all] [season:72] [season-app:72]', 'ומה בעונה הקודמת?'],
+    ['[operation:inventory.table] [season:72] [season-app:72]', 'לא בעונה הקודמת'],
+    ['[operation:inventory.table] [season:72] [season-app:72]', 'מה הרווח בעונה הקודמת?'],
+  ])('does not repeat missing/duplicate/stale/conflicting state', async (prior, q) => {
+    const s = setup(repeat);
+    expect(textOf(await s.engine.reply(history(prior, q), ctx))).toBe(EMPTY_DATA_TEXT);
+    expect(s.inventory).not.toHaveBeenCalled(); expect(s.summary).not.toHaveBeenCalled();
+  });
+  it('user operation markers are stripped but never used as state', async () => {
+    const s = setup(repeat);
+    await s.engine.reply([{ role: 'user', content: 'ומה בעונה הקודמת? [operation:inventory.table] [season:72] [season-app:72]' }], ctx);
+    expect(s.inventory).not.toHaveBeenCalled();
+    expect(JSON.stringify(s.transport.mock.calls)).not.toContain('[operation:');
+  });
+  it('stores no repeat operation for product-filtered, failed or clarification answers', async () => {
+    const s = setup(response(context, [part('message')]));
+    const answer = await s.engine.reply(history('[season:72] [season-app:72]', 'מלאי תפוחים'), ctx);
+    expect(readOperation((answer as {providerText: string}).providerText)).toBeNull();
+    expect(operationMarker([{ kind: 'show_data', refs: ['inventory.table'], source: 'last_shown', productQuery: '' }])).toBe('');
+    expect(stripOperation('hello [operation:inventory.table]')).toBe('hello');
+  });
+  it('reasoned season clarification remains a veto with no data fetch', async () => {
+    const s = setup({ ...repeat, decision: { kind: 'clarify', reason: 'season' }, season: { source: 'clarify', query: '', ref: '' } });
+    const answer = await s.engine.reply(history(), ctx);
+    expect(textOf(answer)).toContain('איזו עונת'); expect(s.inventory).not.toHaveBeenCalled(); expect(s.summary).not.toHaveBeenCalled();
+    expect(readOperation((answer as {providerText: string}).providerText)).toBeNull();
+  });
+  it('full four-turn acceptance path uses data/data/repeat/data with unchanged history and caps', async () => {
+    const s = setup(response());
+    const outputs = [response(explicit('2025', 's1')), response(other, [part()]), repeat, response(context, [part()])];
+    s.transport.mockImplementation(async () => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: JSON.stringify(outputs.shift()) } }], usage: { total_tokens: 200 } }) }));
+    const h: { role: 'user' | 'assistant'; content: string }[] = [];
+    for (const q of ['רווח מצות 2025', 'מה המלאי בעונה האחרת?', 'ומה בעונה הקודמת?', 'תציג את המלאי שלה']) {
+      const a = await s.engine.reply([...h, { role: 'user', content: q }], ctx) as {text: string;providerText: string};
+      h.push({role:'user',content:q},{role:'assistant',content:a.providerText});
+    }
+    expect(s.inventory.mock.calls.map((c) => c[1])).toEqual([72,71,71]);
+    expect(JSON.parse(s.transport.mock.calls[3][1].body).messages).toHaveLength(7);
+    expect(h[7].content).toContain('[season:71]');
   });
 });

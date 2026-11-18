@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AssistantAnswer, AssistantCallContext, AssistantEngine, AssistantHistoryItem, AssistantRefusal } from './Assistant.engine';
-import { AssistantSeason, SeasonFetcher, SCOPED_COMPOSE_PROMPT, SEASON_SCHEMA, allowedSeasons, appSeasonMarker, clarifySeason, conversationSeasonHint, parseSeasonChoice, qaSeasonIds, readAppSeason, readSeason, resolveSeason, seasonMarker, seasonPrompt, stripSeason } from './Assistant.season';
+import { DECISION_SCHEMA, EMPTY_DATA_TEXT, parseDecision, readOperation, stripOperation, operationMarker, AssistantSeason, SeasonFetcher, SCOPED_COMPOSE_PROMPT, SEASON_SCHEMA, allowedSeasons, appSeasonMarker, clarifySeason, conversationSeasonHint, parseSeasonChoice, qaSeasonIds, readAppSeason, readSeason, resolveSeason, seasonMarker, seasonPrompt, stripSeason } from './Assistant.season';
 import { ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import {
   CLARIFY_PRODUCT_PROVIDER, COMPOSE_SYSTEM_PROMPT, FALLBACK_PROVIDER, FALLBACK_TEXT, FETCH_FAILED_PROVIDER, FETCH_FAILED_TEXT, NEEDS_PRODUCT_PROVIDER, NO_PRODUCT_PROVIDER,
@@ -11,7 +11,7 @@ import { checkParts, clarifyMany, clarifyNeeds, noProduct, productNames, resolve
 import { CallCap, TokenLedger } from './Assistant.ledger';
 import { InventoryFetcher, SeasonSummaryFetcher, SummaryField, cleanLabel, pickSummary, prepareInventory } from './Assistant.tools';
 
-const composeFormat = (scoped: boolean) => scoped ? { type: 'json_schema', json_schema: { ...RESPONSE_FORMAT.json_schema, schema: { ...RESPONSE_FORMAT.json_schema.schema, properties: { ...RESPONSE_FORMAT.json_schema.schema.properties, season: SEASON_SCHEMA }, required: [...RESPONSE_FORMAT.json_schema.schema.required, 'season'] } } } : RESPONSE_FORMAT;
+const composeFormat = (scoped: boolean) => scoped ? { type: 'json_schema', json_schema: { ...RESPONSE_FORMAT.json_schema, schema: { ...RESPONSE_FORMAT.json_schema.schema, properties: { ...RESPONSE_FORMAT.json_schema.schema.properties, season: SEASON_SCHEMA, decision: DECISION_SCHEMA }, required: [...RESPONSE_FORMAT.json_schema.schema.required, 'season', 'decision'] } } } : RESPONSE_FORMAT;
 
 export const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 export const DEFAULT_MODEL = 'openai/gpt-oss-120b';
@@ -125,12 +125,13 @@ export class GroqAssistantEngine implements AssistantEngine {
     const before = used.length >= 2 ? used[used.length - 2] : undefined;
     let focusId = before && before.role === 'assistant' ? readFocus(before.content) : null;
     const priorSeasonId = before && before.role === 'assistant' ? readSeason(before.content) : null;
+    const priorOperation = before && before.role === 'assistant' ? readOperation(before.content) : null;
     const priorAppId = before && before.role === 'assistant' ? readAppSeason(before.content) : undefined;
     // Every message is stripped of the server marker and of the fixed hint token (so a user cannot forge either). Only the assistant message right
     // before the new user message gets the fixed hint, and only when a marker was decoded from it.
     const prevIndex = used.length - 2;
-    const forProvider = used.map((h, i) => ({ ...h, content: stripSeason(i === prevIndex && h.role === 'assistant' && focusId !== null ? withFocusHint(h.content) : stripFocus(h.content)) }));
-    const messages: ChatMessage[] = [{ role: 'system', content: compose ? (scoped ? SCOPED_COMPOSE_PROMPT + seasonPrompt(catalog) + conversationSeasonHint(catalog, ctx.currentSeasonId, priorSeasonId, priorAppId) : COMPOSE_SYSTEM_PROMPT) : SYSTEM_PROMPT }, ...forProvider];
+    const forProvider = used.map((h, i) => ({ ...h, content: stripOperation(stripSeason(i === prevIndex && h.role === 'assistant' && focusId !== null ? withFocusHint(h.content) : stripFocus(h.content))) }));
+    const messages: ChatMessage[] = [{ role: 'system', content: compose ? (scoped ? SCOPED_COMPOSE_PROMPT + seasonPrompt(catalog) + conversationSeasonHint(catalog, ctx.currentSeasonId, priorSeasonId, priorAppId) + (priorOperation && conversationSeasonHint(catalog, ctx.currentSeasonId, priorSeasonId, priorAppId) ? ` Last validated operation refs: ${priorOperation.join(',')}.` : '') : COMPOSE_SYSTEM_PROMPT) : SYSTEM_PROMPT }, ...forProvider];
     const bound = promptTokenBound(messages, compose ? (scoped ? Buffer.byteLength(JSON.stringify(composeFormat(true)), 'utf8') : 600) : 0);
     if (bound > PROMPT_TOKEN_CAP) throw new AssistantRefusal('assistant_too_long', 'ההודעה ארוכה מדי לבדיקה. קצר אותה או פתח שיחה חדשה');
 
@@ -139,18 +140,50 @@ export class GroqAssistantEngine implements AssistantEngine {
     if (scoped) {
       let object: Record<string, unknown> | null = null;
       try { const candidate = typeof content === 'string' ? JSON.parse(content) : content; if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) object = candidate as Record<string, unknown>; } catch { /* fail closed */ }
-      const rest = object ? Object.fromEntries(Object.entries(object).filter(([key]) => key !== 'season')) : {};
-      const checked = parseComposeDetailed(JSON.stringify(rest));
-      // Casual conversation and unsupported requests need no season and must not trigger a business read.
-      if (checked.ok && checked.out.parts.every((p) => p.kind !== 'show_data' && p.kind !== 'needs_product')) {
-        const answer = await this.compose(JSON.stringify(rest), history, ctx.userId, 0, null);
+      const decision = parseDecision(object?.['decision']);
+      const latest = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
+      const rest = object ? Object.fromEntries(Object.entries(object).filter(([key]) => key !== 'season' && key !== 'decision')) : {};
+      const rejectDecision = (reason: string): AssistantAnswer => {
+        this.log.warn(`decision rejected reason=${reason}`);
+        return { text: EMPTY_DATA_TEXT, providerText: FALLBACK_PROVIDER };
+      };
+      if (!decision) return rejectDecision('invalid_decision');
+      this.log.log(`decision kind=${decision.kind} reason=${decision.reason}`);
+      if (decision.kind === 'repeat') {
+        if (!/^(?:ו?מה|ו?איך|ו?תציג|ו?תראה)?\s*(?:ב|ל|מ)?(?:ה)?עונה\s+(?:ה)?(?:קודמת|אחרת|נוכחית|פתוחה)\s*[?!.,]*$/u.test(latest.trim()) || !Array.isArray(rest['parts']) || rest['parts'].length || !priorOperation || !conversationSeasonHint(catalog, ctx.currentSeasonId, priorSeasonId, priorAppId)) return rejectDecision('repeat_without_valid_operation');
+        rest['parts'] = [{ kind: 'show_data', refs: priorOperation, product_query: '', product_source: 'none' }];
+      }
+
+      const checked = parseComposeDetailed(JSON.stringify({ ...rest, lead: (decision.kind === 'chat' || decision.kind === 'clarify') && rest['lead'] === '' && rest['tail'] === '' ? 'הבהרה' : rest['lead'] }));
+      if ('reason' in checked) return rejectDecision(`compose_${checked.reason}`);
+      const kinds = checked.out.parts.map((p) => p.kind);
+      const data = kinds.some((k) => k === 'show_data');
+      const needs = kinds.includes('needs_product');
+      const unsupported = kinds.some((k) => k === 'unsupported_other' || k === 'unsupported_supplier_price');
+      if (decision.kind === 'chat') {
+        if (kinds.length) return rejectDecision('chat_with_parts');
+        // No unverified prose may pretend a data answer succeeded. Greetings have fixed wording too.
+        const greeting = /^(?:תודה|תודה רבה|שלום|היי|אהלן)[!. ]*$/u.test(latest.trim());
         const old = catalog.find((s) => s.id === priorSeasonId);
-        return { text: answer.text.replace('לעונות אחרות', 'לעונות שאינן בניסוי'), providerText: answer.providerText + (old ? ` ${seasonMarker(old.id)} ${appSeasonMarker(priorAppId ?? undefined)}` : '') };
+        return { text: greeting ? 'בשמחה. אפשר לבקש סיכום עונה או מלאי.' : EMPTY_DATA_TEXT,
+          providerText: '[שיחה ללא נתונים]' + (old ? ` ${seasonMarker(old.id)} ${appSeasonMarker(priorAppId ?? undefined)}${priorOperation ? ` [operation:${priorOperation.join(',')}]` : ''}` : '') };
+      }
+      if (decision.kind === 'clarify' && decision.reason === 'season') {
+        if (kinds.length || parseSeasonChoice(object?.['season'])?.source !== 'clarify') return rejectDecision('inconsistent_season_clarification');
+        this.log.log('season rejected reason=model_clarification');
+        return { text: clarifySeason(catalog).text, providerText: '[נדרשת הבהרת עונה]' };
+      }
+      if (decision.kind === 'clarify' ? !needs || data || unsupported : decision.kind === 'unsupported' ? !unsupported || data || needs : !data || needs) return rejectDecision('inconsistent_parts');
+      if (decision.kind === 'unsupported') {
+        return await this.compose(JSON.stringify(rest), history, ctx.userId, 0, null);
       }
       const choice = parseSeasonChoice(object?.['season']);
-      const latest = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
       const resolution = choice ? resolveSeason(choice, latest, catalog, ctx.currentSeasonId, priorSeasonId, priorAppId) : clarifySeason(catalog);
-      if ('text' in resolution) return { text: resolution.text, providerText: '[נדרשת הבהרת עונה]' };
+      if ('text' in resolution) {
+        this.log.warn(`season rejected reason=${choice ? 'unresolved_choice' : 'invalid_choice'} source=${choice?.source ?? 'invalid'}`);
+        return { text: resolution.text, providerText: '[נדרשת הבהרת עונה]' };
+      }
+      this.log.log(`season resolved source=${choice?.source}`);
       resolved = resolution.season;
       // A legacy product marker has no season proof. Never reuse it in scoped mode.
       if (priorSeasonId !== resolved.id) focusId = null;
@@ -160,12 +193,12 @@ export class GroqAssistantEngine implements AssistantEngine {
       if (typeof content !== 'string' || !content.trim()) throw new Error('empty answer');
       return content;
     }
-    const answer = await this.compose(content, history, ctx.userId, resolved?.id ?? cfg.qaSeasonId as number, focusId, resolved ? `${resolved.name} · נתוני דמה בלבד` : undefined);
+    const answer = await this.compose(content, history, ctx.userId, resolved?.id ?? cfg.qaSeasonId as number, focusId, resolved ? `${resolved.name} · נתוני דמה בלבד` : undefined, !!resolved);
     return resolved ? { text: `עונה: ${resolved.name} (נתוני דמה בלבד)\n\n${answer.text}`, providerText: `${answer.providerText} ${seasonMarker(resolved.id)} ${appSeasonMarker(ctx.currentSeasonId)}` } : answer;
   }
 
   /** Validates the model's parts against the user's latest message, then answers every part from the server: data, fixed explanations or a clarification. */
-  private async compose(content: unknown, history: AssistantHistoryItem[], userId: number, seasonId: number, focusId: number | null, scopeLabel?: string): Promise<AssistantAnswer> {
+  private async compose(content: unknown, history: AssistantHistoryItem[], userId: number, seasonId: number, focusId: number | null, scopeLabel?: string, scopedOperation = false): Promise<AssistantAnswer> {
     const reject = async (reason: string): Promise<AssistantAnswer> => {
       // The reason is a code only: neither the model's text nor any value is logged.
       this.log.warn(`compose output rejected reason=${reason} focus_decoded=${focusId !== null ? 'yes' : 'no'}`);
@@ -250,7 +283,7 @@ export class GroqAssistantEngine implements AssistantEngine {
     this.log.log(`compose ok parts=${parts.map((p) => p.kind).join(',') || 'chat'} sources=${[...new Set(parts.map((p) => p.source))].join(',') || 'na'} focus_written=${marker ? 'yes' : 'no'} focus_decoded=${focusId !== null ? 'yes' : 'no'} focus_resolved=${resolved} ${failed ? 'fetch_failed' : 'rendered'}`);
     // If a fetch fails the model's own wording is dropped too, so no sentence is left promising data that is not there.
     if (failed) return { text: FETCH_FAILED_TEXT, providerText: FETCH_FAILED_PROVIDER };
-    return { text: [out.lead, ...blocks, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out.lead, markers, out.tail) + marker };
+    return { text: [out.lead, ...blocks, out.tail].filter(Boolean).join('\n\n'), providerText: providerText(out.lead, markers, out.tail) + marker + (scopedOperation && operationMarker(parts) && blocks.length && parts.every((p) => p.kind === 'show_data') && markers.every((m) => /^\[(?:summary\.[a-zA-Z]+|inventory.table)\]$/.test(m)) ? ` ${operationMarker(parts)}` : '') };
   }
 
   /** One provider call: reserve first (the call cap is checked in the same locked step), settle to the real usage. Returns the model's content. */
