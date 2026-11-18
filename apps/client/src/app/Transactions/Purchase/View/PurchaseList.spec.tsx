@@ -69,7 +69,7 @@ describe('PurchaseList', () => {
     fireEvent.click((await screen.findAllByText('פרטים ומעקב הגעה'))[0]);
     const dialog = await screen.findByRole('dialog', { name: 'פרטים ומעקב הגעה - ספק א' });
     expect(dialog.textContent).toContain('הגיע');
-    fireEvent.click(screen.getByText('סגור'));
+    fireEvent.click(screen.getByRole('button', { name: 'סגור' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
@@ -145,3 +145,4 @@ describe('PurchaseList', () => {
     expect(activate).toHaveBeenCalledTimes(2);
   });
 });
+
