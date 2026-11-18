@@ -32,7 +32,7 @@ describe('SaleTable', () => {
     expect(screen.getAllByText(/אתרוג מהודר — 4 יח' ×/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/לולב — 2 יח' ×/).length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByText('סגור'));
+    fireEvent.click(screen.getByRole('button', { name: 'סגור' }));
     expect(screen.queryByText(/אתרוג מהודר/)).toBeNull();
   });
 
@@ -41,3 +41,4 @@ describe('SaleTable', () => {
     expect(screen.getAllByText('עדיין אין מכירות בעונה הזו').length).toBeGreaterThan(0);
   });
 });
+
