@@ -1,9 +1,12 @@
-import { NoticeHost, useAction } from '@seasonal-manager/client-utils';
+import { Modal, NoticeHost, useAction } from '@seasonal-manager/client-utils';
 import { ReactNode, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AuthUser, Season } from '@seasonal-manager/shared-types';
 import { useAuth } from './Hooks/Auth/Auth.controll';
 import { AuthPage } from './Components/Auth/AuthPage';
+import { ForcedChangePassword } from './Components/Auth/ForcedChangePassword';
+import { ChangePasswordForm } from './Components/Auth/ChangePasswordForm';
+import { NewUserForm } from './Components/Auth/NewUserForm';
 import { saveSeason } from './Helpers/Season/Season.helpers';
 import { useSeasonSession } from './Hooks/Season/Season.controll';
 import { ORDERS_PATH, CUSTOMERS_PATH, HISTORY_PATH, CLOSING_PATH, SUMMARY_PATH, EXPENSES_PATH, SUPPLIERS_PATH, PAYMENTS_PATH, PRODUCTS_PATH, PURCHASES_PATH, INVENTORY_PATH, SEASON_PATH } from './Shared/routes.config';
@@ -18,13 +21,21 @@ function IconButton({ label, onClick, children, disabled }: { label: string; onC
   return <button type="button" className="icon-btn" aria-label={label} data-label={label} disabled={disabled} onClick={onClick}>{children}</button>;
 }
 
-export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
+export function Workspace({ user, onSignOut, onPasswordChanged }: { user: AuthUser; onSignOut: () => void; onPasswordChanged: () => void }) {
   const { season, choose } = useSeasonSession();
   const [notice, setNotice] = useState('');
   const backup = useAction();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [userNotice, setUserNotice] = useState('');
   useEffect(() => { document.querySelector('.tabs a.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }, [pathname, season]);
+  useEffect(() => {
+    if (!userNotice) return;
+    const timer = setTimeout(() => setUserNotice(''), 5000);
+    return () => clearTimeout(timer);
+  }, [userNotice]);
 
   const pick = (s: Season | null) => {
     choose(s);
@@ -51,11 +62,20 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
               <svg {...iconProps}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg>
             </IconButton>
           )}
+          <IconButton label="שנה סיסמה" onClick={() => setChangingPassword(true)}>
+            <svg {...iconProps}><path d="M15 7a2 2 0 0 1 2 2v1h1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h9V9a2 2 0 0 0-2-2" /><path d="M11 15h2" /></svg>
+          </IconButton>
+          {user.role === 'admin' && (
+            <IconButton label="משתמש חדש" onClick={() => setCreatingUser(true)}>
+              <svg {...iconProps}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6" /><path d="M22 11h-6" /></svg>
+            </IconButton>
+          )}
           <IconButton label="התנתק" onClick={onSignOut}>
             <svg {...iconProps}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>
           </IconButton>
         </span>
       </header>
+      {userNotice && <div className="notice" role="status">{userNotice}</div>}
       {season && (
         <nav className="tabs">
           <NavLink to={INVENTORY_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>מלאי</NavLink>
@@ -74,6 +94,16 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
       <main className="container">
         <AppRoutes season={season} onChoose={pick} notice={notice} />
       </main>
+      {changingPassword && (
+        <Modal title="שינוי סיסמה" onClose={() => setChangingPassword(false)}>
+          <ChangePasswordForm onChanged={() => { setChangingPassword(false); setUserNotice('הסיסמה שונתה'); onPasswordChanged(); }} />
+        </Modal>
+      )}
+      {creatingUser && (
+        <Modal title="משתמש חדש" onClose={() => setCreatingUser(false)}>
+          <NewUserForm onCreated={(created) => { setCreatingUser(false); setUserNotice(`המשתמש ${created.email} נוצר. שתף איתו את הסיסמה הזמנית - יתבקש להחליפה בכניסה הראשונה`); }} />
+        </Modal>
+      )}
     </>
   );
 }
@@ -84,7 +114,25 @@ export function App() {
   if (user === null) {
     return <AuthPage onAuthenticated={(u) => { saveSeason(null); setUser(u); }} />;
   }
-  return <Workspace key={user.id} user={user} onSignOut={() => { saveSeason(null); signOut(); }} />;
+  if (user.mustChangePassword) {
+    return (
+      <>
+        <NoticeHost />
+        <ForcedChangePassword
+          onChanged={() => setUser({ ...user, mustChangePassword: false })}
+          onSignOut={() => { saveSeason(null); signOut(); }}
+        />
+      </>
+    );
+  }
+  return (
+    <Workspace
+      key={user.id}
+      user={user}
+      onSignOut={() => { saveSeason(null); signOut(); }}
+      onPasswordChanged={() => setUser({ ...user, mustChangePassword: false })}
+    />
+  );
 }
 
 export default App;

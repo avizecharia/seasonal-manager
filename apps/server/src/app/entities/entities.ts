@@ -1,6 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
 import { ASSISTANT_ENTITIES } from '../Assistant/Assistant.entities';
-import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, PurchaseLineStatus, SaleMode, SaleRow, Species } from '@seasonal-manager/shared-types';
+import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, PurchaseLineStatus, SaleMode, SaleRow, Species, UserRole } from '@seasonal-manager/shared-types';
 
 const num: ValueTransformer = {
   to: (v?: number | null) => v,
@@ -21,6 +21,10 @@ export class UserEntity {
   @Column({ default: 0 }) failedAttempts!: number;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) lockedUntil?: number | null;
   @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
+  /** Only admins may create further users. Elevated by migration/ops, never through the request body. */
+  @Column({ default: 'user' }) role!: UserRole;
+  /** Admin-created users must replace the temporary password before any other API call. */
+  @Column({ default: false }) mustChangePassword!: boolean;
 }
 
 @Entity('product_category')
@@ -225,3 +229,4 @@ export const ALL_ENTITIES = [
   BoxEntity, CustomerEntity, SaleEntity, CancelledOrderEntity, PaymentEntity, ExpenseEntity,
   ...ASSISTANT_ENTITIES,
 ];
+

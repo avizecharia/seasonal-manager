@@ -687,9 +687,19 @@ export interface Credentials {
   password: string;
 }
 
+export type UserRole = 'admin' | 'user';
+
 export interface AuthUser {
   id: number;
   email: string;
+  role: UserRole;
+  /** True for admin-created users until they replace the temporary password. */
+  mustChangePassword: boolean;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface Category {
@@ -789,3 +799,4 @@ export interface PartnerSeasonAccount {
 export interface UpdatePurchaseInput extends CreatePurchaseInput { expectedRevision: number; }
 export interface UpdateOrderInput extends CreateSaleInput { expectedRevision: number; }
 export interface OrderEditData { input: UpdateOrderInput; inventory: InventoryRow[]; }
+

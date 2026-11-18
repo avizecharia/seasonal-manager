@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, HttpException, Post, Req, Res, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, HttpException, Post, Req, Res, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { Credentials, credentialsSchema } from '@seasonal-manager/shared-types';
+import { ChangePasswordInput, Credentials, changePasswordSchema, credentialsSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 import {
@@ -10,6 +10,7 @@ import { AuthService } from '../Service/Auth.servise';
 
 const signupLimit = createIpLimiter(10, 60 * 60_000);
 const loginLimit = createIpLimiter(30, 15 * 60_000);
+const changePasswordLimit = createIpLimiter(20, 15 * 60_000);
 const clientKey = (req: Request) => String(req.headers['x-forwarded-for'] ?? req.ip).split(',')[0].trim();
 
 const asHttpError = (status: number, body: Record<string, unknown>): HttpException =>
@@ -19,18 +20,23 @@ const asHttpError = (status: number, body: Record<string, unknown>): HttpExcepti
 export class AuthController {
   constructor(private readonly service: AuthService) {}
 
+  /**
+   * User creation is admin-only. The caller's session is forwarded to the security service, which
+   * verifies the admin role; the response is the new user only, without a session token, so the
+   * admin stays signed in as themselves and the new user signs in with the temporary password.
+   */
   @Post('signup')
   @HttpCode(201)
-  async signup(@Body(new JoiValidationPipe(credentialsSchema)) body: Credentials, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async signup(@Body(new JoiValidationPipe(credentialsSchema)) body: Credentials, @Req() req: Request) {
     if (!signupLimit(clientKey(req))) throw new HttpException('יותר מדי הרשמות. נסו שוב מאוחר יותר', 429);
     if (await this.service.isRemoteMode()) {
-      const out = await proxyAuthCall('signup', { body }).catch(() => { throw new ServiceUnavailableException('שירות האבטחה אינו זמין, נסו שוב בעוד רגע'); });
-      if (out.status !== 201 || typeof out.body['token'] !== 'string') throw asHttpError(out.status, out.body);
-      res.setHeader('Set-Cookie', sessionCookie(out.body['token'] as string, isSecure(req)));
+      const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+      const out = await proxyAuthCall('signup', { body, token }).catch(() => { throw new ServiceUnavailableException('שירות האבטחה אינו זמין, נסו שוב בעוד רגע'); });
+      if (out.status !== 201) throw asHttpError(out.status, out.body);
       return out.body['user'];
     }
-    const { user, token } = await this.service.signup(body);
-    res.setHeader('Set-Cookie', sessionCookie(token, isSecure(req)));
+    if (!(await this.service.isAdmin(currentUserId()))) throw new ForbiddenException('רק מנהל יכול ליצור משתמשים');
+    const { user } = await this.service.signup(body);
     return user;
   }
 
@@ -65,6 +71,24 @@ export class AuthController {
     res.setHeader('Set-Cookie', clearedCookie(isSecure(req)));
   }
 
+  /**
+   * Authenticated password change. The security service verifies the current password, clears the
+   * forced-change flag and revokes every other session of this user; the changing session stays valid.
+   */
+  @Post('change-password')
+  @HttpCode(204)
+  async changePassword(@Body(new JoiValidationPipe(changePasswordSchema)) body: ChangePasswordInput, @Req() req: Request) {
+    if (!changePasswordLimit(clientKey(req))) throw new HttpException('יותר מדי ניסיונות. נסו שוב בעוד כמה דקות', 429);
+    if (await this.service.isRemoteMode()) {
+      const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+      if (!token) throw new UnauthorizedException('נדרשת התחברות');
+      const out = await proxyAuthCall('change-password', { body, token }).catch(() => { throw new ServiceUnavailableException('שירות האבטחה אינו זמין, נסו שוב בעוד רגע'); });
+      if (out.status !== 204) throw asHttpError(out.status, out.body);
+      return;
+    }
+    await this.service.changePassword(currentUserId(), body);
+  }
+
   @Get('me')
   async me(@Req() req: Request) {
     if (await this.service.isRemoteMode()) {
@@ -80,4 +104,4 @@ export class AuthController {
     }
     return this.service.me(currentUserId());
   }
-          }
+}

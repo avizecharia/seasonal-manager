@@ -3,14 +3,19 @@ import type { NextFunction, Request, Response } from 'express';
 import { DataSource } from 'typeorm';
 import { runAsUser } from '../../Shared/Tenant/Tenant.helpers';
 import {
-  PUBLIC_AUTH_PATHS, SESSION_COOKIE, SecurityUnavailableError, ensureLocalUserRow, exchangeLegacySession,
+  PASSWORD_CHANGE_PATHS, PUBLIC_AUTH_PATHS, SESSION_COOKIE, SecurityUnavailableError, ensureLocalUserRow, exchangeLegacySession,
   introspectRemote, isSecure, localAcceptanceAllowed, readCookie, readSession, remoteAuthMode, sessionCookie,
 } from './Auth.helpers';
 
 const UNAUTHORIZED = { message: 'נדרשת התחברות', statusCode: 401 };
+const MUST_CHANGE_PASSWORD = { message: 'יש להחליף סיסמה לפני המשך', statusCode: 403 };
 const SECURITY_DOWN = { message: 'שירות האבטחה אינו זמין, נסו שוב בעוד רגע', statusCode: 503 };
 const CUTOVER_IN_PROGRESS = { message: 'תחזוקה זמנית, נסו שוב בעוד דקה', statusCode: 503 };
 
+const pathAllowedWhilePasswordChange = (url: string): boolean => {
+  const path = url.split('?')[0];
+  return PASSWORD_CHANGE_PATHS.some((allowed) => path.endsWith(allowed));
+};
 
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
@@ -45,14 +50,18 @@ export class AuthMiddleware implements NestMiddleware {
           const exchanged = await exchangeLegacySession(legacyUserId, token);
           if (exchanged.kind === 'minted') {
             res.setHeader('Set-Cookie', sessionCookie(exchanged.token, isSecure(req)));
-            identity = { userId: legacyUserId, email: exchanged.email };
+            identity = { userId: legacyUserId, email: exchanged.email, role: exchanged.role, mustChangePassword: exchanged.mustChangePassword };
           } else if (exchanged.kind === 'reused') {
-            identity = { userId: legacyUserId, email: exchanged.email };
+            identity = { userId: legacyUserId, email: exchanged.email, role: exchanged.role, mustChangePassword: exchanged.mustChangePassword };
           }
         }
       }
       if (!identity) {
         res.status(401).json(UNAUTHORIZED);
+        return;
+      }
+      if (identity.mustChangePassword && !pathAllowedWhilePasswordChange(req.originalUrl)) {
+        res.status(403).json(MUST_CHANGE_PASSWORD);
         return;
       }
       if (!this.ensured.has(identity.userId)) {
@@ -79,9 +88,16 @@ export class AuthMiddleware implements NestMiddleware {
         res.status(503).json(CUTOVER_IN_PROGRESS);
         return;
       }
+      if (dataSource) {
+        const rows = (await dataSource.query('SELECT "mustChangePassword" FROM "app_user" WHERE "id" = $1', [userId])) as { mustChangePassword: boolean }[];
+        if (rows[0]?.mustChangePassword && !pathAllowedWhilePasswordChange(req.originalUrl)) {
+          res.status(403).json(MUST_CHANGE_PASSWORD);
+          return;
+        }
+      }
       return runAsUser(userId, next);
     }
     if (PUBLIC_AUTH_PATHS.some((path) => req.originalUrl.split('?')[0].endsWith(path))) return next();
     res.status(401).json(UNAUTHORIZED);
   }
-      }
+}

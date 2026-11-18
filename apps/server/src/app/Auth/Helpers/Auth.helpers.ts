@@ -1,13 +1,16 @@
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import type { Request } from 'express';
 import type { DataSource } from 'typeorm';
+import { UserRole } from '@seasonal-manager/shared-types';
 
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 export const MAX_FAILED_ATTEMPTS = 8;
 export const LOCK_MINUTES = 15;
 
 export const SESSION_COOKIE = 'sid';
-export const PUBLIC_AUTH_PATHS = ['/auth/signup', '/auth/login', '/auth/logout'];
+export const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/logout'];
+/** While mustChangePassword is set, only these paths are reachable; everything else answers 403. */
+export const PASSWORD_CHANGE_PATHS = ['/auth/change-password', '/auth/logout', '/auth/me'];
 
 export const authSecret = (): string => {
   const secret = process.env['AUTH_SECRET'];
@@ -167,38 +170,45 @@ async function securityFetch(path: string, init: { method?: 'GET' | 'POST'; body
 /** Returns the verified identity, or null when the token is unknown/revoked/expired. Throws SecurityUnavailableError when the answer is unknown. */
 export const MAX_TOKEN_LENGTH = 512;
 
-export async function introspectRemote(token: string): Promise<{ userId: number; email: string } | null> {
+export async function introspectRemote(token: string): Promise<{ userId: number; email: string; role: UserRole; mustChangePassword: boolean } | null> {
   if (token.length > MAX_TOKEN_LENGTH) return null;
   const res = await securityFetch('/api/internal/introspect', { body: { token }, internal: true, retryOnTimeout: true });
   if (res.status === 401) return null;
   if (!res.ok) throw new SecurityUnavailableError(`introspect status ${res.status}`);
-  const data = (await res.json()) as { userId?: number; email?: string };
-  return typeof data.userId === 'number' && typeof data.email === 'string' ? { userId: data.userId, email: data.email } : null;
+  const data = (await res.json()) as { userId?: number; email?: string; role?: UserRole; mustChangePassword?: boolean };
+  return typeof data.userId === 'number' && typeof data.email === 'string'
+    ? { userId: data.userId, email: data.email, role: data.role === 'admin' ? 'admin' : 'user', mustChangePassword: data.mustChangePassword === true }
+    : null;
 }
 
 /** One-time transparent swap of a still-valid legacy HMAC session for a revocable opaque one.
     The security service records the legacy token's hash: each legacy session can be exchanged
     exactly once, so logging out cannot be bypassed by replaying the old token. */
-export type ExchangeResult = { kind: 'minted'; token: string; email: string } | { kind: 'reused'; email: string } | { kind: 'dead' };
+export type ExchangeResult =
+  | { kind: 'minted'; token: string; email: string; role: UserRole; mustChangePassword: boolean }
+  | { kind: 'reused'; email: string; role: UserRole; mustChangePassword: boolean }
+  | { kind: 'dead' };
 
 export async function exchangeLegacySession(userId: number, legacyToken: string): Promise<ExchangeResult> {
   const legacyTokenHash = createHash('sha256').update(legacyToken).digest('hex');
   const res = await securityFetch('/api/internal/exchange', { body: { userId, legacyTokenHash }, internal: true, retryOnTimeout: true });
   if (res.status === 404 || res.status === 401) return { kind: 'dead' }; // unknown user / closed or replayed legacy token
   if (!res.ok) throw new SecurityUnavailableError(`exchange status ${res.status}`);
-  const data = (await res.json()) as { token?: string; reused?: boolean; user?: { email?: string } };
+  const data = (await res.json()) as { token?: string; reused?: boolean; user?: { email?: string; role?: UserRole; mustChangePassword?: boolean } };
+  const role: UserRole = data.user?.role === 'admin' ? 'admin' : 'user';
+  const mustChangePassword = data.user?.mustChangePassword === true;
   if (data.reused === true && typeof data.user?.email === 'string') {
     // A racing request already exchanged this cookie: same identity, no new cookie to set.
-    return { kind: 'reused', email: data.user.email };
+    return { kind: 'reused', email: data.user.email, role, mustChangePassword };
   }
   return typeof data.token === 'string' && typeof data.user?.email === 'string'
-    ? { kind: 'minted', token: data.token, email: data.user.email }
+    ? { kind: 'minted', token: data.token, email: data.user.email, role, mustChangePassword }
     : { kind: 'dead' };
 }
 
 /** Proxy for browser-facing auth calls (signup/login/logout/me) to the security service. */
 export async function proxyAuthCall(
-  path: 'signup' | 'login' | 'logout' | 'me',
+  path: 'signup' | 'login' | 'logout' | 'me' | 'change-password',
   opts: { body?: unknown; token?: string } = {},
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const res = await securityFetch(`/api/auth/${path}`, { ...opts, method: path === 'me' ? 'GET' : 'POST' });
@@ -223,4 +233,5 @@ export async function ensureLocalUserRow(dataSource: DataSource, userId: number,
     }
   }
        }
+
 

@@ -96,7 +96,7 @@ d('API מול PostgreSQL', () => {
       ],
     }).compile();
     app = mod.createNestApplication();
-    const guard = new AuthMiddleware();
+    const guard = new AuthMiddleware(mod.get(DataSource));
     app.use((req: never, res: never, next: never) => guard.use(req, res, next));
     await app.init();
     await seedFixtures(mod.get(DataSource), 1);
@@ -163,20 +163,33 @@ d('API מול PostgreSQL', () => {
       fetch(`${base}${path}`, { ...init, headers: { ...json, cookie: '', ...(init.headers as Record<string, string>) } });
     const FORBIDDEN_TEXT = ['אתרוג', 'משה כהן', 'מטעי הגליל', 'מצה', 'לקוח יתרה'];
 
-    it('בלי התחברות כל נתיב חוץ מהרשמה וכניסה מחזיר 401', async () => {
+    it('בלי התחברות כל נתיב חוץ מכניסה מחזיר 401', async () => {
       for (const path of ['/seasons', '/customers', '/summary?seasonId=1', '/auth/me', '/categories']) expect((await anon(path)).status).toBe(401);
       expect((await anon('/seasons', { method: 'POST', body: '{}' })).status).toBe(401);
+      // Signup is admin-only: an anonymous caller is rejected before validation.
+      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '12345678' }) })).status).toBe(401);
     });
 
-    it('הרשמה: סיסמה קצרה ואימייל לא תקין נדחים, כפילות 409, ומתחיל ריק', async () => {
-      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '123' }) })).status).toBe(400);
-      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'nope', password: '12345678' }) })).status).toBe(400);
-      const ok = await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'B@Test.local', password: '12345678' }) });
+    it('הרשמה: רק מנהל יוצר משתמש, ולידציה ו-409 נשמרים, והמשתמש החדש מחליף סיסמה ומתחיל ריק', async () => {
+      // User 1 is not an admin: forbidden even with a valid session.
+      const asOne = (body: unknown) => fetch(`${base}/auth/signup`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      expect((await asOne({ email: 'b@test.local', password: '12345678' })).status).toBe(403);
+      await app.get(DataSource).query(`UPDATE app_user SET role = 'admin' WHERE id = 1`);
+      expect((await asOne({ email: 'b@test.local', password: '123' })).status).toBe(400);
+      expect((await asOne({ email: 'nope', password: '12345678' })).status).toBe(400);
+      const ok = await asOne({ email: 'B@Test.local', password: '12345678' });
       expect(ok.status).toBe(201);
-      expect(ok.headers.get('set-cookie')).toMatch(/sid=.+HttpOnly.+SameSite=Lax/);
-      cookieB = (ok.headers.get('set-cookie') ?? '').split(';')[0];
-      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '87654321' }) })).status).toBe(409);
-      expect(await (await asB('/auth/me')).json()).toMatchObject({ email: 'b@test.local' });
+      // No cookie is set: the admin stays signed in as themselves.
+      expect(ok.headers.get('set-cookie')).toBeNull();
+      expect((await asOne({ email: 'b@test.local', password: '87654321' })).status).toBe(409);
+      // The new user signs in with the temporary password and must replace it before anything else.
+      const login = await anon('/auth/login', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '12345678' }) });
+      expect(login.headers.get('set-cookie')).toMatch(/sid=.+HttpOnly.+SameSite=Lax/);
+      cookieB = (login.headers.get('set-cookie') ?? '').split(';')[0];
+      expect(await (await asB('/auth/me')).json()).toMatchObject({ email: 'b@test.local', mustChangePassword: true });
+      expect((await asB('/seasons')).status).toBe(403);
+      expect((await asB('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: '12345678', newPassword: '12345678' }) })).status).toBe(204);
+      expect(await (await asB('/auth/me')).json()).toMatchObject({ email: 'b@test.local', mustChangePassword: false });
       for (const path of ['/seasons', '/customers', '/suppliers', '/categories', '/payments']) expect(await (await asB(path)).json()).toEqual([]);
     });
 
@@ -543,3 +556,4 @@ d('API מול PostgreSQL', () => {
     });
   });
 });
+

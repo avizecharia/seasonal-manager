@@ -1,7 +1,7 @@
 import { ConflictException, HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, IsNull, Repository } from 'typeorm';
-import { Credentials } from '@seasonal-manager/shared-types';
+import { EntityManager, IsNull, Not, Repository } from 'typeorm';
+import { AuthUser, ChangePasswordInput, Credentials } from '@seasonal-manager/shared-types';
 import { AuthControlEntity, AuthSessionEntity, LegacyExchangeEntity, SecurityUserEntity } from './entities/entities';
 import { AUTH_WRITE_LOCK_ID, LOCK_MINUTES, MAX_FAILED_ATTEMPTS, MAX_TOKEN_LENGTH, SESSION_SECONDS, hashPassword, hashToken, newSessionToken, verifyPassword } from './auth.helpers';
 
@@ -12,6 +12,13 @@ export interface IssuedSession {
   token: string;
   expiresAt: number;
 }
+
+const toAuthUser = (user: SecurityUserEntity): AuthUser => ({
+  id: user.id,
+  email: user.email,
+  role: user.role,
+  mustChangePassword: user.mustChangePassword,
+});
 
 @Injectable()
 export class SecurityService {
@@ -35,17 +42,22 @@ export class SecurityService {
     });
   }
 
-  async signup(raw: Credentials): Promise<{ user: { id: number; email: string } } & IssuedSession> {
+  /**
+   * Admin-only user creation. The new user gets the admin-chosen temporary password and is
+   * forced to replace it on first login; no session is issued here, so the admin's own
+   * session is untouched. Any role field in the body is ignored (stripped by the pipe).
+   */
+  async createUser(raw: Credentials): Promise<{ user: AuthUser }> {
     const input = { ...raw, email: raw.email.trim().toLowerCase() };
     return this.withAuthWriteLock(async (m) => {
       const users = m.getRepository(SecurityUserEntity);
       if (await users.findOneBy({ email: input.email })) throw new ConflictException('כבר קיים משתמש עם האימייל הזה');
-      const user = await users.save(users.create({ email: input.email, passwordHash: hashPassword(input.password) }));
-      return { user: { id: user.id, email: user.email }, ...(await this.issueSession(user.id, m)) };
+      const user = await users.save(users.create({ email: input.email, passwordHash: hashPassword(input.password), mustChangePassword: true }));
+      return { user: toAuthUser(user) };
     });
   }
 
-  async login(raw: Credentials): Promise<{ user: { id: number; email: string } } & IssuedSession> {
+  async login(raw: Credentials): Promise<{ user: AuthUser } & IssuedSession> {
     const input = { ...raw, email: raw.email.trim().toLowerCase() };
     // Failure bookkeeping must COMMIT before the error is thrown - throwing inside the
     // transaction would roll back the very failedAttempts/lock write it records.
@@ -69,7 +81,27 @@ export class SecurityService {
     }
     if (result.kind === 'locked') throw new HttpException('יותר מדי ניסיונות. נסו שוב בעוד כמה דקות', 429);
     if (result.kind === 'wrong') throw new UnauthorizedException(WRONG);
-    return { user: { id: result.user.id, email: result.user.email }, ...(await this.issueSession(result.user.id)) };
+    return { user: toAuthUser(result.user), ...(await this.issueSession(result.user.id)) };
+  }
+
+  /**
+   * Authenticated password change. Verifies the current password, clears the forced-change
+   * flag and any lockout, and revokes every OTHER session of this user: a session hijacked
+   * before the change dies with the old password, while the changing session stays valid.
+   */
+  async changePassword(user: SecurityUserEntity, keepToken: string | undefined, raw: ChangePasswordInput): Promise<void> {
+    if (!verifyPassword(raw.currentPassword, user.passwordHash)) {
+      throw new UnauthorizedException('הסיסמה הנוכחית שגויה');
+    }
+    const passwordHash = hashPassword(raw.newPassword);
+    await this.users.manager.transaction(async (m) => {
+      await m.query('SELECT pg_advisory_xact_lock($1)', [AUTH_WRITE_LOCK_ID]);
+      await m.getRepository(SecurityUserEntity).update({ id: user.id }, { passwordHash, mustChangePassword: false, failedAttempts: 0, lockedUntil: null });
+      await m.getRepository(AuthSessionEntity).update(
+        { userId: user.id, revokedAt: IsNull(), ...(keepToken ? { tokenHash: Not(hashToken(keepToken)) } : {}) },
+        { revokedAt: Date.now() },
+      );
+    });
   }
 
   private async issueSession(userId: number, m?: EntityManager): Promise<IssuedSession> {
@@ -114,7 +146,7 @@ export class SecurityService {
    * - live minted session -> 'reused' with its user (concurrent same-cookie requests do not 401;
    *   the app instance replaces its cookie from the introspect proof it already holds)
    */
-  async exchange(userId: number, legacyTokenHash: string): Promise<(({ user: { id: number; email: string } } & IssuedSession) | 'unknown-user' | 'closed' | 'replayed' | { reused: { id: number; email: string } })> {
+  async exchange(userId: number, legacyTokenHash: string): Promise<(({ user: AuthUser } & IssuedSession) | 'unknown-user' | 'closed' | 'replayed' | { reused: AuthUser })> {
     return this.users.manager.transaction(async (m) => {
       await m.query('SELECT pg_advisory_xact_lock($1)', [AUTH_WRITE_LOCK_ID]);
       const users = m.getRepository(SecurityUserEntity);
@@ -126,11 +158,11 @@ export class SecurityService {
         if (existing.closedAt) return 'closed';
         const session = await m.getRepository(AuthSessionEntity).findOneBy({ tokenHash: existing.sessionTokenHash });
         if (!session || session.revokedAt || session.expiresAt <= Date.now()) return 'replayed';
-        return { reused: { id: user.id, email: user.email } };
+        return { reused: toAuthUser(user) };
       }
       const issued = await this.issueSession(userId, m);
       await legacyRows.save(legacyRows.create({ legacyTokenHash, userId, sessionTokenHash: hashToken(issued.token) }));
-      return { user: { id: user.id, email: user.email }, ...issued };
+      return { user: toAuthUser(user), ...issued };
     });
   }
 }

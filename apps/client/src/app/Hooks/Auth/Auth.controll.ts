@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { AuthUser, credentialsSchema, JOI_OPTIONS, toHebrewErrors } from '@seasonal-manager/shared-types';
+import { AuthUser, ChangePasswordInput, Credentials, changePasswordSchema, credentialsSchema, JOI_OPTIONS, toHebrewErrors } from '@seasonal-manager/shared-types';
 import { ApiError, UNAUTHORIZED_EVENT } from '@seasonal-manager/client-utils';
-import { authenticate, fetchMe, logout } from '../../Services/Auth/Auth.servise';
+import { changePassword, createUser, fetchMe, login, logout } from '../../Services/Auth/Auth.servise';
 
 export function useAuth() {
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
@@ -26,27 +26,28 @@ export function useAuth() {
   return { user, setUser, signOut };
 }
 
-export function useAuthForm(onAuthenticated: (user: AuthUser) => void) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+/** One-shot credential form state shared by login and the admin's new-user form. */
+function useCredentialsForm(submit: (credentials: Credentials) => Promise<void>) {
   const [values, setValues] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // Synchronous guard: two submits in the same tick (double Enter / double click) must not
-  // both reach authenticate - React state updates too late to catch that.
+  // both reach the server - React state updates too late to catch that.
   const busyRef = useRef(false);
 
   const setField = (field: 'email' | 'password', value: string) => setValues((current) => ({ ...current, [field]: value }));
 
-  async function submit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (busyRef.current) return;
-    const { error } = credentialsSchema.validate({ email: values.email.trim().toLowerCase(), password: values.password }, JOI_OPTIONS);
+    const credentials = { email: values.email.trim().toLowerCase(), password: values.password };
+    const { error } = credentialsSchema.validate(credentials, JOI_OPTIONS);
     if (error) return setErrors(toHebrewErrors(error));
     setErrors([]);
     busyRef.current = true;
     setBusy(true);
     try {
-      onAuthenticated(await authenticate(mode, { email: values.email.trim().toLowerCase(), password: values.password }));
+      await submit(credentials);
     } catch (err) {
       setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה']);
     } finally {
@@ -55,5 +56,46 @@ export function useAuthForm(onAuthenticated: (user: AuthUser) => void) {
     }
   }
 
-  return { mode, setMode, values, errors, busy, setField, submit };
+  return { values, errors, busy, setField, onSubmit };
+}
+
+export function useLoginForm(onAuthenticated: (user: AuthUser) => void) {
+  return useCredentialsForm(async (credentials) => onAuthenticated(await login(credentials)));
+}
+
+export function useNewUserForm(onCreated: (user: AuthUser) => void) {
+  return useCredentialsForm(async (credentials) => onCreated(await createUser(credentials)));
+}
+
+export function useChangePasswordForm(onChanged: () => void) {
+  const [values, setValues] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+
+  const setField = (field: 'currentPassword' | 'newPassword' | 'confirmPassword', value: string) =>
+    setValues((current) => ({ ...current, [field]: value }));
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (busyRef.current) return;
+    const input: ChangePasswordInput = { currentPassword: values.currentPassword, newPassword: values.newPassword };
+    const { error } = changePasswordSchema.validate(input, JOI_OPTIONS);
+    if (error) return setErrors(toHebrewErrors(error));
+    if (values.newPassword !== values.confirmPassword) return setErrors(['הסיסמאות החדשות אינן זהות']);
+    setErrors([]);
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await changePassword(input);
+      onChanged();
+    } catch (err) {
+      setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה']);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return { values, errors, busy, setField, onSubmit };
 }

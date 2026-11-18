@@ -1,4 +1,5 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
+import { UserRole } from '@seasonal-manager/shared-types';
 
 /** Epoch milliseconds. node-pg returns bigint columns as strings, so read back as numbers. */
 const ms: ValueTransformer = {
@@ -15,6 +16,10 @@ export class SecurityUserEntity {
   @Column({ default: 0 }) failedAttempts!: number;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) lockedUntil?: number | null;
   @Column({ type: 'bigint', transformer: ms, default: () => `FLOOR(EXTRACT(EPOCH FROM now())*1000)::bigint` }) createdAt!: number;
+  /** Only admins may create further users. Elevated by migration/ops, never through the request body. */
+  @Column({ default: 'user' }) role!: UserRole;
+  /** Admin-created users must replace the temporary password before any other API call. */
+  @Column({ default: false }) mustChangePassword!: boolean;
 }
 
 /** Opaque revocable sessions. Only the sha256 of the token is stored; the raw token exists only in the user's cookie. */

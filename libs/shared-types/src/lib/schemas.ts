@@ -298,6 +298,11 @@ export const credentialsSchema = Joi.object({
   password: Joi.string().min(8).max(200).required().messages({ '*': 'סיסמה חייבת להיות באורך 8 תווים לפחות' }),
 });
 
+export const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().min(1).max(200).required().messages({ '*': 'חובה להזין את הסיסמה הנוכחית' }),
+  newPassword: Joi.string().min(8).max(200).required().messages({ '*': 'סיסמה חייבת להיות באורך 8 תווים לפחות' }),
+});
+
 export const createCategorySchema = Joi.object({
   name: Joi.string().trim().min(2).max(60).required(),
 });
@@ -313,3 +318,4 @@ export const createSeasonSchema = Joi.object({
 
 export const updatePurchaseSchema = (createPurchaseSchema as Joi.ObjectSchema).keys({ expectedRevision: Joi.number().integer().min(0).required() });
 export const updateOrderSchema = (createSaleSchema as Joi.ObjectSchema).keys({ expectedRevision: Joi.number().integer().min(0).required() });
+

@@ -2,8 +2,9 @@ import { DataSourceOptions } from 'typeorm';
 import { ALL_SECURITY_ENTITIES } from '../entities/entities';
 import { InitialSchema1763400000000 } from './1763400000000-InitialSchema';
 import { NumericEpochDates1763500001000 } from './1763500001000-NumericEpochDates';
+import { AddUserRoles1763600000000 } from './1763600000000-AddUserRoles';
 
-export const SECURITY_MIGRATIONS = [InitialSchema1763400000000, NumericEpochDates1763500001000];
+export const SECURITY_MIGRATIONS = [InitialSchema1763400000000, NumericEpochDates1763500001000, AddUserRoles1763600000000];
 
 export function buildSecurityDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
   const common = { type: 'postgres' as const, entities: ALL_SECURITY_ENTITIES, migrations: SECURITY_MIGRATIONS, migrationsRun: true, synchronize: false };
@@ -24,3 +25,4 @@ export function buildSecurityDataSourceOptions(env: NodeJS.ProcessEnv = process.
     extra: env['DB_SCHEMA'] ? { options: `-c search_path=${env['DB_SCHEMA']}` } : undefined,
   };
 }
+

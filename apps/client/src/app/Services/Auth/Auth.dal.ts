@@ -1,4 +1,4 @@
-import { AuthUser, Credentials } from '@seasonal-manager/shared-types';
+import { AuthUser, ChangePasswordInput, Credentials } from '@seasonal-manager/shared-types';
 import { ApiError, postJson } from '@seasonal-manager/client-utils';
 import { AUTH_API } from './Auth.route';
 
@@ -26,7 +26,23 @@ export async function getMe(): Promise<AuthUser | null> {
   return null;
 }
 
-export const postAuth = (mode: 'login' | 'signup', credentials: Credentials) => postJson<AuthUser>(`${AUTH_API}/${mode}`, credentials);
+export const postLogin = (credentials: Credentials) => postJson<AuthUser>(`${AUTH_API}/login`, credentials);
+
+/** Admin-only user creation; the new user must replace this temporary password on first login. */
+export const postCreateUser = (credentials: Credentials) => postJson<AuthUser>(`${AUTH_API}/signup`, credentials);
+
+/** The server verifies the current password and revokes the user's other sessions; this session stays valid. */
+export const postChangePassword = async (input: ChangePasswordInput): Promise<void> => {
+  const res = await fetch(`${AUTH_API}/change-password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new ApiError(data.message ?? 'שינוי הסיסמה נכשל');
+  }
+};
 
 /** Throws unless the server actually confirmed the logout - a silent 2xx-less failure must not read as signed out. */
 export const postLogout = async (): Promise<void> => {
@@ -36,4 +52,3 @@ export const postLogout = async (): Promise<void> => {
     throw new ApiError(data.message ?? 'ההתנתקות נכשלה');
   }
 };
-

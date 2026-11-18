@@ -17,7 +17,7 @@ export class InternalController {
     this.assertInternal(key);
     const user = await this.service.validateToken(typeof body?.token === 'string' ? body.token : undefined);
     if (!user) throw new UnauthorizedException();
-    return { userId: user.id, email: user.email };
+    return { userId: user.id, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword };
   }
 
   @Post('exchange')
@@ -34,3 +34,4 @@ export class InternalController {
     return issued;
   }
 }
+
