@@ -8,6 +8,8 @@ export interface AssistantCallContext {
   userId: number;
   /** Epoch ms the conversation was created. Absent when only the user is known (the status check). */
   conversationCreatedAt?: number;
+  /** A hint only; never an authorization. */
+  currentSeasonId?: number;
 }
 
 /** A refusal with a stable code and a Hebrew message the user can read. */

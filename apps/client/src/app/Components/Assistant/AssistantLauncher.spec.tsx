@@ -161,3 +161,24 @@ describe('AssistantLauncher isolation and drafts', () => {
     expect(screen.queryByText('של משתמש א')).toBeNull();
   });
 });
+
+
+describe('Assistant current season hint', () => {
+  it('captures the current UI season for a turn; retries keep the original season context', async () => {
+    const view = render(<AssistantLauncher currentSeasonId={71} />);
+    fireEvent.click(screen.getByLabelText('פתח את העוזר'));
+    await screen.findByText(/עדיין אין שיחות/);
+    fireEvent.click(screen.getByText('שיחה חדשה'));
+    failSend = true;
+    fireEvent.change(screen.getByLabelText('הודעה לעוזר'), { target: { value: 'מה הרווח?' } });
+    fireEvent.click(screen.getByText('שלח'));
+    await screen.findByRole('alert');
+    view.rerender(<AssistantLauncher currentSeasonId={72} />);
+    failSend = false;
+    fireEvent.click(screen.getByText('שלח'));
+    await screen.findByText('תשובה');
+    const sends = calls.filter((c) => c.method === 'POST' && c.url.endsWith('/messages'));
+    expect(sends.map((c) => (c.body as { currentSeasonId: number }).currentSeasonId)).toEqual([71, 71]);
+    expect((sends[0].body as { clientMessageId: string }).clientMessageId).toBe((sends[1].body as { clientMessageId: string }).clientMessageId);
+  });
+});

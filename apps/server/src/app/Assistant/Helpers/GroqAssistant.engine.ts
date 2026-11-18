@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AssistantAnswer, AssistantCallContext, AssistantEngine, AssistantHistoryItem, AssistantRefusal } from './Assistant.engine';
+import { AssistantSeason, SeasonFetcher, SCOPED_COMPOSE_PROMPT, SEASON_SCHEMA, allowedSeasons, appSeasonMarker, clarifySeason, parseSeasonChoice, qaSeasonIds, readAppSeason, readSeason, resolveSeason, seasonMarker, seasonPrompt, stripSeason } from './Assistant.season';
 import { ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import {
   CLARIFY_PRODUCT_PROVIDER, COMPOSE_SYSTEM_PROMPT, FALLBACK_PROVIDER, FALLBACK_TEXT, FETCH_FAILED_PROVIDER, FETCH_FAILED_TEXT, NEEDS_PRODUCT_PROVIDER, NO_PRODUCT_PROVIDER,
@@ -9,6 +10,8 @@ import {
 import { checkParts, clarifyMany, clarifyNeeds, noProduct, productNames, resolveById, resolveProduct } from './Assistant.product';
 import { CallCap, TokenLedger } from './Assistant.ledger';
 import { InventoryFetcher, SeasonSummaryFetcher, SummaryField, cleanLabel, pickSummary, prepareInventory } from './Assistant.tools';
+
+const composeFormat = (scoped: boolean) => scoped ? { type: 'json_schema', json_schema: { ...RESPONSE_FORMAT.json_schema, schema: { ...RESPONSE_FORMAT.json_schema.schema, properties: { ...RESPONSE_FORMAT.json_schema.schema.properties, season: SEASON_SCHEMA }, required: [...RESPONSE_FORMAT.json_schema.schema.required, 'season'] } } } : RESPONSE_FORMAT;
 
 export const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 export const DEFAULT_MODEL = 'openai/gpt-oss-120b';
@@ -80,10 +83,13 @@ export class GroqAssistantEngine implements AssistantEngine {
     private readonly now: () => number = Date.now,
     private readonly summary?: SeasonSummaryFetcher,
     private readonly inventory?: InventoryFetcher,
+    private readonly seasons?: SeasonFetcher,
   ) {}
 
   isEnabled(ctx?: AssistantCallContext): boolean {
     const cfg = readGroqConfig(this.env());
+    const ids = qaSeasonIds(this.env()['ASSISTANT_QA_SEASON_IDS']);
+    if (ids !== null && (ids.length !== 2 || !this.seasons)) return false;
     if (!cfg.enabled || !cfg.apiKey || cfg.qaUserId === null || cfg.qaSince === null) return false;
     if (!ctx || ctx.userId !== cfg.qaUserId) return false;
     if (ctx.conversationCreatedAt !== undefined && ctx.conversationCreatedAt < cfg.qaSince) return false;
@@ -95,29 +101,61 @@ export class GroqAssistantEngine implements AssistantEngine {
     if (!this.isEnabled(ctx) || ctx?.conversationCreatedAt === undefined) throw new AssistantRefusal('assistant_disabled', 'העוזר עדיין לא מחובר');
     if (history.length > QA_MAX_TURNS * 2 + 1) throw new AssistantRefusal('assistant_test_limit', 'שיחת הבדיקה הגיעה לאורך המרבי. פתח שיחה חדשה');
 
-    const compose = cfg.qaSeasonId !== null && !!this.summary && !!this.inventory;
+    const ids = qaSeasonIds(this.env()['ASSISTANT_QA_SEASON_IDS']);
+    const scoped = ids !== null;
+    let catalog: AssistantSeason[] = [];
+    if (scoped) {
+      try { catalog = allowedSeasons(await this.seasons!(ctx.userId, ids), ids); } catch { /* fail closed */ }
+      if (catalog.length !== 2) return { text: clarifySeason([]).text, providerText: '[נדרשת הבהרת עונה]' };
+    }
+    const compose = (scoped || cfg.qaSeasonId !== null) && !!this.summary && !!this.inventory;
+    if (scoped && !compose) throw new AssistantRefusal('assistant_disabled', 'העוזר עדיין לא מחובר');
     const used = compose ? history.slice(-COMPOSE_HISTORY) : history;
     // The server's own focus marker is read only from the assistant message right before the new user message, and is removed from everything the provider gets.
     const before = used.length >= 2 ? used[used.length - 2] : undefined;
-    const focusId = before && before.role === 'assistant' ? readFocus(before.content) : null;
+    let focusId = before && before.role === 'assistant' ? readFocus(before.content) : null;
+    const priorSeasonId = before && before.role === 'assistant' ? readSeason(before.content) : null;
+    const priorAppId = before && before.role === 'assistant' ? readAppSeason(before.content) : undefined;
     // Every message is stripped of the server marker and of the fixed hint token (so a user cannot forge either). Only the assistant message right
     // before the new user message gets the fixed hint, and only when a marker was decoded from it.
     const prevIndex = used.length - 2;
-    const forProvider = used.map((h, i) => ({ ...h, content: i === prevIndex && h.role === 'assistant' && focusId !== null ? withFocusHint(h.content) : stripFocus(h.content) }));
-    const messages: ChatMessage[] = [{ role: 'system', content: compose ? COMPOSE_SYSTEM_PROMPT : SYSTEM_PROMPT }, ...forProvider];
-    const bound = promptTokenBound(messages, compose ? 600 : 0);
+    const forProvider = used.map((h, i) => ({ ...h, content: stripSeason(i === prevIndex && h.role === 'assistant' && focusId !== null ? withFocusHint(h.content) : stripFocus(h.content)) }));
+    const messages: ChatMessage[] = [{ role: 'system', content: compose ? (scoped ? SCOPED_COMPOSE_PROMPT + seasonPrompt(catalog) : COMPOSE_SYSTEM_PROMPT) : SYSTEM_PROMPT }, ...forProvider];
+    const bound = promptTokenBound(messages, compose ? (scoped ? Buffer.byteLength(JSON.stringify(composeFormat(true)), 'utf8') : 600) : 0);
     if (bound > PROMPT_TOKEN_CAP) throw new AssistantRefusal('assistant_too_long', 'ההודעה ארוכה מדי לבדיקה. קצר אותה או פתח שיחה חדשה');
 
-    const content = await this.callOnce(cfg, messages, compose, bound + MAX_COMPLETION_TOKENS);
+    let content = await this.callOnce(cfg, messages, compose, bound + MAX_COMPLETION_TOKENS, scoped);
+    let resolved: AssistantSeason | undefined;
+    if (scoped) {
+      let object: Record<string, unknown> | null = null;
+      try { const candidate = typeof content === 'string' ? JSON.parse(content) : content; if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) object = candidate as Record<string, unknown>; } catch { /* fail closed */ }
+      const rest = object ? Object.fromEntries(Object.entries(object).filter(([key]) => key !== 'season')) : {};
+      const checked = parseComposeDetailed(JSON.stringify(rest));
+      // Casual conversation and unsupported requests need no season and must not trigger a business read.
+      if (checked.ok && checked.out.parts.every((p) => p.kind !== 'show_data' && p.kind !== 'needs_product')) {
+        const answer = await this.compose(JSON.stringify(rest), history, ctx.userId, 0, null);
+        const old = catalog.find((s) => s.id === priorSeasonId);
+        return { text: answer.text.replace('לעונות אחרות', 'לעונות שאינן בניסוי'), providerText: answer.providerText + (old ? ` ${seasonMarker(old.id)} ${appSeasonMarker(priorAppId ?? undefined)}` : '') };
+      }
+      const choice = parseSeasonChoice(object?.['season']);
+      const latest = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
+      const resolution = choice ? resolveSeason(choice, latest, catalog, ctx.currentSeasonId, priorSeasonId, priorAppId) : clarifySeason(catalog);
+      if ('text' in resolution) return { text: resolution.text, providerText: '[נדרשת הבהרת עונה]' };
+      resolved = resolution.season;
+      // A legacy product marker has no season proof. Never reuse it in scoped mode.
+      if (priorSeasonId !== resolved.id) focusId = null;
+      content = JSON.stringify(rest);
+    }
     if (!compose) {
       if (typeof content !== 'string' || !content.trim()) throw new Error('empty answer');
       return content;
     }
-    return this.compose(content, history, ctx.userId, cfg.qaSeasonId as number, focusId);
+    const answer = await this.compose(content, history, ctx.userId, resolved?.id ?? cfg.qaSeasonId as number, focusId, resolved ? `${resolved.name} · נתוני דמה בלבד` : undefined);
+    return resolved ? { text: `עונה: ${resolved.name} (נתוני דמה בלבד)\n\n${answer.text}`, providerText: `${answer.providerText} ${seasonMarker(resolved.id)} ${appSeasonMarker(ctx.currentSeasonId)}` } : answer;
   }
 
   /** Validates the model's parts against the user's latest message, then answers every part from the server: data, fixed explanations or a clarification. */
-  private async compose(content: unknown, history: AssistantHistoryItem[], userId: number, seasonId: number, focusId: number | null): Promise<AssistantAnswer> {
+  private async compose(content: unknown, history: AssistantHistoryItem[], userId: number, seasonId: number, focusId: number | null, scopeLabel?: string): Promise<AssistantAnswer> {
     const reject = async (reason: string): Promise<AssistantAnswer> => {
       // The reason is a code only: neither the model's text nor any value is logged.
       this.log.warn(`compose output rejected reason=${reason} focus_decoded=${focusId !== null ? 'yes' : 'no'}`);
@@ -176,7 +214,7 @@ export class GroqAssistantEngine implements AssistantEngine {
         const values = await getSummary();
         if (!values) { failed = true; break; }
         const dk = `s|${[...fields].sort().join(',')}`;
-        if (!done.has(dk)) { done.add(dk); blocks.push(renderSummary(values, fields)); markers.push(...p.refs.filter((r) => r !== 'inventory.table').map((r) => `[${r}]`)); }
+        if (!done.has(dk)) { done.add(dk); blocks.push(renderSummary(values, fields, scopeLabel)); markers.push(...p.refs.filter((r) => r !== 'inventory.table').map((r) => `[${r}]`)); }
       }
       if (p.refs.includes('inventory.table')) {
         const rows = await getInventory();
@@ -188,11 +226,11 @@ export class GroqAssistantEngine implements AssistantEngine {
         if (res && res.kind === 'one') {
           const id = res.rows[0].productId ?? null;
           const ik = `i|${id ?? res.name}`;
-          if (!done.has(ik)) { done.add(ik); shown.add(id); blocks.push(renderInventory(prepareInventory(res.rows), res.name)); }
+          if (!done.has(ik)) { done.add(ik); shown.add(id); blocks.push(renderInventory(prepareInventory(res.rows), res.name, scopeLabel)); }
         } else if (res && res.kind === 'many') { blocks.push(clarifyMany(res.names)); markers.push(CLARIFY_PRODUCT_PROVIDER); shown.add(null); }
         else if (p.source === 'last_shown') { blocks.push(clarifyNeeds(productNames(rows))); markers.push(NEEDS_PRODUCT_PROVIDER); shown.add(null); }
         else if (res) { blocks.push(noProduct(p.productQuery)); markers.push(NO_PRODUCT_PROVIDER); shown.add(null); }
-        else if (!done.has('i|all')) { done.add('i|all'); blocks.push(renderInventory(prepareInventory(rows))); shown.add(null); }
+        else if (!done.has('i|all')) { done.add('i|all'); blocks.push(renderInventory(prepareInventory(rows), undefined, scopeLabel)); shown.add(null); }
       }
     }
     // Focus is kept only after an answer that showed exactly one product and nothing else, so "it" can never point at a summary figure.
@@ -206,7 +244,7 @@ export class GroqAssistantEngine implements AssistantEngine {
   }
 
   /** One provider call: reserve first (the call cap is checked in the same locked step), settle to the real usage. Returns the model's content. */
-  private async callOnce(cfg: GroqConfig, messages: ChatMessage[], compose: boolean, reserved: number): Promise<unknown> {
+  private async callOnce(cfg: GroqConfig, messages: ChatMessage[], compose: boolean, reserved: number, scoped = false): Promise<unknown> {
     const cap: CallCap | undefined = cfg.qaSince === null ? undefined : { sinceMs: cfg.qaSince, maxCalls: cfg.maxCalls };
     const reservation = await this.ledger.reserve(reserved, this.now(), cap);
     if ('reason' in reservation) {
@@ -217,7 +255,7 @@ export class GroqAssistantEngine implements AssistantEngine {
     const res = { id: reservation.id };
     try {
       const body: Record<string, unknown> = { model: cfg.model, messages, max_completion_tokens: MAX_COMPLETION_TOKENS, reasoning_effort: 'low', temperature: 0.3, stream: false };
-      if (compose) body['response_format'] = RESPONSE_FORMAT;
+      if (compose) body['response_format'] = composeFormat(scoped);
       const resp = await this.doFetch(GROQ_URL, {
         method: 'POST',
         headers: { authorization: `Bearer ${cfg.apiKey}`, 'content-type': 'application/json' },

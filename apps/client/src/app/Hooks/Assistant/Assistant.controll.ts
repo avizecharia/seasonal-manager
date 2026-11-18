@@ -4,12 +4,12 @@ import { AssistantApiError, createConversation, deleteConversation, fetchConvers
 import { newClientMessageId } from '../../Helpers/Assistant/Assistant.helpers';
 
 type View = 'list' | 'chat';
-interface Pending { clientMessageId: string; text: string }
+interface Pending { clientMessageId: string; text: string; currentSeasonId?: number }
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof AssistantApiError ? e.message : fallback);
 
 /** State for the assistant panel. Reads happen only while the panel is open. */
-export function useAssistant(open: boolean) {
+export function useAssistant(open: boolean, currentSeasonId?: number) {
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [view, setView] = useState<View>('list');
   const [conversations, setConversations] = useState<AssistantConversation[] | null>(null);
@@ -94,7 +94,7 @@ export function useAssistant(open: boolean) {
     const text = draft.trim();
     if (!text || sendingRef.current || !status?.enabled) return;
     sendingRef.current = true;
-    const attempt = attemptRef.current?.text === text ? attemptRef.current : { clientMessageId: newClientMessageId(), text };
+    const attempt = attemptRef.current?.text === text ? attemptRef.current : { clientMessageId: newClientMessageId(), text, currentSeasonId };
     attemptRef.current = attempt;
     setPending(attempt);
     setError('');
@@ -114,7 +114,7 @@ export function useAssistant(open: boolean) {
           setConversationId(id);
         }
       }
-      const turn = await sendMessage(id, attempt.clientMessageId, text);
+      const turn = await sendMessage(id, attempt.clientMessageId, text, attempt.currentSeasonId);
       if (mountedRef.current && activeRef.current === id) {
         setMessages((m) => (m.some((x) => x.id === turn.user.id) ? m : [...m, turn.user, turn.assistant]));
         delete draftsRef.current[String(id)];
@@ -129,7 +129,7 @@ export function useAssistant(open: boolean) {
       if (mountedRef.current) setPending(null);
       sendingRef.current = false;
     }
-  }, [draft, status]);
+  }, [draft, status, currentSeasonId]);
 
 
   const rename = useCallback(async (id: number, title: string) => {

@@ -179,12 +179,12 @@ export function summaryFields(refs: Ref[]): SummaryField[] {
   return refs.filter((r): r is `summary.${SummaryField}` => r.startsWith('summary.') && r !== 'summary.all').map((r) => r.slice(8) as SummaryField);
 }
 
-export function renderSummary(values: Record<SummaryField, number>, fields: SummaryField[]): string {
-  return [`סיכום העונה (${SCOPE_LABEL}):`, ...fields.map((f) => `${SUMMARY_LABELS[f]}: ${money(values[f])}`)].join('\n');
+export function renderSummary(values: Record<SummaryField, number>, fields: SummaryField[], scopeLabel = SCOPE_LABEL): string {
+  return [`סיכום העונה (${scopeLabel}):`, ...fields.map((f) => `${SUMMARY_LABELS[f]}: ${money(values[f])}`)].join('\n');
 }
 
-export function renderInventory(v: InventoryView, productName?: string): string {
-  const head = productName ? `מלאי של ${productName} (${SCOPE_LABEL}):` : `מלאי (${SCOPE_LABEL}):`;
+export function renderInventory(v: InventoryView, productName?: string, scopeLabel = SCOPE_LABEL): string {
+  const head = productName ? `מלאי של ${productName} (${scopeLabel}):` : `מלאי (${scopeLabel}):`;
   if (v.items.length === 0) return `${head}\nלא נמצאו מוצרים להצגה.`;
   const lines = v.items.map((r, i) => {
     const kind = [r.species, r.grade].filter(Boolean).join(' ');

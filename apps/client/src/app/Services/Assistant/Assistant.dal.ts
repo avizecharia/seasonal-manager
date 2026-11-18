@@ -23,6 +23,6 @@ export const fetchStatus = () => request<AssistantStatus>('/status');
 export const fetchConversations = () => request<AssistantConversation[]>('/conversations');
 export const createConversation = () => request<AssistantConversation>('/conversations', json('POST', {}));
 export const fetchMessages = (id: number) => request<AssistantMessage[]>(`/conversations/${id}/messages`);
-export const sendMessage = (id: number, clientMessageId: string, content: string) => request<AssistantTurn>(`/conversations/${id}/messages`, json('POST', { clientMessageId, content }));
+export const sendMessage = (id: number, clientMessageId: string, content: string, currentSeasonId?: number) => request<AssistantTurn>(`/conversations/${id}/messages`, json('POST', { clientMessageId, content, ...(currentSeasonId === undefined ? {} : { currentSeasonId }) }));
 export const renameConversation = (id: number, title: string) => request<void>(`/conversations/${id}`, json('PATCH', { title }));
 export const deleteConversation = (id: number) => request<void>(`/conversations/${id}`, { method: 'DELETE' });

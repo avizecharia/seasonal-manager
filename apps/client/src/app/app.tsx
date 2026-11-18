@@ -46,7 +46,7 @@ export function Workspace({ user, onSignOut, onPasswordChanged }: { user: AuthUs
   return (
     <>
       <NoticeHost />
-      {assistantShellEnabled() && <AssistantLauncher key={user.id} />}
+      {assistantShellEnabled() && <AssistantLauncher key={user.id} currentSeasonId={season?.id} />}
       <header className="app-header">
         <span>ניהול עסק</span>
         <span className="current-season">

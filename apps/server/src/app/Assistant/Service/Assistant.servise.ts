@@ -46,13 +46,13 @@ export class AssistantService {
    * One turn = the user's message plus the assistant's reply. Nothing is stored unless the engine answered,
    * so a failed send leaves no half conversation and the client can retry with the same clientMessageId.
    */
-  async send(conversationId: number, { clientMessageId, content }: SendAssistantMessageInput): Promise<AssistantTurn> {
+  async send(conversationId: number, { clientMessageId, content, currentSeasonId }: SendAssistantMessageInput): Promise<AssistantTurn> {
     const userId = currentUserId();
     if (!this.engine.isEnabled({ userId })) {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
     }
     const conversation = await this.ownConversation(conversationId);
-    const ctx = { userId, conversationCreatedAt: conversation.createdAt };
+    const ctx = { userId, conversationCreatedAt: conversation.createdAt, currentSeasonId };
     if (!this.engine.isEnabled(ctx)) {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
     }

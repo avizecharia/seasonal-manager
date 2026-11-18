@@ -7,9 +7,9 @@ import './assistant.css';
 const icon = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
 /** Floating button that opens the assistant over whatever screen is showing; the page underneath stays mounted. */
-export function AssistantLauncher() {
+export function AssistantLauncher({ currentSeasonId }: { currentSeasonId?: number }) {
   const [open, setOpen] = useState(false);
-  const chat = useAssistant(open);
+  const chat = useAssistant(open, currentSeasonId);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);

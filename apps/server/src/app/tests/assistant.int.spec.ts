@@ -13,7 +13,7 @@ import { signSession } from '../Auth/Helpers/Auth.helpers';
 import { AuthService } from '../Auth/Service/Auth.servise';
 import { AssistantController } from '../Assistant/Control/Assistant.controll';
 import { AssistantDal } from '../Assistant/Dal/Assistant.dal';
-import { ASSISTANT_ENGINE, AssistantEngine, AssistantHistoryItem } from '../Assistant/Helpers/Assistant.engine';
+import { ASSISTANT_ENGINE, AssistantCallContext, AssistantEngine, AssistantHistoryItem } from '../Assistant/Helpers/Assistant.engine';
 import { AssistantService } from '../Assistant/Service/Assistant.servise';
 
 const url = process.env['DATABASE_URL'];
@@ -23,11 +23,11 @@ d('עוזר: היסטוריית שיחות מול PostgreSQL', () => {
   const schema = `test_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   let app: INestApplication;
   let base: string;
-  const engine = { enabled: true, fail: false, delayMs: 0, calls: [] as AssistantHistoryItem[][] };
+  const engine = { enabled: true, fail: false, delayMs: 0, calls: [] as AssistantHistoryItem[][], contexts: [] as (AssistantCallContext | undefined)[] };
   const fake: AssistantEngine = {
     isEnabled: () => engine.enabled,
-    reply: async (history) => {
-      engine.calls.push(history);
+    reply: async (history, ctx) => {
+      engine.calls.push(history); engine.contexts.push(ctx);
       if (engine.delayMs) await new Promise((r) => setTimeout(r, engine.delayMs));
       if (engine.fail) throw new Error('boom');
       if (history[history.length - 1].content === 'הצג מלאי') return { text: 'מלאי: 550', providerText: 'הנה [inventory.table]' };
@@ -73,7 +73,24 @@ d('עוזר: היסטוריית שיחות מול PostgreSQL', () => {
   const send = (user: number, id: number, content: string, clientMessageId = randomUUID()) =>
     call(user, `/conversations/${id}/messages`, 'POST', { clientMessageId, content });
 
-  beforeEach(() => { engine.enabled = true; engine.fail = false; engine.delayMs = 0; engine.calls = []; });
+  beforeEach(() => { engine.enabled = true; engine.fail = false; engine.delayMs = 0; engine.calls = []; engine.contexts = []; });
+
+  it('passes a validated-shape UI hint with authenticated identity, never a body-supplied user id', async () => {
+    const { id } = await newConversation(1);
+    const res = await call(1, `/conversations/${id}/messages`, 'POST', { clientMessageId: randomUUID(), content: 'מה הרווח?', currentSeasonId: 71 });
+    expect(res.status).toBe(201);
+    expect(engine.contexts.at(-1)).toMatchObject({ userId: 1, currentSeasonId: 71 });
+    const before = engine.calls.length;
+    for (const hint of [-1, 0, 1.5, '71']) {
+      const bad = await call(1, `/conversations/${id}/messages`, 'POST', { clientMessageId: randomUUID(), content: 'מה הרווח?', currentSeasonId: hint });
+      expect(bad.status).toBe(400);
+    }
+    expect(engine.calls.length).toBe(before);
+    const forged = await call(1, `/conversations/${id}/messages`, 'POST', { clientMessageId: randomUUID(), content: 'מה הרווח?', currentSeasonId: 71, userId: 2 });
+    // The existing pipe strips unknown fields; authenticated identity still wins.
+    expect(forged.status).toBe(201);
+    expect(engine.contexts.at(-1)).toMatchObject({ userId: 1, currentSeasonId: 71 });
+  });
 
   it('דורש התחברות', async () => {
     expect((await fetch(`${base}/assistant/conversations`)).status).toBe(401);
