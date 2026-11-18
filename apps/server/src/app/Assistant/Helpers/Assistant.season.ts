@@ -1,4 +1,5 @@
 import { isFromMessage, normalizeText } from './Assistant.product';
+import { ComposePart, Ref, REFS } from './Assistant.compose';
 import { cleanLabel } from './Assistant.tools';
 
 /** Only local fake fixtures or explicitly allowlisted QA rows may supply this catalog. */
@@ -125,9 +126,39 @@ export function resolveSeason(choice: SeasonChoice, latest: string, seasons: Ass
 
 /** Compact equivalent for opt-in scoped mode; byte-based free-tier cap is not raised. */
 export const SCOPED_COMPOSE_PROMPT = [
-  'You are an experimental seasonal-business assistant. Reply in natural short Hebrew, JSON only: lead,parts,tail,season. No business data is provided. Never make changes.',
+  'Experimental business assistant. Hebrew JSON: decision,season,parts,lead,tail. No data provided. Never write business data. decision={kind,reason}: kind=data for explicit summary/inventory reads; repeat for a bare season followup reusing last validated operation; chat for greeting/explanation; unsupported for unavailable requests; clarify for genuine uncertainty. reason=none except clarify: season or product. Decide operation before wording. Repeat: parts=[], only with server operation hint. Clarify season: parts=[],season.source=clarify. Clarify product: needs_product. Data must have show_data parts; unsupported must have unsupported parts. A season-only followup is repeat, not chat. Never invent an operation.',
   'Split latest request into <=4 parts, each {kind,refs,product_query,product_source}. kind: show_data for summary/inventory; unsupported_supplier_price for supplier/prices; unsupported_other for customers/orders/writes; needs_product for ambiguous product pronouns. Non-show_data: refs=[],product_query="",product_source=none. General chat: parts=[].',
   'show_data refs: summary.revenue,summary.goodsCost,summary.consignmentOwed,summary.expenses,summary.profit,summary.spoilageLoss,summary.paymentsReceived,summary.paymentsDelivered,summary.all,inventory.table. Server fetches and renders facts. Several products: separate parts.',
   'Inventory product_source: message with exact latest product words in product_query; last_shown with empty query only if previous assistant has [מוצר בפוקוס]; none with empty query for all inventory. Unclear pronoun: needs_product. Never guess product. Season switch may invalidate focus.',
   'lead/tail optional <=200 chars each: neutral framing only, tail question or empty. NO digits, number words, names, amounts, business facts, sufficient/insufficient, evaluation or comparative claims. Server refs in history are not values. Never copy bracket markers. Refusal/clarification text is server-rendered.',
 ].join(' ');
+
+/** Scoped decision is independent of optional conversational prose. No model text or ids are accepted here. */
+export const DECISION_SCHEMA = {
+  type: 'object', properties: {
+    kind: { type: 'string', enum: ['data', 'repeat', 'chat', 'clarify', 'unsupported'] },
+    reason: { type: 'string', enum: ['none', 'season', 'product'] },
+  }, required: ['kind', 'reason'], additionalProperties: false,
+};
+export interface ScopedDecision { kind: 'data' | 'repeat' | 'chat' | 'clarify' | 'unsupported'; reason: 'none' | 'season' | 'product' }
+export function parseDecision(value: unknown): ScopedDecision | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  if (Object.keys(v).sort().join(',') !== 'kind,reason' || !['data', 'repeat', 'chat', 'clarify', 'unsupported'].includes(v['kind'] as string)) return null;
+  if (v['kind'] === 'clarify' ? !['season', 'product'].includes(v['reason'] as string) : v['reason'] !== 'none') return null;
+  return v as unknown as ScopedDecision;
+}
+const OPERATION = /\[operation:([a-zA-Z.,]+)\]/g;
+export const stripOperation = (text: string) => text.replace(OPERATION, '').trim();
+/** Only one successfully rendered, unfiltered operation can be repeated. Never widen a product selection to all stock. */
+export function operationMarker(parts: ComposePart[]): string {
+  if (parts.length !== 1 || parts[0].kind !== 'show_data' || parts[0].source !== 'none' || parts[0].productQuery) return '';
+  return `[operation:${parts[0].refs.join(',')}]`;
+}
+export function readOperation(text: string): Ref[] | null {
+  const matches = [...text.matchAll(OPERATION)];
+  if (matches.length !== 1) return null;
+  const refs = matches[0][1].split(',');
+  return refs.length > 0 && refs.length <= REFS.length && new Set(refs).size === refs.length && refs.every((r) => (REFS as readonly string[]).includes(r)) ? refs as Ref[] : null;
+}
+export const EMPTY_DATA_TEXT = 'לא זיהיתי בבטחה מה להציג. אפשר לבקש סיכום עונה או מלאי, ולציין מה להמשיך מהתשובה הקודמת.';
