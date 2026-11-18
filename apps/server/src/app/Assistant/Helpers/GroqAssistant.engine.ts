@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AssistantAnswer, AssistantCallContext, AssistantEngine, AssistantHistoryItem, AssistantRefusal } from './Assistant.engine';
-import { AssistantSeason, SeasonFetcher, SCOPED_COMPOSE_PROMPT, SEASON_SCHEMA, allowedSeasons, appSeasonMarker, clarifySeason, parseSeasonChoice, qaSeasonIds, readAppSeason, readSeason, resolveSeason, seasonMarker, seasonPrompt, stripSeason } from './Assistant.season';
+import { AssistantSeason, SeasonFetcher, SCOPED_COMPOSE_PROMPT, SEASON_SCHEMA, allowedSeasons, appSeasonMarker, clarifySeason, conversationSeasonHint, parseSeasonChoice, qaSeasonIds, readAppSeason, readSeason, resolveSeason, seasonMarker, seasonPrompt, stripSeason } from './Assistant.season';
 import { ProductAvailabilityRow } from '@seasonal-manager/shared-types';
 import {
   CLARIFY_PRODUCT_PROVIDER, COMPOSE_SYSTEM_PROMPT, FALLBACK_PROVIDER, FALLBACK_TEXT, FETCH_FAILED_PROVIDER, FETCH_FAILED_TEXT, NEEDS_PRODUCT_PROVIDER, NO_PRODUCT_PROVIDER,
@@ -130,7 +130,7 @@ export class GroqAssistantEngine implements AssistantEngine {
     // before the new user message gets the fixed hint, and only when a marker was decoded from it.
     const prevIndex = used.length - 2;
     const forProvider = used.map((h, i) => ({ ...h, content: stripSeason(i === prevIndex && h.role === 'assistant' && focusId !== null ? withFocusHint(h.content) : stripFocus(h.content)) }));
-    const messages: ChatMessage[] = [{ role: 'system', content: compose ? (scoped ? SCOPED_COMPOSE_PROMPT + seasonPrompt(catalog) : COMPOSE_SYSTEM_PROMPT) : SYSTEM_PROMPT }, ...forProvider];
+    const messages: ChatMessage[] = [{ role: 'system', content: compose ? (scoped ? SCOPED_COMPOSE_PROMPT + seasonPrompt(catalog) + conversationSeasonHint(catalog, ctx.currentSeasonId, priorSeasonId, priorAppId) : COMPOSE_SYSTEM_PROMPT) : SYSTEM_PROMPT }, ...forProvider];
     const bound = promptTokenBound(messages, compose ? (scoped ? Buffer.byteLength(JSON.stringify(composeFormat(true)), 'utf8') : 600) : 0);
     if (bound > PROMPT_TOKEN_CAP) throw new AssistantRefusal('assistant_too_long', 'ההודעה ארוכה מדי לבדיקה. קצר אותה או פתח שיחה חדשה');
 
