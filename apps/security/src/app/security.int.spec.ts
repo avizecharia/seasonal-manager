@@ -9,7 +9,7 @@ import { SecurityAuthController } from './auth.controller';
 import { InternalController } from './internal.controller';
 import { SecurityService } from './security.service';
 import { createHash } from 'crypto';
-import { hashToken } from './auth.helpers';
+import { hashPassword, hashToken } from './auth.helpers';
 
 const url = process.env['DATABASE_URL'];
 const d = url ? describe : describe.skip;
@@ -18,6 +18,7 @@ d('security service מול PostgreSQL', () => {
   const schema = `sectest_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   let app: INestApplication;
   let base: string;
+  let adminToken: string;
   const KEY = 'test-internal-key-test-internal-key';
 
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -42,6 +43,12 @@ d('security service מול PostgreSQL', () => {
     await app.init();
     await app.listen(0);
     base = await app.getUrl();
+
+    // Signup is admin-only: seed an admin directly (signup itself cannot bootstrap one) and sign in.
+    const ds = app.get(DataSource);
+    await ds.query(`INSERT INTO "app_user" ("email", "passwordHash", "role") VALUES ('admin@test.local', $1, 'admin')`, [hashPassword('adminpass1')]);
+    const adminLogin = await post('/api/auth/login', { email: 'admin@test.local', password: 'adminpass1' });
+    adminToken = ((await adminLogin.json()) as { token: string }).token;
   }, 60000);
 
   afterAll(async () => {
@@ -52,24 +59,34 @@ d('security service מול PostgreSQL', () => {
     await c.end();
   });
 
-  it('הרשמה, התחברות, התנתקות מנתקת באמת, ואינטרוספקציה מזהה וחוסמת', async () => {
+  it('הרשמה: אנונימי 401, לא-מנהל 403, מנהל יוצר בלי סשן; התחברות, התנתקות ואינטרוספקציה', async () => {
+    // Unauthenticated caller: no session token to validate -> 401.
+    expect((await post('/api/auth/signup', { email: 'anon@test.local', password: 'password-1' })).status).toBe(401);
+
     const creds = { email: 'New@Test.local', password: 'password-1' };
-    const signup = await post('/api/auth/signup', creds);
+    const signup = await post('/api/auth/signup', creds, { 'x-session-token': adminToken });
     expect(signup.status).toBe(201);
-    const { token } = (await signup.json()) as { token: string };
+    const created = (await signup.json()) as { user: { id: number; email: string; role: string; mustChangePassword: boolean }; token?: string };
+    expect(created.user).toMatchObject({ email: 'new@test.local', role: 'user', mustChangePassword: true });
+    // No session is issued: the admin stays signed in as themselves, the new user signs in on their own.
+    expect(created.token).toBeUndefined();
+
+    // The new user signs in with the admin-chosen temporary password.
+    const login = await post('/api/auth/login', creds);
+    expect(login.status).toBe(200);
+    const { token } = (await login.json()) as { token: string };
     expect(typeof token).toBe('string');
 
     const ok = await post('/api/internal/introspect', { token }, { 'x-internal-key': KEY });
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { email: string }).email).toBe('new@test.local');
 
+    // Authenticated but not an admin: 403, distinct from the unauthenticated 401.
+    expect((await post('/api/auth/signup', { email: 'other@test.local', password: 'password-1' }, { 'x-session-token': token })).status).toBe(403);
+
     // No key / wrong key: 401, and the token is not validated.
     expect((await post('/api/internal/introspect', { token })).status).toBe(401);
     expect((await post('/api/internal/introspect', { token }, { 'x-internal-key': 'wrong' })).status).toBe(401);
-
-    // Login with the same credentials works (migrated-style hash path).
-    const login = await post('/api/auth/login', creds);
-    expect(login.status).toBe(200);
 
     // Logout revokes: the exact token dies immediately.
     expect((await post('/api/auth/logout', {}, { 'x-session-token': token })).status).toBe(204);
@@ -78,20 +95,25 @@ d('security service מול PostgreSQL', () => {
   });
 
   it('סיסמה שגויה ננעלת אחרי 8 ניסיונות', async () => {
-    await post('/api/auth/signup', { email: 'lock@test.local', password: 'password-1' });
+    const created = await post('/api/auth/signup', { email: 'lock@test.local', password: 'password-1' }, { 'x-session-token': adminToken });
+    expect(created.status).toBe(201);
     for (let i = 0; i < 8; i++) {
       expect((await post('/api/auth/login', { email: 'lock@test.local', password: 'wrong-password' })).status).toBe(401);
     }
     expect((await post('/api/auth/login', { email: 'lock@test.local', password: 'password-1' })).status).toBe(429);
   });
 
-  it('freeze חוסם הרשמה והתחברות ומשתחרר', async () => {
+  it('freeze חוסם יצירת משתמש (גם למנהל) והתחברות, ומשתחרר', async () => {
+    // Independent fixture: this test's own user, created before the freeze.
+    const seeded = await post('/api/auth/signup', { email: 'freeze-login@test.local', password: 'password-1' }, { 'x-session-token': adminToken });
+    expect(seeded.status).toBe(201);
     const ds = app.get(DataSource);
     await ds.query(`INSERT INTO "auth_control" ("key", "value") VALUES ('freeze', 'true') ON CONFLICT ("key") DO UPDATE SET "value" = 'true'`);
-    expect((await post('/api/auth/signup', { email: 'f@test.local', password: 'password-1' })).status).toBe(503);
-    expect((await post('/api/auth/login', { email: 'lock@test.local', password: 'password-1' })).status).toBe(503);
+    // Freeze blocks auth writes at the service layer, so even an admin's signup is turned away.
+    expect((await post('/api/auth/signup', { email: 'f@test.local', password: 'password-1' }, { 'x-session-token': adminToken })).status).toBe(503);
+    expect((await post('/api/auth/login', { email: 'freeze-login@test.local', password: 'password-1' })).status).toBe(503);
     await ds.query(`UPDATE "auth_control" SET "value" = 'false' WHERE "key" = 'freeze'`);
-    expect((await post('/api/auth/signup', { email: 'f@test.local', password: 'password-1' })).status).toBe(201);
+    expect((await post('/api/auth/signup', { email: 'f@test.local', password: 'password-1' }, { 'x-session-token': adminToken })).status).toBe(201);
   });
 
   it('exchange מנפיק סשן למשתמש קיים בלבד, והטוקן נשמר כגיבוב בלבד', async () => {

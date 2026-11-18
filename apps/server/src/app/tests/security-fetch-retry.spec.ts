@@ -52,7 +52,8 @@ describe('securityFetch cold-start recovery', () => {
       if (hit === 1) return;
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ reused: true, user: { email: 'a@b.c' } }));
     };
-    await expect(exchangeLegacySession(2, 'legacy-token')).resolves.toEqual({ kind: 'reused', email: 'a@b.c' });
+    // Exchange results carry the full identity contract: role/mustChangePassword default in when the service omits them.
+    await expect(exchangeLegacySession(2, 'legacy-token')).resolves.toEqual({ kind: 'reused', email: 'a@b.c', role: 'user', mustChangePassword: false });
     expect(hits).toBe(2);
   }, 25000);
 

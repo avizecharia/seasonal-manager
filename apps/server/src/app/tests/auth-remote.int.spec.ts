@@ -20,6 +20,7 @@ import { ALL_SECURITY_ENTITIES } from '@seasonal-manager/security/app/entities/e
 import { SecurityAuthController } from '@seasonal-manager/security/app/auth.controller';
 import { InternalController } from '@seasonal-manager/security/app/internal.controller';
 import { SecurityService } from '@seasonal-manager/security/app/security.service';
+import { hashPassword } from '@seasonal-manager/security/app/auth.helpers';
 /* eslint-enable @nx/enforce-module-boundaries */
 
 const url = process.env['DATABASE_URL'];
@@ -67,6 +68,10 @@ d('אימות מרוחק מול שרת אבטחה אמיתי ו-PostgreSQL', () 
     secDs = secMod.get(DataSource);
     await secDs.query(`INSERT INTO "app_user" ("id", "email", "passwordHash") VALUES (1, 'demo@seasonal.local', '!')`);
     await secDs.query(`SELECT setval('"app_user_id_seq"', 1, true)`);
+    // Signup is admin-only: seed an admin (for user creation) and an independent non-admin
+    // (for the login/logout flows), each with a real hash - the tests stay decoupled from each other.
+    await secDs.query(`INSERT INTO "app_user" ("email", "passwordHash", "role") VALUES ('admin@test.local', $1, 'admin')`, [hashPassword('adminpass1')]);
+    await secDs.query(`INSERT INTO "app_user" ("email", "passwordHash") VALUES ('newuser@test.local', $1)`, [hashPassword('password-1')]);
 
     process.env['SECURITY_API_URL'] = secBase;
     process.env['SECURITY_INTERNAL_KEY'] = KEY;
@@ -119,22 +124,71 @@ d('אימות מרוחק מול שרת אבטחה אמיתי ו-PostgreSQL', () 
     expect((await authed('/seasons')).status).toBe(401);
   });
 
-  it('הרשמה דרך ה-proxy יוצרת משתמש במסד האבטחה ושורת רישום מקומית עם אותו id', async () => {
-    const res = await authed('/auth/signup', undefined, {
+  it('הרשמה דרך ה-proxy: אנונימי 401, לא-מנהל 403, מנהל יוצר משתמש במסד האבטחה עם שורת רישום מקומית', async () => {
+    // Unauthenticated: the middleware answers before the request reaches the controller.
+    const anon = await authed('/auth/signup', undefined, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'NewUser@Test.local', password: 'password-1' }),
+      body: JSON.stringify({ email: 'Anon@Test.local', password: 'password-1' }),
+    });
+    expect(anon.status).toBe(401);
+
+    // Authenticated but not an admin: 403, distinct from the unauthenticated 401.
+    const userLogin = await authed('/auth/login', undefined, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'newuser@test.local', password: 'password-1' }),
+    });
+    expect(userLogin.status).toBe(200);
+    const userCookie = (userLogin.headers.get('set-cookie') ?? '').split(';')[0]!;
+    const forbidden = await authed('/auth/signup', userCookie, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'Nope@Test.local', password: 'password-1' }),
+    });
+    expect(forbidden.status).toBe(403);
+
+    // Admin creates the user through the proxy: 201 with the new user only, no session cookie -
+    // the admin stays signed in as themselves, the new user signs in with the temporary password.
+    const adminLogin = await authed('/auth/login', undefined, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@test.local', password: 'adminpass1' }),
+    });
+    expect(adminLogin.status).toBe(200);
+    const adminCookie = (adminLogin.headers.get('set-cookie') ?? '').split(';')[0]!;
+    const res = await authed('/auth/signup', adminCookie, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'Created@Test.local', password: 'password-1' }),
     });
     expect(res.status).toBe(201);
-    const user = (await res.json()) as { id: number; email: string };
-    expect(user.id).toBe(2);
-    expect(user.email).toBe('newuser@test.local');
-    const cookie = (res.headers.get('set-cookie') ?? '').split(';')[0]!;
+    expect(res.headers.get('set-cookie')).toBeNull();
+    const user = (await res.json()) as { id: number; email: string; role: string; mustChangePassword: boolean };
+    expect(user).toMatchObject({ email: 'created@test.local', role: 'user', mustChangePassword: true });
+
+    // First login forces the password replacement before any other path is reachable.
+    const createdLogin = await authed('/auth/login', undefined, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'created@test.local', password: 'password-1' }),
+    });
+    expect(createdLogin.status).toBe(200);
+    const cookie = (createdLogin.headers.get('set-cookie') ?? '').split(';')[0]!;
+    expect((await authed('/seasons', cookie)).status).toBe(403);
+    const change = await authed('/auth/change-password', cookie, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ currentPassword: 'password-1', newPassword: 'createdpass1' }),
+    });
+    expect(change.status).toBe(204);
     expect((await authed('/seasons', cookie)).status).toBe(200);
+
     // Local registry row exists with the same identity (placeholder hash, never a credential).
-    const rows = (await app.get(DataSource).query(`SELECT "email", "passwordHash" FROM "app_user" WHERE "id" = 2`)) as { email: string; passwordHash: string }[];
+    const rows = (await app.get(DataSource).query(`SELECT "email", "passwordHash" FROM "app_user" WHERE "id" = $1`, [user.id])) as { email: string; passwordHash: string }[];
     expect(rows.length).toBe(1);
-    expect(rows[0]!.email).toBe('newuser@test.local');
+    expect(rows[0]!.email).toBe('created@test.local');
+    expect(rows[0]!.passwordHash).toBe('!');
   });
 
   it('התנתקות מנתקת מיד מרחוק - הטוקן מת אפילו עם העוגייה', async () => {

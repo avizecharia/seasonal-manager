@@ -45,6 +45,8 @@ d('יצירת ספק מול PostgreSQL', () => {
     app.use((req: never, res: never, next: never) => guard.use(req, res, next));
     await app.init();
     await seedFixtures(mod.get(DataSource), 1);
+    // User creation is admin-only: user 1 (whose cookie the wrapped fetch carries) must be an admin to sign up user B below.
+    await mod.get(DataSource).query(`UPDATE "app_user" SET "role" = 'admin' WHERE "id" = 1`);
     globalThis.fetch = ((url: RequestInfo | URL, init?: RequestInit) =>
       realFetch(url, { ...init, headers: { cookie: `sid=${signSession(1)}`, ...(init?.headers as Record<string, string>) } })) as typeof fetch;
     await app.listen(0);
@@ -91,13 +93,23 @@ d('יצירת ספק מול PostgreSQL', () => {
   });
 
   it('משתמש אחר לא רואה את הספק שנוצר', async () => {
-    const signup = await realFetch(`${base}/auth/signup`, {
+    // Signup is admin-only: user 1's admin cookie (added by the wrapped fetch) creates user B.
+    // The response carries no session cookie - the admin stays signed in as themselves.
+    const signup = await fetch(`${base}/auth/signup`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'b@test.local', password: '12345678' }),
     });
     expect(signup.status).toBe(201);
-    const cookieB = (signup.headers.get('set-cookie') ?? '').split(';')[0];
+    expect(signup.headers.get('set-cookie')).toBeNull();
+    // User B signs in with the admin-chosen password to get their own session.
+    const login = await realFetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'b@test.local', password: '12345678' }),
+    });
+    expect(login.status).toBe(200);
+    const cookieB = (login.headers.get('set-cookie') ?? '').split(';')[0];
     const res = await realFetch(`${base}/suppliers`, { headers: { cookie: cookieB } });
     const list = (await res.json()) as Supplier[];
     expect(list.some((s) => s.name === 'ספק חדש')).toBe(false);
