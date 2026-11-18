@@ -95,7 +95,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
               <div className="line-title">{l.productName}{l.gradeLabel ? ` ${l.gradeLabel}` : ''}</div>
               <div className="line-meta">{`${l.boxCount} קרטונים · ${l.itemsPerBox} יחידות בקרטון`}{regular && l.unitCost != null ? ` · ₪${l.unitCost} ליחידה` : ''}</div>
               <div className="line-status">{lineStatusText(l)}</div>
-              <div className="line-actions-row" hidden={readOnly}>
+              {!readOnly && (<div className="line-actions-row">
                   {(l.status === PurchaseLineStatus.Arrived || l.arrivedBoxCount > 0) && (
                     <button type="button" className="link" onClick={() => { setUndoError(''); setUndoing(l); }}>בטל הגעה</button>
                   )}
@@ -107,7 +107,7 @@ function LinesPanel({ purchase, actions, products, onError, onDone }: {
                     </span>
                   )}
 
-              </div>
+              </div>)}
             </div>
           ))}
         </div>
