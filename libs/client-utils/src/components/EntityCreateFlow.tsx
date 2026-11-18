@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Modal } from './Modal';
+import { useReadOnly } from './ReadOnly';
 
 /**
  * Generic "create entity in a modal" flow: a page heading with an add button,
@@ -17,6 +18,7 @@ export function EntityCreateFlow<T = void>({ heading, addLabel, modalTitle, save
 }) {
   const [creating, setCreating] = useState(false);
   const [saved, setSaved] = useState(false);
+  const readOnly = useReadOnly();
   useEffect(() => {
     if (!saved) return;
     const timer = setTimeout(() => setSaved(false), 5000);
@@ -27,6 +29,7 @@ export function EntityCreateFlow<T = void>({ heading, addLabel, modalTitle, save
     setSaved(true);
     onCreated?.(created);
   };
+  if (readOnly) return <div className="page-heading"><h2>{heading}</h2></div>;
   return (
     <>
       <div className="page-heading">

@@ -1,8 +1,10 @@
-import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Season } from '@seasonal-manager/shared-types';
 import { AlertsBanner } from '../Components/Shared/AlertsBanner';
 import { SeasonSelectView } from '../Components/Season/SeasonSelect.view';
-import { INVENTORY_PATH, appRoutes } from './routes.config';
+import { HistorySeasonsPage } from '../Components/History/HistorySeasonsPage';
+import { HistorySeasonPage } from '../Components/History/HistorySeasonPage';
+import { HISTORY_PATH, HISTORY_SEASON_PATH, INVENTORY_PATH, appRoutes } from './routes.config';
 
 export function AppRoutes({ season, onChoose, notice }: {
   season: Season | null;
@@ -10,6 +12,8 @@ export function AppRoutes({ season, onChoose, notice }: {
   notice: string;
 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const inHistory = pathname.includes('/history');
   if (!season) {
     return (
       <Routes>
@@ -19,9 +23,11 @@ export function AppRoutes({ season, onChoose, notice }: {
   }
   return (
     <>
-      <AlertsBanner seasonId={season.id} />
+      {!inHistory && <AlertsBanner seasonId={season.id} />}
       {notice && <div className="notice" role="status">{notice}</div>}
       <Routes>
+        <Route path={HISTORY_PATH()} element={<HistorySeasonsPage season={season} />} />
+        <Route path={`${HISTORY_SEASON_PATH()}/*`} element={<HistorySeasonPage current={season} />} />
         {appRoutes.map((r) => {
           if ('redirect' in r) {
             return <Route key={r.path} path={r.path} element={<Navigate to={r.redirect(season.id)} replace />} />;

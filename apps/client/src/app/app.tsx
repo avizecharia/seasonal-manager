@@ -6,7 +6,7 @@ import { useAuth } from './Hooks/Auth/Auth.controll';
 import { AuthPage } from './Components/Auth/AuthPage';
 import { saveSeason } from './Helpers/Season/Season.helpers';
 import { useSeasonSession } from './Hooks/Season/Season.controll';
-import { ORDERS_PATH, CUSTOMERS_PATH, CLOSING_PATH, SUMMARY_PATH, EXPENSES_PATH, SUPPLIERS_PATH, PAYMENTS_PATH, PRODUCTS_PATH, PURCHASES_PATH, INVENTORY_PATH, SEASON_PATH } from './Shared/routes.config';
+import { ORDERS_PATH, CUSTOMERS_PATH, HISTORY_PATH, CLOSING_PATH, SUMMARY_PATH, EXPENSES_PATH, SUPPLIERS_PATH, PAYMENTS_PATH, PRODUCTS_PATH, PURCHASES_PATH, INVENTORY_PATH, SEASON_PATH } from './Shared/routes.config';
 import { AppRoutes } from './Shared/AppRoutes';
 import { AssistantLauncher } from './Components/Assistant/AssistantLauncher';
 import { assistantShellEnabled } from './Helpers/Assistant/Assistant.helpers';
@@ -68,6 +68,7 @@ export function Workspace({ user, onSignOut }: { user: AuthUser; onSignOut: () =
           <NavLink to={SUPPLIERS_PATH} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>ספקים</NavLink>
           <NavLink to={PAYMENTS_PATH} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>תשלומים</NavLink>
           <NavLink to={CUSTOMERS_PATH} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>לקוחות</NavLink>
+          <NavLink to={HISTORY_PATH(season.id)} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setNotice('')}>היסטוריה</NavLink>
         </nav>
       )}
       <main className="container">
@@ -87,4 +88,3 @@ export function App() {
 }
 
 export default App;
-

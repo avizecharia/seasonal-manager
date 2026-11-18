@@ -1,5 +1,6 @@
 export { ComboBox } from './components/ComboBox';
 export { LoadingModal, Modal } from './components/Modal';
+export { ReadOnlyProvider, useReadOnly } from './components/ReadOnly';
 export { EntityCreateFlow } from './components/EntityCreateFlow';
 export { EntityDetailsFlow, ConfirmDialog, PencilIcon, TrashIcon } from './components/EntityDetailsFlow';
 export type { DeleteFlow, NotesConfig } from './components/EntityDetailsFlow';

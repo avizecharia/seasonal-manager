@@ -14,6 +14,12 @@ export class ClosingController {
     return this.service.proposal(q.seasonId);
   }
 
+  /** Read-only recomputed closing outcome of a past season (history view). */
+  @Get('result')
+  result(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.outcome(q.seasonId);
+  }
+
   @Post()
   @HttpCode(201)
   approve(@Body(new JoiValidationPipe(approveClosingSchema)) body: ApproveClosingInput) {

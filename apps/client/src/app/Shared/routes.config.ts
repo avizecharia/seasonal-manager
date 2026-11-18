@@ -27,6 +27,8 @@ export const PRODUCTS_PATH = (id: Id = ':id') => `/season/${id}/products`;
 export const CLOSING_PATH = (id: Id = ':id') => `/season/${id}/closing`;
 export const SUMMARY_PATH = (id: Id = ':id') => `/season/${id}/summary`;
 export const EXPENSES_PATH = (id: Id = ':id') => `/season/${id}/expenses`;
+export const HISTORY_PATH = (id: Id = ':id') => `/season/${id}/history`;
+export const HISTORY_SEASON_PATH = (id: Id = ':id', pastId: Id = ':pastId') => `/season/${id}/history/${pastId}`;
 export const SUPPLIERS_PATH = '/suppliers';
 export const PAYMENTS_PATH = '/payments';
 export const CUSTOMERS_PATH = '/customers';

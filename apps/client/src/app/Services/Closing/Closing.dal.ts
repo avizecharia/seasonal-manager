@@ -5,3 +5,5 @@ export const getClosingProposal = (seasonId: number) => getJson<ClosingProposal>
 
 export const postClosing = (input: ApproveClosingInput) => postJson<ClosingResult>('/api/closing', input);
 
+/** Read-only recomputed closing outcome of a past season (history view). */
+export const getClosingOutcome = (seasonId: number) => getJson<ClosingResult>(`/api/closing/result?seasonId=${seasonId}`);

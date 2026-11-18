@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { BoxClosure } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
@@ -30,6 +30,14 @@ export class ClosingDal {
       order: { id: 'ASC' },
     });
     return all.filter((box) => !sold.has(box.id) && !box.closedAs);
+  }
+
+  async closingOutcome(seasonId: number) {
+    const closed = await this.boxes.find({ where: { seasonId, userId: currentUserId(), closedAs: Not(IsNull()) }, relations: { goodsReceipt: true } });
+    return {
+      closed,
+      kept: await this.boxes.count({ where: { goodsReceipt: { seasonId }, seasonId: Not(seasonId), userId: currentUserId() } }),
+    };
   }
 
   apply(plan: { keepIds: number[]; spoilIds: number[]; discardIds: number[]; nextSeason: SeasonEntity | Partial<SeasonEntity> | null }) {

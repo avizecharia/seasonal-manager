@@ -6,6 +6,7 @@ import { showNotice } from '../helpers/Notice';
 import { useConfirmedAction } from '../hooks/UseConfirmedAction';
 import { Modal } from './Modal';
 import { NotesSection } from './NotesSection';
+import { useReadOnly } from './ReadOnly';
 
 export interface DeleteFlow {
   /** Display name used in the confirmation, e.g. `הלקוח "דוד כהן"`. */
@@ -79,6 +80,7 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
   /** Extra view-mode buttons (related actions). */
   actions?: ReactNode;
 }) {
+  const readOnly = useReadOnly();
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view');
   const [preview, setPreview] = useState<DeletePreview | null>(null);
   const [askError, setAskError] = useState('');
@@ -121,8 +123,8 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
             {notes && <NotesSection value={notes.value} save={notes.save} onSaved={notes.onSaved} />}
             <div className="actions">
               {actions}
-              {edit && <button type="button" className="secondary icon-action" aria-label="עריכה" title="עריכה" onClick={() => setMode('edit')}><PencilIcon /></button>}
-              {deleteFlow && <button type="button" className="danger icon-action" aria-label="מחיקה" title="מחיקה" onClick={askDelete}><TrashIcon /></button>}
+              {!readOnly && edit && <button type="button" className="secondary icon-action" aria-label="עריכה" title="עריכה" onClick={() => setMode('edit')}><PencilIcon /></button>}
+              {!readOnly && deleteFlow && <button type="button" className="danger icon-action" aria-label="מחיקה" title="מחיקה" onClick={askDelete}><TrashIcon /></button>}
             </div>
           </>
         )}

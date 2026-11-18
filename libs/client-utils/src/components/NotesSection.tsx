@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useReadOnly } from './ReadOnly';
 import { messageOf } from '../helpers/Errors';
 
 /**
@@ -11,6 +12,7 @@ export function NotesSection({ value, save, onSaved }: {
   onSaved?: () => void;
 }) {
   // Keep the accepted note visible while the parent refreshes its record snapshot.
+  const readOnly = useReadOnly();
   const [currentValue, setCurrentValue] = useState(value);
   useEffect(() => setCurrentValue(value), [value]);
   const [editing, setEditing] = useState(false);
@@ -48,7 +50,7 @@ export function NotesSection({ value, save, onSaved }: {
     <div className="notes-section">
       <div className="notes-head">
         <strong>הערות</strong>
-        {!editing && <button type="button" className="secondary" onClick={start}>{currentValue ? 'ערוך הערה' : 'הוסף הערה'}</button>}
+        {!editing && !readOnly && <button type="button" className="secondary" onClick={start}>{currentValue ? 'ערוך הערה' : 'הוסף הערה'}</button>}
       </div>
       {editing ? (
         <>

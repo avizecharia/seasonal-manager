@@ -1,8 +1,9 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ApproveClosingInput, ClosingAction, ClosingProposal, ClosingResult } from '@seasonal-manager/shared-types';
+import { BoxClosure } from '@seasonal-manager/shared-types';
 import { ClosingDal } from '../Dal/Closing.dal';
-import { nextSeasonDates, toClosingItem } from '../Helpers/Closing.helpers';
+import { nextSeasonDates, roundToAgorot, toClosingItem } from '../Helpers/Closing.helpers';
 
 @Injectable()
 export class ClosingService {
@@ -21,6 +22,20 @@ export class ClosingService {
       nextSeasonName: next?.name ?? `${season.category.name} ${season.year + 1}`,
       nextSeasonExists: !!next,
       items: boxes.map(toClosingItem),
+    };
+  }
+
+  /** Read-only, recomputed closing outcome for a past season: what happened to its unsold boxes at closing.
+   *  Recomputed from current data, so later cost edits change the loss figure. */
+  async outcome(seasonId: number): Promise<ClosingResult> {
+    const season = ensureOwned(await this.dal.findSeason(seasonId), 'העונה לא נמצאה');
+    const { closed, kept } = await this.dal.closingOutcome(season.id);
+    const spoiled = closed.filter((b) => b.closedAs === BoxClosure.Spoiled);
+    return {
+      kept,
+      spoiled: spoiled.length,
+      discarded: closed.length - spoiled.length,
+      spoilageLoss: roundToAgorot(spoiled.reduce((sum, b) => sum + b.itemCount * (b.goodsReceipt.unitCost ?? 0), 0)),
     };
   }
 
@@ -48,4 +63,3 @@ export class ClosingService {
     };
   }
 }
-

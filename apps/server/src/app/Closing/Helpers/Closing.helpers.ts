@@ -7,7 +7,7 @@ export const actionOf = (box: BoxEntity): ClosingAction => {
   return box.product.carryOver ? ClosingAction.Keep : ClosingAction.Spoil;
 };
 
-const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
+export const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 
 export const toClosingItem = (box: BoxEntity): ClosingItem => {
   const action = actionOf(box);
@@ -29,4 +29,3 @@ export const nextSeasonDates = (season: { startDate: number; endDate: number }) 
   startDate: addOneYearMs(season.startDate),
   endDate: addOneYearMs(season.endDate),
 });
-
