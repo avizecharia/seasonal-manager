@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { Season } from '@seasonal-manager/shared-types';
-import { AlertsBanner } from './Components/AlertsBanner';
-import { SeasonSelectView } from '../Season/View/SeasonSelect.view';
+import { AlertsBanner } from '../Components/Shared/AlertsBanner';
+import { SeasonSelectView } from '../Components/Season/SeasonSelect.view';
 import { INVENTORY_PATH, appRoutes } from './routes.config';
 
 export function AppRoutes({ season, onChoose, notice }: {

@@ -1,17 +1,17 @@
 import type { ComponentType } from 'react';
 import type { Season } from '@seasonal-manager/shared-types';
-import { ProductsPage } from '../Product/View/ProductsPage';
-import { OrdersPage } from '../Transactions/Sale/View/OrdersPage';
-import { PurchasesPage } from '../Transactions/Purchase/View/PurchasesPage';
-import { ExpensesPage } from '../Expense/View/ExpensesPage';
-import { SummaryPage } from '../Summary/View/SummaryPage';
-import { ClosingPage } from '../Closing/View/ClosingPage';
-import { SuppliersPage } from '../Partners/Supplier/View/SuppliersPage';
-import { PaymentsPage } from '../Payment/View/PaymentsPage';
-import { CustomersPage } from '../Partners/Customer/View/CustomersPage';
-import { InventoryPage } from '../Inventory/View/InventoryPage';
-import { PurchaseDocPage } from '../Doc/View/PurchaseDocPage';
-import { OrderDocPage } from '../Doc/View/OrderDocPage';
+import { ProductsPage } from '../Components/Product/ProductsPage';
+import { OrdersPage } from '../Components/Sale/OrdersPage';
+import { PurchasesPage } from '../Components/Purchase/PurchasesPage';
+import { ExpensesPage } from '../Components/Expense/ExpensesPage';
+import { SummaryPage } from '../Components/Summary/SummaryPage';
+import { ClosingPage } from '../Components/Closing/ClosingPage';
+import { SuppliersPage } from '../Components/Supplier/SuppliersPage';
+import { PaymentsPage } from '../Components/Payment/PaymentsPage';
+import { CustomersPage } from '../Components/Customer/CustomersPage';
+import { InventoryPage } from '../Components/Inventory/InventoryPage';
+import { PurchaseDocPage } from '../Components/Doc/PurchaseDocPage';
+import { OrderDocPage } from '../Components/Doc/OrderDocPage';
 
 type Id = number | string;
 

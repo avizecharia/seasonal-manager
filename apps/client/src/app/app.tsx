@@ -2,15 +2,15 @@ import { NoticeHost, useAction } from '@seasonal-manager/client-utils';
 import { ReactNode, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AuthUser, Season } from '@seasonal-manager/shared-types';
-import { useAuth } from './Auth/Control/Auth.controll';
-import { AuthPage } from './Auth/View/AuthPage';
-import { saveSeason } from './Season/Helpers/Season.helpers';
-import { useSeasonSession } from './Season/Control/Season.controll';
+import { useAuth } from './Hooks/Auth/Auth.controll';
+import { AuthPage } from './Components/Auth/AuthPage';
+import { saveSeason } from './Helpers/Season/Season.helpers';
+import { useSeasonSession } from './Hooks/Season/Season.controll';
 import { ORDERS_PATH, CUSTOMERS_PATH, CLOSING_PATH, SUMMARY_PATH, EXPENSES_PATH, SUPPLIERS_PATH, PAYMENTS_PATH, PRODUCTS_PATH, PURCHASES_PATH, INVENTORY_PATH, SEASON_PATH } from './Shared/routes.config';
 import { AppRoutes } from './Shared/AppRoutes';
-import { AssistantLauncher } from './Assistant/View/AssistantLauncher';
-import { assistantShellEnabled } from './Assistant/Helpers/Assistant.helpers';
-import { downloadBackup } from './Export/Helpers/Export.helpers';
+import { AssistantLauncher } from './Components/Assistant/AssistantLauncher';
+import { assistantShellEnabled } from './Helpers/Assistant/Assistant.helpers';
+import { downloadBackup } from './Helpers/Export/Export.helpers';
 
 const iconProps = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
