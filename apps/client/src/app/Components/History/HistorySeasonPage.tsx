@@ -3,7 +3,7 @@ import { ClosingResult, Season } from '@seasonal-manager/shared-types';
 import { formatMoney, ReadOnlyProvider, useAsync } from '@seasonal-manager/client-utils';
 import { useSeasons } from '../../Hooks/Season/Season.controll';
 import { getClosingOutcome } from '../../Services/Closing/Closing.dal';
-import { HISTORY_PATH } from '../../Shared/routes.config';
+import { HISTORY_PATH, HISTORY_SEASON_PATH } from '../../Shared/routes.config';
 import { previousSeasons } from './HistorySeasonsPage';
 import { InventoryPage } from '../Inventory/InventoryPage';
 import { OrdersPage } from '../Sale/OrdersPage';
@@ -44,22 +44,23 @@ export function HistorySeasonPage({ current }: { current: Season }) {
   if (error) return <div className="status error">שגיאה בטעינת העונות</div>;
   if (!seasons) return <div className="status">טוען...</div>;
   if (!past || !isPrevious) return <Navigate to={HISTORY_PATH(current.id)} replace />;
+  const base = HISTORY_SEASON_PATH(current.id, past.id);
   return (
     <ReadOnlyProvider>
       <div className="notice" role="status">
         צפייה בעונת {past.name} - קריאה בלבד. לקוחות, ספקים ומוצרים מוצגים כפי שהם היום.
       </div>
       <nav className="tabs">
-        <NavLink to="inventory" className={({ isActive }) => (isActive ? 'active' : '')}>מלאי</NavLink>
-        <NavLink to="orders" className={({ isActive }) => (isActive ? 'active' : '')}>הזמנות</NavLink>
-        <NavLink to="purchases" className={({ isActive }) => (isActive ? 'active' : '')}>רכישות</NavLink>
-        <NavLink to="expenses" className={({ isActive }) => (isActive ? 'active' : '')}>הוצאות</NavLink>
-        <NavLink to="summary" className={({ isActive }) => (isActive ? 'active' : '')}>סיכום</NavLink>
-        <NavLink to="payments" className={({ isActive }) => (isActive ? 'active' : '')}>תשלומים</NavLink>
-        <NavLink to="outcome" className={({ isActive }) => (isActive ? 'active' : '')}>תוצאת סגירה</NavLink>
+        <NavLink to={`${base}/inventory`} className={({ isActive }) => (isActive ? 'active' : '')}>מלאי</NavLink>
+        <NavLink to={`${base}/orders`} className={({ isActive }) => (isActive ? 'active' : '')}>הזמנות</NavLink>
+        <NavLink to={`${base}/purchases`} className={({ isActive }) => (isActive ? 'active' : '')}>רכישות</NavLink>
+        <NavLink to={`${base}/expenses`} className={({ isActive }) => (isActive ? 'active' : '')}>הוצאות</NavLink>
+        <NavLink to={`${base}/summary`} className={({ isActive }) => (isActive ? 'active' : '')}>סיכום</NavLink>
+        <NavLink to={`${base}/payments`} className={({ isActive }) => (isActive ? 'active' : '')}>תשלומים</NavLink>
+        <NavLink to={`${base}/outcome`} className={({ isActive }) => (isActive ? 'active' : '')}>תוצאת סגירה</NavLink>
       </nav>
       <Routes>
-        <Route index element={<Navigate to="inventory" replace />} />
+        <Route index element={<Navigate to={`${base}/inventory`} replace />} />
         <Route path="inventory" element={<InventoryPage season={past} />} />
         <Route path="orders" element={<OrdersPage season={past} />} />
         <Route path="purchases" element={<PurchasesPage season={past} />} />
@@ -67,7 +68,7 @@ export function HistorySeasonPage({ current }: { current: Season }) {
         <Route path="summary" element={<SummaryPage season={past} />} />
         <Route path="payments" element={<HistoryPayments seasonId={past.id} />} />
         <Route path="outcome" element={<ClosingOutcomeView seasonId={past.id} />} />
-        <Route path="*" element={<Navigate to="inventory" replace />} />
+        <Route path="*" element={<Navigate to={`${base}/inventory`} replace />} />
       </Routes>
     </ReadOnlyProvider>
   );
