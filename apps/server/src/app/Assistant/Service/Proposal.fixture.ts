@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { DataSource, EntityManager } from "typeorm";
+import { proposalInterpretWindow } from "../Helpers/GroqProposal.transport";
 import { currentUserId } from "../../Shared/Tenant/Tenant.helpers";
 import { ProposalCatalog } from "../Helpers/Assistant.order-proposal";
 import { ManagedPackBinding } from "./Proposal.preflight";
@@ -97,6 +98,10 @@ export class ProposalFixtureRegistry {
     const r = await this.find(m);
     if (!this.active(r))
       throw new ServiceUnavailableException("fake_save_disabled");
+    await this.assertExclusive(r, m);
+    return r;
+  }
+  async assertExclusive(r: ManagedFixture, m: EntityManager = this.ds.manager) {
     const b = r.binding,
       owner = currentUserId();
     const [foreign] = await m.query(
@@ -117,7 +122,6 @@ export class ProposalFixtureRegistry {
     );
     if (foreign.present)
       throw new ServiceUnavailableException("tenant_not_exclusively_managed");
-    return r;
   }
   source() {
     return {
@@ -128,7 +132,8 @@ export class ProposalFixtureRegistry {
       },
       enabled: async () => {
         try {
-          return this.active(await this.find());
+          const fixture = await this.find();
+          return this.active(fixture) || proposalInterpretWindow(fixture.owner);
         } catch {
           return false;
         }
