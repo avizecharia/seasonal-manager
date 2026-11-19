@@ -1,8 +1,16 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import type { Request } from 'express';
+import type { DataSource } from 'typeorm';
+import { UserRole } from '@seasonal-manager/shared-types';
 
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 export const MAX_FAILED_ATTEMPTS = 8;
 export const LOCK_MINUTES = 15;
+
+export const SESSION_COOKIE = 'sid';
+export const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/logout'];
+/** While mustChangePassword is set, only these paths are reachable; everything else answers 403. */
+export const PASSWORD_CHANGE_PATHS = ['/auth/change-password', '/auth/logout', '/auth/me'];
 
 export const authSecret = (): string => {
   const secret = process.env['AUTH_SECRET'];
@@ -54,6 +62,8 @@ export const sessionCookie = (token: string, secure: boolean) =>
 
 export const clearedCookie = (secure: boolean) => `sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure ? '; Secure' : ''}`;
 
+export const isSecure = (req: Request) => req.secure || req.headers['x-forwarded-proto'] === 'https';
+
 export function createIpLimiter(limit: number, windowMs: number) {
   const hits = new Map<string, number[]>();
   return (key: string, now = Date.now()): boolean => {
@@ -64,3 +74,164 @@ export function createIpLimiter(limit: number, windowMs: number) {
     return recent.length <= limit;
   };
 }
+
+/* ---- Remote security service (active when auth_control.mode = remote) ----
+   The dedicated security service owns users, passwords and sessions. Every app request validates
+   its token server-to-server (introspect); legacy HMAC sessions are exchanged once, transparently. */
+
+export class SecurityUnavailableError extends Error {}
+
+/** Advisory xact lock shared by every auth writer (signup/login) and the cutover scripts, per database. */
+export const AUTH_WRITE_LOCK_ID = 872345901;
+
+/* Mode is a DB flag (auth_control.mode), not env: every instance converges within MODE_TTL_MS,
+   regardless of env propagation to warm serverless instances. */
+const MODE_TTL_MS = 30_000;
+let modeCache: { remote: boolean; until: number } | undefined;
+
+export async function remoteAuthMode(dataSource?: DataSource): Promise<boolean> {
+  if (!dataSource) return false; // unit tests without a database run local mode
+  const now = Date.now();
+  if (modeCache && modeCache.until > now) return modeCache.remote;
+  let rows: { value: string }[];
+  try {
+    rows = await dataSource.query(`SELECT "value" FROM "auth_control" WHERE "key" = 'mode'`);
+  } catch {
+    throw new SecurityUnavailableError('auth mode unreadable');
+  }
+  const remote = rows[0]?.value === 'remote';
+  modeCache = { remote, until: now + MODE_TTL_MS };
+  return remote;
+}
+
+/** Test/ops hook: drop the cached mode (cutover scripts change it out-of-band). */
+export const resetAuthModeCache = (): void => { modeCache = undefined; };
+
+/** Reads the DB control rows directly (no TTL cache): safe to consult on the local-mode gate. */
+export async function localAcceptanceAllowed(dataSource: DataSource): Promise<boolean> {
+  try {
+    const rows = (await dataSource.query(`SELECT "key", "value" FROM "auth_control" WHERE "key" IN ('freeze', 'mode')`)) as { key: string; value: string }[];
+    const flags = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    return flags['freeze'] !== 'true' && flags['mode'] !== 'remote';
+  } catch {
+    return true; // pre-cutover DB without the control table: today's behavior
+  }
+}
+
+const securityEnv = (): { url: string; key: string } => {
+  const url = process.env['SECURITY_API_URL']?.replace(/\/+$/, '');
+  const key = process.env['SECURITY_INTERNAL_KEY'] ?? '';
+  if (!url || !key) throw new SecurityUnavailableError('security service is not configured');
+  return { url, key };
+};
+
+/* Cold-start recovery: the security function can take several seconds to boot after idle
+   (measured ~5s, ~10s worst observed) while the warm p99 is <1s. One bounded retry rides out
+   a cold boot; the worst case stays ~17s, inside the platform's observed execution ceiling. */
+const SECURITY_TIMEOUT_MS = 8000;
+const SECURITY_RETRY_DELAY_MS = 1000;
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** `retryOnTimeout` is allowed only where a repeated call after an unknown-outcome attempt is
+    provably safe: introspect is a read, and exchange converges through the auth write lock +
+    recorded legacy row (a completed-but-unseen first attempt replays as 'reused'). Browser
+    passthrough calls (signup/login/logout) never retry server-side: a 503 there can follow a
+    committed write, and the client surfaces the honest unavailable message instead. */
+async function securityFetch(path: string, init: { method?: 'GET' | 'POST'; body?: unknown; token?: string; internal?: boolean; retryOnTimeout?: boolean }): Promise<Response> {
+  const { url, key } = securityEnv();
+  const attempts = init.retryOnTimeout ? 2 : 1;
+  let lastError: unknown;
+  for (let i = 0; i < attempts; i++) {
+    if (i > 0) await sleep(SECURITY_RETRY_DELAY_MS);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), SECURITY_TIMEOUT_MS);
+    try {
+      return await fetch(`${url}${path}`, {
+        method: init.method ?? 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(init.internal ? { 'x-internal-key': key } : {}),
+          ...(init.token ? { 'x-session-token': init.token } : {}),
+        },
+        ...((init.method ?? 'POST') === 'POST' ? { body: init.body === undefined ? '{}' : JSON.stringify(init.body) } : {}),
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      // fetch rejects only when no HTTP response arrived (abort/network): the only retryable case.
+      lastError = e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new SecurityUnavailableError(lastError instanceof Error ? lastError.name : 'security request failed');
+}
+
+/** Returns the verified identity, or null when the token is unknown/revoked/expired. Throws SecurityUnavailableError when the answer is unknown. */
+export const MAX_TOKEN_LENGTH = 512;
+
+export async function introspectRemote(token: string): Promise<{ userId: number; email: string; role: UserRole; mustChangePassword: boolean } | null> {
+  if (token.length > MAX_TOKEN_LENGTH) return null;
+  const res = await securityFetch('/api/internal/introspect', { body: { token }, internal: true, retryOnTimeout: true });
+  if (res.status === 401) return null;
+  if (!res.ok) throw new SecurityUnavailableError(`introspect status ${res.status}`);
+  const data = (await res.json()) as { userId?: number; email?: string; role?: UserRole; mustChangePassword?: boolean };
+  return typeof data.userId === 'number' && typeof data.email === 'string'
+    ? { userId: data.userId, email: data.email, role: data.role === 'admin' ? 'admin' : 'user', mustChangePassword: data.mustChangePassword === true }
+    : null;
+}
+
+/** One-time transparent swap of a still-valid legacy HMAC session for a revocable opaque one.
+    The security service records the legacy token's hash: each legacy session can be exchanged
+    exactly once, so logging out cannot be bypassed by replaying the old token. */
+export type ExchangeResult =
+  | { kind: 'minted'; token: string; email: string; role: UserRole; mustChangePassword: boolean }
+  | { kind: 'reused'; email: string; role: UserRole; mustChangePassword: boolean }
+  | { kind: 'dead' };
+
+export async function exchangeLegacySession(userId: number, legacyToken: string): Promise<ExchangeResult> {
+  const legacyTokenHash = createHash('sha256').update(legacyToken).digest('hex');
+  const res = await securityFetch('/api/internal/exchange', { body: { userId, legacyTokenHash }, internal: true, retryOnTimeout: true });
+  if (res.status === 404 || res.status === 401) return { kind: 'dead' }; // unknown user / closed or replayed legacy token
+  if (!res.ok) throw new SecurityUnavailableError(`exchange status ${res.status}`);
+  const data = (await res.json()) as { token?: string; reused?: boolean; user?: { email?: string; role?: UserRole; mustChangePassword?: boolean } };
+  const role: UserRole = data.user?.role === 'admin' ? 'admin' : 'user';
+  const mustChangePassword = data.user?.mustChangePassword === true;
+  if (data.reused === true && typeof data.user?.email === 'string') {
+    // A racing request already exchanged this cookie: same identity, no new cookie to set.
+    return { kind: 'reused', email: data.user.email, role, mustChangePassword };
+  }
+  return typeof data.token === 'string' && typeof data.user?.email === 'string'
+    ? { kind: 'minted', token: data.token, email: data.user.email, role, mustChangePassword }
+    : { kind: 'dead' };
+}
+
+/** Proxy for browser-facing auth calls (signup/login/logout/me) to the security service. */
+export async function proxyAuthCall(
+  path: 'signup' | 'login' | 'logout' | 'me' | 'change-password',
+  opts: { body?: unknown; token?: string } = {},
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const res = await securityFetch(`/api/auth/${path}`, { ...opts, method: path === 'me' ? 'GET' : 'POST' });
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { status: res.status, body };
+}
+
+/** The app DB keeps app_user as its tenant-identity registry (FK + ON DELETE CASCADE): every tenant row's userId must exist here. */
+export async function ensureLocalUserRow(dataSource: DataSource, userId: number, email: string): Promise<void> {
+  const rows = (await dataSource.query('SELECT "email" FROM "app_user" WHERE "id" = $1', [userId])) as { email: string }[];
+  if (rows.length > 0) {
+    if (rows[0]!.email !== email) throw new SecurityUnavailableError(`identity mismatch for user id ${userId}`);
+    return;
+  }
+  try {
+    // Placeholder hash: never a real credential; reverse-sync restores real hashes before local auth is re-enabled.
+    await dataSource.query('INSERT INTO "app_user" ("id", "email", "passwordHash") VALUES ($1, $2, $3) ON CONFLICT ("id") DO NOTHING', [userId, email, '!']);
+  } catch (e) {
+    const again = (await dataSource.query('SELECT "email" FROM "app_user" WHERE "id" = $1', [userId])) as { email: string }[];
+    if (again.length === 0 || again[0]!.email !== email) {
+      throw e instanceof Error ? new SecurityUnavailableError(e.message) : new SecurityUnavailableError('registry sync failed');
+    }
+  }
+       }
+
+

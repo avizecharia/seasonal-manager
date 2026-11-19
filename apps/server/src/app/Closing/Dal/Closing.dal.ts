@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { BoxClosure } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
@@ -32,8 +32,25 @@ export class ClosingDal {
     return all.filter((box) => !sold.has(box.id) && !box.closedAs);
   }
 
-  apply(plan: { keepIds: number[]; spoilIds: number[]; discardIds: number[]; nextSeason: SeasonEntity | Partial<SeasonEntity> | null }) {
+  async closingOutcome(seasonId: number) {
+    const closed = await this.boxes.find({ where: { seasonId, userId: currentUserId(), closedAs: Not(IsNull()) }, relations: { goodsReceipt: true } });
+    return {
+      closed,
+      kept: await this.boxes.count({ where: { goodsReceipt: { seasonId }, seasonId: Not(seasonId), userId: currentUserId() } }),
+    };
+  }
+
+  apply(plan: { seasonId: number; keepIds: number[]; spoilIds: number[]; discardIds: number[]; nextSeason: SeasonEntity | Partial<SeasonEntity> | null }) {
     return this.ds.transaction(async (m) => {
+      const ids = [...new Set([...plan.keepIds, ...plan.spoilIds, ...plan.discardIds])].sort((a,b) => a-b);
+      if (ids.length) {
+        const boxes = await m.find(BoxEntity, { where: { id: In(ids), userId: currentUserId() }, order: {id: 'ASC'}, lock: {mode: 'pessimistic_write'} });
+        // Read claims only AFTER acquiring locks, including claims committed while waiting.
+        // Closing has always excluded every sale status, including business Draft.
+        const claimed = await m.exists(SaleEntity, {where: {boxId: In(ids), userId: currentUserId()}});
+        if (boxes.length !== ids.length || claimed || boxes.some(b => b.seasonId !== plan.seasonId || b.closedAs))
+          throw new BadRequestException('חלק מהקרטונים אינם פתוחים לסגירה (נמכרו, הוצאו כבר או שאינם בעונה)');
+      }
       const next = plan.nextSeason && (plan.nextSeason.id ? (plan.nextSeason as SeasonEntity) : await m.save(SeasonEntity, { ...plan.nextSeason, userId: currentUserId() }));
       if (plan.keepIds.length && next) await m.update(BoxEntity, { id: In(plan.keepIds), userId: currentUserId() }, { seasonId: next.id });
       if (plan.spoilIds.length) await m.update(BoxEntity, { id: In(plan.spoilIds), userId: currentUserId() }, { closedAs: BoxClosure.Spoiled });

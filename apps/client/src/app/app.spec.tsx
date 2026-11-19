@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import * as backup from './Helpers/Export/Export.helpers';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Workspace } from './app';
 
-const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: '2026-09-01', endDate: '2026-10-10', active: true };
+const season = { id: 1, categoryId: 1, year: 2026, name: 'ארבעת המינים 2026', startDate: Date.parse('2026-09-01T00:00:00Z'), endDate: Date.parse('2026-10-10T00:00:00Z'), active: true };
 
 function mount(path: string) {
   globalThis.fetch = vi.fn(async (url: RequestInfo | URL) =>
@@ -31,3 +32,13 @@ describe('App routing', () => {
   });
 });
 
+
+it('backup ignores duplicate taps while pending and recovers after failure',async()=>{
+ localStorage.setItem('seasonal-manager.season',JSON.stringify(season));
+ let reject!: (error:Error)=>void;
+ const download=vi.spyOn(backup,'downloadBackup').mockImplementationOnce(()=>new Promise<void>((_,r)=>{reject=r;})).mockResolvedValueOnce(undefined);
+ mount('/');const button=await screen.findByRole('button',{name:'גיבוי'});
+ act(()=>{button.dispatchEvent(new MouseEvent('click',{bubbles:true}));button.dispatchEvent(new MouseEvent('click',{bubbles:true}));});expect(download).toHaveBeenCalledTimes(1);expect(button).toHaveProperty('disabled',true);
+ await act(async()=>reject(new Error('controlled backup failure')));expect(await screen.findByRole('alert')).toHaveProperty('textContent','controlled backup failure');expect(screen.getByRole('button',{name:'גיבוי'})).toHaveProperty('disabled',false);
+ fireEvent.click(screen.getByRole('button',{name:'גיבוי'}));await waitFor(()=>expect(screen.getByRole('status').textContent).toBe('הגיבוי הורד'));expect(download).toHaveBeenCalledTimes(2);download.mockRestore();localStorage.clear();
+});

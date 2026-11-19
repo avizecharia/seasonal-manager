@@ -73,7 +73,7 @@ export class SupplierDal {
         m.count(PaymentEntity, { where: { supplierId: id, userId: currentUserId() } }),
       ]);
       if (products + receipts + purchases + payments > 0) {
-        await m.update(SupplierEntity, { id, userId: currentUserId() }, { archivedAt: new Date() });
+        await m.update(SupplierEntity, { id, userId: currentUserId() }, { archivedAt: Date.now() });
         return { archived: true };
       }
       await m.delete(SupplierEntity, { id, userId: currentUserId() });
@@ -94,7 +94,7 @@ export class SupplierDal {
       .select('receipt.supplierId', 'supplierId')
       .addSelect(`SUM(${LINE_AMOUNT_SQL})`, 'sold')
       .addSelect(`SUM(${owedToSupplierSql(LINE_AMOUNT_SQL)})`, 'owed')
-      .where('receipt.type = :type AND sale.userId = :uid', { type: GoodsType.Consignment, uid: currentUserId() })
+      .where("receipt.type = :type AND sale.userId = :uid AND sale.status != 'draft'", { type: GoodsType.Consignment, uid: currentUserId() })
       .groupBy('receipt.supplierId')
       .getRawMany();
     return rows.map((r) => ({ supplierId: Number(r.supplierId), sold: Number(r.sold), owed: Number(r.owed) }));

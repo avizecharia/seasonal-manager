@@ -8,10 +8,10 @@ import { buildDataSourceOptions } from '../database/data-source';
 import { AuthController } from '../Auth/Control/Auth.controll';
 import { AuthDal } from '../Auth/Dal/Auth.dal';
 import { AuthMiddleware } from '../Auth/Helpers/Auth.middleware';
-import { signSession } from '../Auth/Helpers/Auth.helpers';
+import { hashPassword, signSession } from '../Auth/Helpers/Auth.helpers';
 import { AuthService } from '../Auth/Service/Auth.servise';
 import { seedFixtures } from './fixtures';
-import { ALL_ENTITIES } from '../entities/entities';
+import { ALL_ENTITIES, UserEntity } from '../entities/entities';
 import { ExportController } from '../Export/Control/Export.controll';
 import { ExportDal } from '../Export/Dal/Export.dal';
 import { ExportService } from '../Export/Service/Export.servise';
@@ -82,16 +82,14 @@ d('ייצוא גיבוי מול PostgreSQL', () => {
   });
 
   it('משתמש אחר מקבל גיבוי ריק ובלי התחברות 401', async () => {
-    const signup = await realFetch(`${base}/auth/signup`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'b@test.local', password: '12345678' }),
-    });
-    expect(signup.status).toBe(201);
-    const cookieB = (signup.headers.get('set-cookie') ?? '').split(';')[0];
+    // Signup is admin-only now, so the second user is created directly in the DB.
+    const users = app.get(DataSource).getRepository(UserEntity);
+    const other = await users.save(users.create({ email: 'b@test.local', passwordHash: hashPassword('12345678') }));
+    const cookieB = `sid=${signSession(other.id)}`;
     const res = await realFetch(`${base}/export`, { headers: { cookie: cookieB } });
     const backup = (await res.json()) as BusinessBackup;
     expect(Object.values(backup.data).every((rows) => Array.isArray(rows) && rows.length === 0)).toBe(true);
     expect((await realFetch(`${base}/export`)).status).toBe(401);
   });
 });
+

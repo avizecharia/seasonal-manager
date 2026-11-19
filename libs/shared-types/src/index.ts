@@ -2,3 +2,10 @@ export * from './lib/domain';
 export * from './lib/schemas';
 
 export * from './lib/grouping';
+export * from './lib/assistant';
+
+export * from './lib/order-proposal';
+
+export * from "./lib/proposal-confirmation";
+
+export * from "./lib/customer-proposal";

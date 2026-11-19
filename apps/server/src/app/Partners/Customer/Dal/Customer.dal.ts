@@ -72,7 +72,7 @@ export class CustomerDal {
         m.count(PaymentEntity, { where: { customerId: id, userId: currentUserId() } }),
       ]);
       if (sales > 0 || payments > 0) {
-        await m.update(CustomerEntity, { id, userId: currentUserId() }, { archivedAt: new Date() });
+        await m.update(CustomerEntity, { id, userId: currentUserId() }, { archivedAt: Date.now() });
         return { archived: true };
       }
       await m.delete(CustomerEntity, { id, userId: currentUserId() });
@@ -105,7 +105,21 @@ export class CustomerDal {
     return rows.map((r) => ({ customerId: Number(r.customerId), total: Number(r.total) }));
   }
 
-  async paymentsTotals(today: string, scope: 'cleared' | 'pending'): Promise<CustomerTotals[]> {
+  /** Selected season split: delivered = picked up or sold on the spot (same rule as the order status), waiting = active and not yet delivered. */
+  async seasonOrderTotals(customerId: number, seasonId: number): Promise<{ delivered: number; waiting: number }> {
+    const delivered = 'sale.pickedUp = true OR sale.mode = \'on_spot\'';
+    const row = await this.sales
+      .createQueryBuilder('sale')
+      .innerJoin('sale.box', 'box')
+      .innerJoin('box.product', 'product')
+      .where("sale.userId = :uid AND sale.customerId = :cid AND sale.seasonId = :sid AND sale.status != 'draft'", { uid: currentUserId(), cid: customerId, sid: seasonId })
+      .select(`COALESCE(SUM(CASE WHEN ${delivered} THEN ${LINE_AMOUNT_SQL} ELSE 0 END), 0)`, 'delivered')
+      .addSelect(`COALESCE(SUM(CASE WHEN ${delivered} THEN 0 ELSE ${LINE_AMOUNT_SQL} END), 0)`, 'waiting')
+      .getRawOne();
+    return { delivered: Number(row?.delivered ?? 0), waiting: Number(row?.waiting ?? 0) };
+  }
+
+  async paymentsTotals(today: number, scope: 'cleared' | 'pending'): Promise<CustomerTotals[]> {
     const query = this.payments
       .createQueryBuilder('payment')
       .select('payment.customerId', 'customerId')

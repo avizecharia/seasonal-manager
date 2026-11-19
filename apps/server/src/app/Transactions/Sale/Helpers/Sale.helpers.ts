@@ -1,4 +1,5 @@
-import { CreateSaleInput, CreatedSale, gradeLabel, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
+import { randomUUID } from 'crypto';
+import { CreateSaleInput, CreatedSale, GoodsType, gradeLabel, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../../entities/entities';
 
 export const unitPriceOf = (box: BoxEntity, overridePrice?: number) => overridePrice ?? box.product.basePrice;
@@ -21,8 +22,20 @@ export function hasConflictingProductPrices(input: CreateSaleInput, boxesById: M
   return false;
 }
 
-export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, BoxEntity>, now: Date): Partial<SaleEntity>[] {
+/** Consignment debt is a percent of the actual sale price, so a negative price is allowed only on regular goods; a negative consignment price would make the supplier owe us. Fails closed: anything not confirmed regular (consignment or an unloaded receipt) rejects a negative price. Returns the offending product name, or null. */
+export function negativeConsignmentProduct(input: CreateSaleInput, boxesById: Map<number, BoxEntity>): string | null {
+  for (const line of input.lines) {
+    const box = boxesById.get(line.boxId);
+    if (!box) continue;
+    if (unitPriceOf(box, line.overridePrice) < 0 && box.goodsReceipt?.type !== GoodsType.Regular) return box.product.name;
+  }
+  return null;
+}
+
+export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, BoxEntity>, now: number): Partial<SaleEntity>[] {
+  const transactionId = randomUUID();
   return input.lines.map((line) => ({
+    transactionId,
     seasonId: input.seasonId,
     customerId: input.customerId,
     mode: input.mode,
@@ -46,8 +59,9 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
   const unitPrice = unitPriceOf(sale.box, sale.overridePrice ?? undefined);
   return {
     id: sale.id,
-    groupId: `${sale.customerId}:${sale.mode}:${sale.createdAt.toISOString()}`,
-    createdAt: sale.createdAt.toISOString(),
+    groupId: sale.transactionId ?? `${sale.customerId}:${sale.mode}:${sale.createdAt}`,
+    revision: sale.revision,
+    createdAt: sale.createdAt,
     customerName: sale.customer.name,
     productName: sale.box.product.name,
     gradeLabel: sale.box.product.grade ? gradeLabel(sale.box.product.grade) : undefined,
@@ -60,4 +74,3 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
     notes: sale.notes ?? null,
   };
 }
-

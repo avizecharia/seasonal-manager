@@ -8,10 +8,6 @@ const MAX_ID = 1_000_000_000;
 
 const id = () => Joi.number().integer().min(1).max(MAX_ID).required();
 
-const realDate = (value: string, helpers: Joi.CustomHelpers) => {
-  const d = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : helpers.error('any.invalid');
-};
 
 export const purchaseLineSchema = Joi.object<PurchaseLineInput>({
   productId: id(),
@@ -42,6 +38,7 @@ export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
 });
 
 export const arriveLineSchema = Joi.object<ArriveLineInput>({
+  expectedRevision: Joi.number().integer().min(0).required(),
   boxCount: Joi.number().integer().min(1).max(MAX_BOXES_PER_LINE).required(),
 });
 
@@ -69,30 +66,33 @@ export const updateNotesSchema = Joi.object<UpdateNotesInput>({
   notes: Joi.string().trim().max(2000).allow(null, '').required(),
 });
 
-const isoDate = () => Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom(realDate);
+// Dates travel as epoch milliseconds (UTC-midnight anchors for calendar-picked days).
+const MAX_EPOCH_MS = 4_102_444_800_000; // 2100-01-01T00:00:00Z
+const epochMs = () => Joi.number().integer().min(0).max(MAX_EPOCH_MS);
 
-const notBeforePaidAt = (value: string, helpers: Joi.CustomHelpers) =>
+const notBeforePaidAt = (value: number, helpers: Joi.CustomHelpers) =>
   value >= helpers.state.ancestors[0].paidAt ? value : helpers.error('any.invalid');
 
 export const createPaymentSchema = Joi.object<CreatePaymentInput>({
+  seasonId: id(),
   customerId: id(),
   method: Joi.string().valid(...Object.values(PaymentMethod)).required(),
   amount: Joi.number().greater(0).max(10_000_000).required(),
-  paidAt: isoDate().required(),
-  dueDate: Joi.when('method', { is: PaymentMethod.Check, then: isoDate().custom(notBeforePaidAt), otherwise: Joi.forbidden() }),
+  paidAt: epochMs().required(),
+  dueDate: Joi.when('method', { is: PaymentMethod.Check, then: epochMs().custom(notBeforePaidAt), otherwise: Joi.forbidden() }),
 });
 
 export const createExpenseSchema = Joi.object<CreateExpenseInput>({
   seasonId: id(),
   description: Joi.string().trim().min(2).max(200).required(),
   amount: Joi.number().greater(0).max(10_000_000).required(),
-  spentAt: isoDate().required(),
+  spentAt: epochMs().required(),
 });
 
 export const updateExpenseSchema = Joi.object<UpdateExpenseInput>({
   description: Joi.string().trim().min(2).max(200),
   amount: Joi.number().greater(0).max(10_000_000),
-  spentAt: isoDate(),
+  spentAt: epochMs(),
 }).min(1);
 
 export const updateGoodsCostSchema = Joi.object<UpdateGoodsCostInput>({
@@ -125,10 +125,12 @@ export const createSupplierSchema = Joi.object<CreateSupplierInput>({
 });
 
 export const createSupplierPaymentSchema = Joi.object<CreateSupplierPaymentInput>({
+  dueDate: Joi.when('method', { is: PaymentMethod.Check, then: epochMs().custom(notBeforePaidAt), otherwise: Joi.forbidden() }),
+  seasonId: id(),
   supplierId: id(),
   method: Joi.string().valid(...Object.values(PaymentMethod)).default(PaymentMethod.Cash),
   amount: Joi.number().greater(0).max(10_000_000).required(),
-  paidAt: isoDate().required(),
+  paidAt: epochMs().required(),
 });
 
 export const createSaleSchema = Joi.object<CreateSaleInput>({
@@ -144,7 +146,7 @@ export const createSaleSchema = Joi.object<CreateSaleInput>({
     .items(
       Joi.object({
         boxId: id(),
-        overridePrice: Joi.number().min(0).max(1_000_000),
+        overridePrice: Joi.number().min(-1_000_000).max(1_000_000),
       })
     )
     .min(1)
@@ -201,12 +203,12 @@ const FIELD_MESSAGES: Record<string, string> = {
   supplierId: 'חובה לבחור ספק',
   type: 'סוג סחורה חייב להיות רגיל או קונסיגנציה',
   amount: 'סכום חייב להיות מספר חיובי',
-  paidAt: 'תאריך תשלום לא תקין (YYYY-MM-DD)',
+  paidAt: 'תאריך תשלום לא תקין',
   dueDate: 'תאריך פירעון חייב להיות תאריך תקין, לא לפני תאריך התשלום',
   description: 'תיאור ההוצאה חייב להיות 2-200 תווים',
-  spentAt: 'תאריך הוצאה לא תקין (YYYY-MM-DD)',
+  spentAt: 'תאריך הוצאה לא תקין',
   sourceIds: 'חובה לבחור לפחות הוצאה אחת מהרשימה',
-  receivedAt: 'תאריך קבלה לא תקין (YYYY-MM-DD)',
+  receivedAt: 'תאריך קבלה לא תקין',
   productId: 'חובה לבחור מוצר',
   purchaseId: 'חובה לבחור רכישה',
   customerId: 'חובה לבחור לקוח',
@@ -231,6 +233,11 @@ function hebrewMessage(d: Joi.ValidationErrorItem): string {
     if (d.type === 'array.max') return `מקסימום ${MAX_LINES} שורות`;
     return 'חובה לפחות שורה אחת';
   }
+  if (first === 'password' || first === 'newPassword') {
+    if (d.type === 'any.required' || d.type === 'string.empty') return first === 'password' ? 'חובה להזין סיסמה' : 'חובה להזין סיסמה חדשה';
+    return 'הסיסמה חייבת להיות באורך 8 תווים לפחות';
+  }
+  if (first === 'currentPassword') return 'חובה להזין את הסיסמה הנוכחית';
   return FIELD_MESSAGES[String(first)] ?? 'קלט לא תקין';
 }
 
@@ -296,6 +303,11 @@ export const credentialsSchema = Joi.object({
   password: Joi.string().min(8).max(200).required().messages({ '*': 'סיסמה חייבת להיות באורך 8 תווים לפחות' }),
 });
 
+export const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().min(1).max(200).required().messages({ '*': 'חובה להזין את הסיסמה הנוכחית' }),
+  newPassword: Joi.string().min(8).max(200).required().messages({ '*': 'סיסמה חייבת להיות באורך 8 תווים לפחות' }),
+});
+
 export const createCategorySchema = Joi.object({
   name: Joi.string().trim().min(2).max(60).required(),
 });
@@ -303,7 +315,11 @@ export const createCategorySchema = Joi.object({
 export const createSeasonSchema = Joi.object({
   categoryId: id(),
   year: Joi.number().integer().min(2000).max(2100).required(),
-  startDate: isoDate().required(),
-  endDate: isoDate().required(),
-}).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך הסיום חייב להיות אחרי ההתחלה' });
+  startDate: epochMs().required(),
+  endDate: epochMs().required(),
+}).custom((v, helpers) => (v.endDate < v.startDate ? helpers.error('any.invalid') : v)).messages({ 'any.invalid': 'תאריך ההתחלה לא יכול להיות מאוחר מתאריך הסיום' });
 
+
+
+export const updatePurchaseSchema = (createPurchaseSchema as Joi.ObjectSchema).keys({ expectedRevision: Joi.number().integer().min(0).required() });
+export const updateOrderSchema = (createSaleSchema as Joi.ObjectSchema).keys({ expectedRevision: Joi.number().integer().min(0).required() });

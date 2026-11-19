@@ -1,8 +1,9 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ApproveClosingInput, ClosingAction, ClosingProposal, ClosingResult } from '@seasonal-manager/shared-types';
+import { BoxClosure } from '@seasonal-manager/shared-types';
 import { ClosingDal } from '../Dal/Closing.dal';
-import { addOneYearToDate, toClosingItem } from '../Helpers/Closing.helpers';
+import { nextSeasonDates, roundToAgorot, toClosingItem } from '../Helpers/Closing.helpers';
 
 @Injectable()
 export class ClosingService {
@@ -24,6 +25,20 @@ export class ClosingService {
     };
   }
 
+  /** Read-only, recomputed closing outcome for a past season: what happened to its unsold boxes at closing.
+   *  Recomputed from current data, so later cost edits change the loss figure. */
+  async outcome(seasonId: number): Promise<ClosingResult> {
+    const season = ensureOwned(await this.dal.findSeason(seasonId), 'העונה לא נמצאה');
+    const { closed, kept } = await this.dal.closingOutcome(season.id);
+    const spoiled = closed.filter((b) => b.closedAs === BoxClosure.Spoiled);
+    return {
+      kept,
+      spoiled: spoiled.length,
+      discarded: closed.length - spoiled.length,
+      spoilageLoss: roundToAgorot(spoiled.reduce((sum, b) => sum + b.itemCount * (b.goodsReceipt.unitCost ?? 0), 0)),
+    };
+  }
+
   async approve({ seasonId, boxIds }: ApproveClosingInput): Promise<ClosingResult> {
     const { season, next, boxes } = await this.load(seasonId);
     const items = new Map(boxes.map(toClosingItem).map((item) => [item.boxId, item]));
@@ -35,11 +50,10 @@ export class ClosingService {
       categoryId: season.categoryId,
       year: season.year + 1,
       name: `${season.category.name} ${season.year + 1}`,
-      startDate: addOneYearToDate(season.startDate),
-      endDate: addOneYearToDate(season.endDate),
+      ...nextSeasonDates(season),
       active: false,
     };
-    const saved = await this.dal.apply({ keepIds, spoilIds, discardIds, nextSeason: keepIds.length ? next ?? newSeason : null });
+    const saved = await this.dal.apply({ seasonId, keepIds, spoilIds, discardIds, nextSeason: keepIds.length ? next ?? newSeason : null });
     return {
       kept: keepIds.length,
       spoiled: spoilIds.length,
@@ -48,4 +62,4 @@ export class ClosingService {
       nextSeasonName: saved?.name,
     };
   }
-}
+      }

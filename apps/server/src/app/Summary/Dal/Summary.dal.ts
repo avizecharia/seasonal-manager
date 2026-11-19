@@ -3,10 +3,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BoxClosure, GoodsType, SummaryBreakdown, gradeLabel } from '@seasonal-manager/shared-types';
-import { BoxEntity, ExpenseEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
+import { BoxEntity, ExpenseEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { owedToSupplierSql } from '../../Partners/Supplier/Helpers/Supplier.helpers';
 import { SummaryTotals, roundToAgorot } from '../Helpers/Summary.helpers';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
+import { toPaymentRow, todayIsraelAnchor } from '../../Payment/Helpers/Payment.helpers';
 
 
 @Injectable()
@@ -20,6 +21,13 @@ export class SummaryDal {
 
   seasonExists(id: number) {
     return this.seasons.existsBy({ id, userId: currentUserId() });
+  }
+
+  private payments(seasonId: number) {
+    return this.sales.manager.getRepository(PaymentEntity).find({
+      where: { seasonId, userId: currentUserId() }, relations: { customer: true, supplier: true, season: true },
+      order: { paidAt: 'DESC', id: 'DESC' },
+    });
   }
 
   async totals(seasonId: number): Promise<SummaryTotals> {
@@ -46,7 +54,17 @@ export class SummaryDal {
       .where('box.seasonId = :seasonId AND box.userId = :uid AND box.closedAs = :closed AND receipt.type = :regular', { seasonId, uid: currentUserId(), closed: BoxClosure.Spoiled, regular: GoodsType.Regular })
       .getRawOne();
     const spent = await this.expenses.createQueryBuilder('expense').select('COALESCE(SUM(expense.amount), 0)', 'total').where('expense.seasonId = :seasonId AND expense.userId = :uid', { seasonId, uid: currentUserId() }).getRawOne();
-    return { revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
+    const legacy = await this.sales.manager.getRepository(PaymentEntity).createQueryBuilder('payment')
+      .select('payment.direction', 'direction').addSelect('COUNT(*)', 'count').addSelect('COALESCE(SUM(payment.amount), 0)', 'amount')
+      .where('payment.userId = :uid AND payment.seasonId IS NULL', { uid: currentUserId() }).groupBy('payment.direction').getRawMany();
+    const unassigned = (direction: string) => legacy.find((p) => p.direction === direction);
+    const unassignedPayments = {
+      receivedCount: Number(unassigned('from_customer')?.count ?? 0), receivedAmount: roundToAgorot(Number(unassigned('from_customer')?.amount ?? 0)),
+      deliveredCount: Number(unassigned('to_supplier')?.count ?? 0), deliveredAmount: roundToAgorot(Number(unassigned('to_supplier')?.amount ?? 0)),
+    };
+    const payments = await this.payments(seasonId);
+    const sum = (direction: string) => payments.filter((p) => p.direction === direction).reduce((total, p) => total + p.amount, 0);
+    return { unassignedPayments, paymentsReceived: sum('from_customer'), paymentsDelivered: sum('to_supplier'), revenue: Number(sales.revenue), goodsCost: Number(bought.goodsCost), consignmentOwed: Number(sales.consignmentOwed), expenses: Number(spent.total), spoilageLoss: Number(spoiled.loss) };
   }
 
   private goodsLines(seasonId: number, closedOnly: boolean) {
@@ -56,7 +74,7 @@ export class SummaryDal {
       .innerJoin('box.product', 'product')
       .innerJoin('receipt.supplier', 'supplier')
       .select('receipt.id', 'receiptId')
-      .addSelect("to_char(receipt.receivedAt, 'YYYY-MM-DD')", 'date')
+      .addSelect("(EXTRACT(EPOCH FROM date_trunc('day', to_timestamp(receipt.\"receivedAt\"/1000.0) AT TIME ZONE 'Asia/Jerusalem'))*1000)::bigint", 'date')
       .addSelect('supplier.name', 'supplierName')
       .addSelect('product.name', 'productName')
       .addSelect('product.grade', 'grade')
@@ -86,7 +104,7 @@ export class SummaryDal {
       .innerJoin('receipt.supplier', 'supplier')
       .innerJoin('sale.customer', 'customer')
       .select('sale.id', 'id')
-      .addSelect("to_char(sale.createdAt, 'YYYY-MM-DD')", 'date')
+      .addSelect('((sale."createdAt" / 86400000) * 86400000)', 'date')
       .addSelect('customer.name', 'customerName')
       .addSelect('product.name', 'productName')
       .addSelect('product.grade', 'grade')
@@ -102,7 +120,7 @@ export class SummaryDal {
       .getRawMany();
     const toGoods = (r: Record<string, string>) => ({
       receiptId: Number(r['receiptId']),
-      date: r['date'],
+      date: Number(r['date']),
       supplierName: r['supplierName'],
       productName: r['grade'] ? `${r['productName']} - ${gradeLabel(r['grade'])}` : r['productName'],
       itemCount: Number(r['itemCount']),
@@ -111,12 +129,13 @@ export class SummaryDal {
     });
     const expenseRows = await this.expenses.find({ where: { seasonId, userId: currentUserId() }, order: { spentAt: 'DESC', id: 'DESC' } });
     return {
+      payments: (await this.payments(seasonId)).map((p) => toPaymentRow(p, todayIsraelAnchor())),
       sales: saleRows.map((r) => {
         const consignment = r.type === GoodsType.Consignment;
         const amount = Number(r.amount);
         return {
           id: Number(r.id),
-          date: r.date,
+          date: Number(r.date),
           customerName: r.customerName,
           productName: r.grade ? `${r.productName} - ${gradeLabel(r.grade)}` : r.productName,
           supplierName: r.supplierName,

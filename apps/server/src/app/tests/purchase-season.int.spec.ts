@@ -60,8 +60,8 @@ d('API מול PostgreSQL', () => {
   const createPurchase = (body: unknown) =>
     fetch(`${base}/purchases`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) });
   const activate = (id: number) => fetch(`${base}/purchases/${id}/activate`, { method: 'PATCH', headers: jsonHeaders });
-  const arrive = (purchaseId: number, lineId: number, boxCount: number) =>
-    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount }) });
+  const arrive = async (purchaseId: number, lineId: number, boxCount: number) =>
+    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount, expectedRevision: (await app.get(DataSource).query('SELECT revision FROM purchase WHERE id=$1', [purchaseId]))[0]?.revision ?? 0 }) });
   const listPurchases = async (seasonId: number) => (await fetch(`${base}/purchases?seasonId=${seasonId}`)).json();
   type LineInput = { productId: number; boxCount: number; itemsPerBox: number };
   const mkArrived = async (seasonId: number, supplierId: number, type: string, terms: Record<string, unknown>, line: LineInput) => {
@@ -96,7 +96,7 @@ d('API מול PostgreSQL', () => {
       ],
     }).compile();
     app = mod.createNestApplication();
-    const guard = new AuthMiddleware();
+    const guard = new AuthMiddleware(mod.get(DataSource));
     app.use((req: never, res: never, next: never) => guard.use(req, res, next));
     await app.init();
     await seedFixtures(mod.get(DataSource), 1);
@@ -138,7 +138,7 @@ d('API מול PostgreSQL', () => {
       const ds = app.get(DataSource);
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'קונה לפירוט' }) })).json()).id as number;
       const [{ id: boxId, productId }] = await ds.query(`SELECT id, "productId" FROM box WHERE "seasonId" = 1 AND "userId" = 1 LIMIT 1`);
-      await ds.query(`INSERT INTO sale ("userId", "seasonId", "customerId", "boxId", mode, quantity, "overridePrice", "pickedUp", "createdAt") VALUES (1, 1, ${customerId}, ${boxId}, 'on_spot', 4, 5, true, '2026-09-25')`);
+      await ds.query(`INSERT INTO sale ("userId", "seasonId", "customerId", "boxId", mode, quantity, "overridePrice", "pickedUp", "createdAt") VALUES (1, 1, ${customerId}, ${boxId}, 'on_spot', 4, 5, true, ${Date.parse('2026-09-25T00:00:00Z')})`);
       const buyers = await (await fetch(`${base}/products/${productId}/buyers?seasonId=1`)).json();
       const mine = buyers.buyers.find((b: { customerId: number }) => b.customerId === customerId);
       expect(mine).toMatchObject({ customerName: 'קונה לפירוט', boxes: 1, quantity: 4, amount: 20 });
@@ -163,20 +163,33 @@ d('API מול PostgreSQL', () => {
       fetch(`${base}${path}`, { ...init, headers: { ...json, cookie: '', ...(init.headers as Record<string, string>) } });
     const FORBIDDEN_TEXT = ['אתרוג', 'משה כהן', 'מטעי הגליל', 'מצה', 'לקוח יתרה'];
 
-    it('בלי התחברות כל נתיב חוץ מהרשמה וכניסה מחזיר 401', async () => {
+    it('בלי התחברות כל נתיב חוץ מכניסה מחזיר 401', async () => {
       for (const path of ['/seasons', '/customers', '/summary?seasonId=1', '/auth/me', '/categories']) expect((await anon(path)).status).toBe(401);
       expect((await anon('/seasons', { method: 'POST', body: '{}' })).status).toBe(401);
+      // Signup is admin-only: an anonymous caller is rejected before validation.
+      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '12345678' }) })).status).toBe(401);
     });
 
-    it('הרשמה: סיסמה קצרה ואימייל לא תקין נדחים, כפילות 409, ומתחיל ריק', async () => {
-      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '123' }) })).status).toBe(400);
-      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'nope', password: '12345678' }) })).status).toBe(400);
-      const ok = await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'B@Test.local', password: '12345678' }) });
+    it('הרשמה: רק מנהל יוצר משתמש, ולידציה ו-409 נשמרים, והמשתמש החדש מחליף סיסמה ומתחיל ריק', async () => {
+      // User 1 is not an admin: forbidden even with a valid session.
+      const asOne = (body: unknown) => fetch(`${base}/auth/signup`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+      expect((await asOne({ email: 'b@test.local', password: '12345678' })).status).toBe(403);
+      await app.get(DataSource).query(`UPDATE app_user SET role = 'admin' WHERE id = 1`);
+      expect((await asOne({ email: 'b@test.local', password: '123' })).status).toBe(400);
+      expect((await asOne({ email: 'nope', password: '12345678' })).status).toBe(400);
+      const ok = await asOne({ email: 'B@Test.local', password: '12345678' });
       expect(ok.status).toBe(201);
-      expect(ok.headers.get('set-cookie')).toMatch(/sid=.+HttpOnly.+SameSite=Lax/);
-      cookieB = (ok.headers.get('set-cookie') ?? '').split(';')[0];
-      expect((await anon('/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '87654321' }) })).status).toBe(409);
-      expect(await (await asB('/auth/me')).json()).toMatchObject({ email: 'b@test.local' });
+      // No cookie is set: the admin stays signed in as themselves.
+      expect(ok.headers.get('set-cookie')).toBeNull();
+      expect((await asOne({ email: 'b@test.local', password: '87654321' })).status).toBe(409);
+      // The new user signs in with the temporary password and must replace it before anything else.
+      const login = await anon('/auth/login', { method: 'POST', body: JSON.stringify({ email: 'b@test.local', password: '12345678' }) });
+      expect(login.headers.get('set-cookie')).toMatch(/sid=.+HttpOnly.+SameSite=Lax/);
+      cookieB = (login.headers.get('set-cookie') ?? '').split(';')[0];
+      expect(await (await asB('/auth/me')).json()).toMatchObject({ email: 'b@test.local', mustChangePassword: true });
+      expect((await asB('/seasons')).status).toBe(403);
+      expect((await asB('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: '12345678', newPassword: '12345678' }) })).status).toBe(204);
+      expect(await (await asB('/auth/me')).json()).toMatchObject({ email: 'b@test.local', mustChangePassword: false });
       for (const path of ['/seasons', '/customers', '/suppliers', '/categories', '/payments']) expect(await (await asB(path)).json()).toEqual([]);
     });
 
@@ -218,13 +231,13 @@ d('API מול PostgreSQL', () => {
         ['DELETE', '/sales/1', undefined],
         ['PATCH', '/payments/1/redeem', {}],
         ['POST', '/closing', { seasonId: 1, boxIds: [1, 2] }],
-        ['POST', '/expenses', { seasonId: 1, description: 'הוצאה זרה', amount: 5, spentAt: '2026-09-01' }],
+        ['POST', '/expenses', { seasonId: 1, description: 'הוצאה זרה', amount: 5, spentAt: Date.parse('2026-09-01T00:00:00Z') }],
         ['POST', '/sales', { seasonId: 1, customerId: 1, mode: 'on_spot', lines: [{ boxId: 1 }] }],
-        ['POST', '/payments', { customerId: 1, method: 'cash', amount: 5, paidAt: '2026-09-01' }],
-        ['POST', '/payments/supplier', { supplierId: 1, amount: 5, paidAt: '2026-09-01' }],
+        ['POST', '/payments', { customerId: 1, method: 'cash', amount: 5, paidAt: Date.parse('2026-09-01T00:00:00Z') }],
+        ['POST', '/payments/supplier', { supplierId: 1, amount: 5, paidAt: Date.parse('2026-09-01T00:00:00Z') }],
         ['POST', '/products', { seasonId: 1, supplierId: 1, name: 'מוצר זר', carryOver: false, basePrice: 3 }],
         ['POST', '/purchases', { seasonId: 1, supplierId: 1, type: 'regular', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 1, unitCost: 1 }] }],
-        ['POST', '/seasons', { categoryId: 1, year: 2031, startDate: '2031-09-01', endDate: '2031-10-01' }],
+        ['POST', '/seasons', { categoryId: 1, year: 2031, startDate: Date.parse('2031-09-01T00:00:00Z'), endDate: Date.parse('2031-10-01T00:00:00Z') }],
       ];
       for (const [method, path, body] of attempts) {
         const res = await asB(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -239,11 +252,11 @@ d('API מול PostgreSQL', () => {
       expect(cat.status).toBe(201);
       const categoryId = (await cat.json()).id;
       expect((await asB('/categories', { method: 'POST', body: JSON.stringify({ name: 'ארבעת המינים' }) })).status).toBe(409);
-      const season = await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2026, startDate: '2026-09-01', endDate: '2026-10-10' }) });
+      const season = await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2026, startDate: Date.parse('2026-09-01T00:00:00Z'), endDate: Date.parse('2026-10-10T00:00:00Z') }) });
       expect(season.status).toBe(201);
       expect(await season.json()).toMatchObject({ name: 'ארבעת המינים 2026', active: true });
-      expect((await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2026, startDate: '2026-09-01', endDate: '2026-10-10' }) })).status).toBe(409);
-      expect((await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2027, startDate: '2027-10-01', endDate: '2027-09-01' }) })).status).toBe(400);
+      expect((await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2026, startDate: Date.parse('2026-09-01T00:00:00Z'), endDate: Date.parse('2026-10-10T00:00:00Z') }) })).status).toBe(409);
+      expect((await asB('/seasons', { method: 'POST', body: JSON.stringify({ categoryId, year: 2027, startDate: Date.parse('2027-10-01T00:00:00Z'), endDate: Date.parse('2027-09-01T00:00:00Z') }) })).status).toBe(400);
       expect((await (await asB('/seasons')).json()).length).toBe(1);
       expect((await (await fetch(`${base}/seasons`)).json()).length).toBe(2);
     });
@@ -281,20 +294,26 @@ d('API מול PostgreSQL', () => {
       expect(row.lines[0].status).toBe('arrived');
     });
 
-    it('רכישה שנוצרת כפעילה מקבלת סחורה מיד, והגעה חלקית נספרת ומסמנת את השורה כהגיע', async () => {
-      const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] });
-      expect(res.status).toBe(201);
-      const purchase = await res.json();
-      expect(purchase.status).toBe('active');
-      expect(purchase.activatedAt).toBeTruthy();
-      const arrived = await arrive(purchase.id, purchase.lines[0].id, 6);
-      expect(arrived.status).toBe(201);
-      expect((await arrived.json()).boxesCreated).toBe(6);
-      const line = await lineOf(purchase.id);
-      expect(line).toMatchObject({ status: 'arrived', arrivedBoxCount: 6, boxCount: 10 });
-      const list = await listPurchases(1);
-      expect(list.find((r: { id: number }) => r.id === purchase.id).status).toBe('fulfilled');
-      expect((await arrive(purchase.id, purchase.lines[0].id, 1)).status).toBe(400);
+    it('partial entry is rejected: edit the saved quantity before receipt', async () => {
+      const purchase = await (await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] })).json();
+      expect((await arrive(purchase.id, purchase.lines[0].id, 6)).status).toBe(400);
+      expect(await lineOf(purchase.id)).toMatchObject({ arrivedBoxCount: 0, boxCount: 10, status: 'pending' });
+    });
+    it('legacy partial records can close the remainder without recreating stock', async () => {
+      const purchase = await (await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 6, itemsPerBox: 5, unitCost: 10 }] })).json();
+      expect((await arrive(purchase.id, purchase.lines[0].id, 6)).status).toBe(201);
+      const ds = app.get(DataSource);
+      await ds.query(`UPDATE purchase_line SET "boxCount"=10, status='pending' WHERE id=$1`, [purchase.lines[0].id]);
+      await ds.query(`UPDATE purchase SET status='active' WHERE id=$1`, [purchase.id]);
+      expect((await notArriving(purchase.id, purchase.lines[0].id)).status).toBe(204);
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'arrived', arrivedBoxCount: 6, boxCount: 10 });
+      expect((await lineOf(purchase.id)).remainderClosedAt).toBeTruthy();
+    });
+    it('undo whole arrival returns the line to pending without rewriting its quantity', async () => {
+      const purchase = await (await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', status: 'active', lines: [{ productId: 1, boxCount: 10, itemsPerBox: 5, unitCost: 10 }] })).json();
+      expect((await arrive(purchase.id, purchase.lines[0].id, 10)).status).toBe(201);
+      expect((await fetch(`${base}/purchases/${purchase.id}/lines/${purchase.lines[0].id}/undo-arrival`, { method: 'POST', headers: jsonHeaders })).status).toBe(204);
+      expect(await lineOf(purchase.id)).toMatchObject({ status: 'pending', arrivedBoxCount: 0, boxCount: 10, remainderClosedAt: null });
     });
 
     it('אי אפשר לסמן יותר קרטונים ממה שהוזמן', async () => {
@@ -455,10 +474,10 @@ d('API מול PostgreSQL', () => {
     it('מחזיר את מכירות העונה של השנה הקודמת באותה קטגוריה, ולא את העונה הנוכחית', async () => {
       const customerId = (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'לקוח דו"ח' }) })).json()).id as number;
       const ds = app.get(DataSource);
-      await ds.query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) SELECT 1, "categoryId", year - 1, 'ארבעת המינים 2025', '2025-09-01', '2025-10-10', false FROM season WHERE id = 1`);
+      await ds.query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) SELECT 1, "categoryId", year - 1, 'ארבעת המינים 2025', ${Date.parse('2025-09-01T00:00:00Z')}, ${Date.parse('2025-10-10T00:00:00Z')}, false FROM season WHERE id = 1`);
       const [{ id: lastSeasonId }] = await ds.query(`SELECT id FROM season WHERE name = 'ארבעת המינים 2025'`);
       const [{ id: boxId }] = await ds.query(`INSERT INTO box ("userId", "seasonId", "productId", "goodsReceiptId", "itemCount") SELECT 1, ${lastSeasonId}, "productId", "goodsReceiptId", 10 FROM box WHERE "seasonId" = 1 LIMIT 1 RETURNING id`);
-      await ds.query(`INSERT INTO sale ("userId", "seasonId", "customerId", "boxId", mode, quantity, "overridePrice", "pickedUp", "createdAt") VALUES (1, ${lastSeasonId}, ${customerId}, ${boxId}, 'on_spot', 10, 7, true, '2025-09-20')`);
+      await ds.query(`INSERT INTO sale ("userId", "seasonId", "customerId", "boxId", mode, quantity, "overridePrice", "pickedUp", "createdAt") VALUES (1, ${lastSeasonId}, ${customerId}, ${boxId}, 'on_spot', 10, 7, true, ${Date.parse('2025-09-20T00:00:00Z')})`);
 
       const res = await report(customerId, 1);
       expect(res.status).toBe(200);
@@ -482,7 +501,7 @@ d('API מול PostgreSQL', () => {
     const ds = () => app.get(DataSource);
 
     it('רושם הוצאה בעונה, ודוחה תיאור קצר, סכום לא חיובי, תאריך שגוי ועונה לא קיימת', async () => {
-      const ok = { seasonId: 1, description: 'שכירות אולם', amount: 500, spentAt: '2026-09-05' };
+      const ok = { seasonId: 1, description: 'שכירות אולם', amount: 500, spentAt: Date.parse('2026-09-05T00:00:00Z') };
       const created = await postJson('/expenses', ok);
       expect(created.status).toBe(201);
       expect(await created.json()).toMatchObject({ seasonId: 1, description: 'שכירות אולם', amount: 500 });
@@ -494,20 +513,20 @@ d('API מול PostgreSQL', () => {
     });
 
     it('העברה לעונה חדשה: מציע הוצאות מהעונה הקודמת, מעביר רק מה שאושר, בתאריך שנה קדימה, ולא מציע שוב', async () => {
-      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2025, 'מצות 2025', '2025-02-15', '2025-04-05', false)`);
+      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2025, 'מצות 2025', ${Date.parse('2025-02-15T00:00:00Z')}, ${Date.parse('2025-04-05T00:00:00Z')}, false)`);
       const [{ id: oldId }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2025'`);
-      const car = await (await postJson('/expenses', { seasonId: oldId, description: 'השכרת רכב', amount: 1200, spentAt: '2025-03-20' })).json();
-      const hall = await (await postJson('/expenses', { seasonId: oldId, description: 'פרסום', amount: 300, spentAt: '2025-03-01' })).json();
+      const car = await (await postJson('/expenses', { seasonId: oldId, description: 'השכרת רכב', amount: 1200, spentAt: Date.parse('2025-03-20T00:00:00Z') })).json();
+      const hall = await (await postJson('/expenses', { seasonId: oldId, description: 'פרסום', amount: 300, spentAt: Date.parse('2025-03-01T00:00:00Z') })).json();
 
       const proposal = await (await fetch(`${base}/expenses/carry-over?seasonId=2`)).json();
       expect(proposal.fromSeasonName).toBe('מצות 2025');
       expect(proposal.items.map((i: { sourceId: number }) => i.sourceId).sort()).toEqual([car.id, hall.id].sort());
-      expect(proposal.items.find((i: { sourceId: number }) => i.sourceId === car.id).proposedDate).toBe('2026-03-20');
+      expect(proposal.items.find((i: { sourceId: number }) => i.sourceId === car.id).proposedDate).toBe(Date.parse('2026-03-20T00:00:00Z'));
       expect((await (await fetch(`${base}/expenses?seasonId=2`)).json()).filter((e: { kind?: string }) => e.kind !== 'goods')).toEqual([]);
 
       const approved = await postJson('/expenses/carry-over', { seasonId: 2, sourceIds: [car.id] });
       expect(approved.status).toBe(201);
-      expect(await approved.json()).toMatchObject([{ seasonId: 2, description: 'השכרת רכב', amount: 1200, spentAt: '2026-03-20', carriedFromId: car.id }]);
+      expect(await approved.json()).toMatchObject([{ seasonId: 2, description: 'השכרת רכב', amount: 1200, spentAt: Date.parse('2026-03-20T00:00:00Z'), carriedFromId: car.id }]);
       const left = await (await fetch(`${base}/expenses/carry-over?seasonId=2`)).json();
       expect(left.items.map((i: { sourceId: number }) => i.sourceId)).toEqual([hall.id]);
       expect((await postJson('/expenses/carry-over', { seasonId: 2, sourceIds: [car.id] })).status).toBe(400);
@@ -515,19 +534,19 @@ d('API מול PostgreSQL', () => {
     });
 
     it('בלי עונה קודמת אין הצעה ואין תזכורות', async () => {
-      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2010, 'מצות 2010', '2010-02-15', '2010-04-05', false)`);
+      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2010, 'מצות 2010', ${Date.parse('2010-02-15T00:00:00Z')}, ${Date.parse('2010-04-05T00:00:00Z')}, false)`);
       const [{ id }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2010'`);
       expect(await (await fetch(`${base}/expenses/carry-over?seasonId=${id}`)).json()).toEqual({ items: [] });
       expect(await (await fetch(`${base}/expenses/reminders?seasonId=${id}`)).json()).toEqual([]);
     });
 
     it('תזכורת להוצאה מהעונה הקודמת שתאריכה (בעוד שנה) בתוך שבועיים', async () => {
-      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2027, 'מצות 2027', '2027-02-15', '2027-04-05', false)`);
+      await ds().query(`INSERT INTO season ("userId", "categoryId", year, name, "startDate", "endDate", active) VALUES (1, 2, 2027, 'מצות 2027', ${Date.parse('2027-02-15T00:00:00Z')}, ${Date.parse('2027-04-05T00:00:00Z')}, false)`);
       const [{ id: nextId }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2027'`);
-      const soon = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
-      const lastYear = `${Number(soon.slice(0, 4)) - 1}${soon.slice(4)}`;
-      const far = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
-      const farLastYear = `${Number(far.slice(0, 4)) - 1}${far.slice(4)}`;
+      const soonDay = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+      const lastYear = Date.parse(`${Number(soonDay.slice(0, 4)) - 1}${soonDay.slice(4)}T00:00:00Z`);
+      const farDay = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+      const farLastYear = Date.parse(`${Number(farDay.slice(0, 4)) - 1}${farDay.slice(4)}T00:00:00Z`);
       const [{ id: prevId }] = await ds().query(`SELECT id FROM season WHERE name = 'מצות 2026'`);
       await postJson('/expenses', { seasonId: prevId, description: 'רכב שנתי', amount: 900, spentAt: lastYear });
       await postJson('/expenses', { seasonId: prevId, description: 'רחוק', amount: 50, spentAt: farLastYear });
@@ -537,3 +556,4 @@ d('API מול PostgreSQL', () => {
     });
   });
 });
+

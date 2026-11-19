@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { CreateCategoryInput, createCategorySchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
-import { CATEGORY_ROUTE } from '../Route/Category.route';
+
 import { CategoryService } from '../Service/Category.servise';
 
-@Controller(CATEGORY_ROUTE)
+@Controller('categories')
 export class CategoryController {
   constructor(private readonly service: CategoryService) {}
 

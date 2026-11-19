@@ -19,8 +19,23 @@ import { PerLineUnitCost1732300000000 } from './1732300000000-PerLineUnitCost';
 import { ProductPricing1732400000000 } from './1732400000000-ProductPricing';
 import { CreateExpense1731513600000 } from './1731513600000-CreateExpense';
 import { ArchiveAndNotes1763028000000 } from './1763028000000-ArchiveAndNotes';
+import { AddPurchaseLineRemainderClosedAt1763114400000 } from './1763114400000-AddPurchaseLineRemainderClosedAt';
 
-export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000, AddProductCarryOver1732000000000, AddPurchase1732100000000, AddPurchaseLines1732200000000, PerLineUnitCost1732300000000, ProductPricing1732400000000, ArchiveAndNotes1763028000000];
+import { PaymentSeason1763310000000 } from './1763310000000-PaymentSeason';
+
+import { TransactionIdentity1763310001000 } from './1763310001000-TransactionIdentity';
+import { CancellationHistory1763310002000 } from './1763310002000-CancellationHistory';
+import { AddAuthControl1763400001000 } from './1763400001000-AddAuthControl';
+import { NumericEpochDates1763500000000 } from './1763500000000-NumericEpochDates';
+import { AddAssistantShell1763500002000 } from './1763500002000-AddAssistantShell';
+import { AddAssistantTokenLedger1763500003000 } from './1763500003000-AddAssistantTokenLedger';
+import { AddAssistantProviderContent1763500004000 } from './1763500004000-AddAssistantProviderContent';
+import { AddUserRoles1763600000000 } from './1763600000000-AddUserRoles';
+import { AddChatOrderProposal1763600001000 } from './1763600001000-AddChatOrderProposal';
+import { AddProposalConfirmation1763600002000 } from './1763600002000-AddProposalConfirmation';
+import { AddCustomerProposal1763600003000 } from './1763600003000-AddCustomerProposal';
+import { AllowNegativeRegularSalePrice1763700000000 } from './1763700000000-AllowNegativeRegularSalePrice';
+export const MIGRATIONS = [InitialSchema1731340800000, ProductBelongsToSupplier1731427200000, CreateExpense1731513600000, AddPaymentRedeemedAt1731600000000, AddProductMoisture1731607200000, AddBoxClosedAs1731614400000, AddUsers1731700000000, AddPaymentMethod1731710000000, AddCustomerType1731720000000, AddContactEmail1731800000000, AddSaleStatus1731900000000, AddProductCarryOver1732000000000, AddPurchase1732100000000, AddPurchaseLines1732200000000, PerLineUnitCost1732300000000, ProductPricing1732400000000, ArchiveAndNotes1763028000000, AddPurchaseLineRemainderClosedAt1763114400000, PaymentSeason1763310000000, TransactionIdentity1763310001000, CancellationHistory1763310002000, AddAuthControl1763400001000, NumericEpochDates1763500000000, AddAssistantShell1763500002000, AddAssistantTokenLedger1763500003000, AddAssistantProviderContent1763500004000, AddUserRoles1763600000000, AddChatOrderProposal1763600001000, AddProposalConfirmation1763600002000, AddCustomerProposal1763600003000, AllowNegativeRegularSalePrice1763700000000];
 
 export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {
   const common = { type: 'postgres' as const, entities: ALL_ENTITIES, migrations: MIGRATIONS, subscribers: [TenantSubscriber], migrationsRun: true, synchronize: false };

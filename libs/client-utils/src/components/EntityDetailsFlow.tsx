@@ -1,9 +1,12 @@
 import { ReactNode, useState } from 'react';
 import { DeletePreview, DeleteResult } from '@seasonal-manager/shared-types';
+import { isUncertainOutcome } from '../http/Http';
 import { messageOf } from '../helpers/Errors';
 import { showNotice } from '../helpers/Notice';
+import { useConfirmedAction } from '../hooks/UseConfirmedAction';
 import { Modal } from './Modal';
 import { NotesSection } from './NotesSection';
+import { useReadOnly } from './ReadOnly';
 
 export interface DeleteFlow {
   /** Display name used in the confirmation, e.g. `הלקוח "דוד כהן"`. */
@@ -12,6 +15,11 @@ export interface DeleteFlow {
   preview: () => Promise<DeletePreview>;
   confirm: () => Promise<DeleteResult>;
   onDone: (result: DeleteResult) => void;
+  /**
+   * Optional status probe used after a connection drop, when preview is static text that cannot
+   * fail with 404. Must reject with a 404 when the record is no longer available. Default: preview.
+   */
+  probe?: () => Promise<unknown>;
 }
 
 export interface NotesConfig {
@@ -21,8 +29,15 @@ export interface NotesConfig {
 }
 
 /** Second, deliberate confirmation for deletion: states exactly what will happen before the user approves. */
-export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onConfirm }: {
+const iconProps = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+export const PencilIcon = () => <svg {...iconProps}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>;
+export const TrashIcon = () => <svg {...iconProps}><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>;
+
+export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onConfirm, title, confirmLabel }: {
   entityName: string;
+  /** Overrides the default "מחיקה - name" title (for non-delete confirmations). */
+  title?: string;
+  confirmLabel?: string;
   preview: DeletePreview | null;
   busy: boolean;
   error: string;
@@ -31,7 +46,7 @@ export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onCo
 }) {
   const archiving = preview?.action === 'archive';
   return (
-    <Modal title={`מחיקה - ${entityName}`} onClose={onCancel}>
+    <Modal title={title ?? `מחיקה - ${entityName}`} onClose={onCancel}>
       {!preview && !error && <div className="status">טוען...</div>}
       {error && <div className="errors" role="alert">{error}</div>}
       {preview && (
@@ -40,7 +55,7 @@ export function ConfirmDialog({ entityName, preview, busy, error, onCancel, onCo
           <div className="actions">
             <button type="button" className="secondary" onClick={onCancel}>ביטול</button>
             <button type="button" className="danger" disabled={busy} onClick={onConfirm}>
-              {busy ? (archiving ? 'מעביר...' : 'מוחק...') : archiving ? 'אישור - העברה לארכיון' : 'אישור מחיקה'}
+              {busy ? (archiving ? 'מעביר...' : confirmLabel ? 'מבצע...' : 'מוחק...') : confirmLabel ? confirmLabel : archiving ? 'אישור - העברה לארכיון' : 'אישור מחיקה'}
             </button>
           </div>
         </>
@@ -65,32 +80,35 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
   /** Extra view-mode buttons (related actions). */
   actions?: ReactNode;
 }) {
+  const readOnly = useReadOnly();
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view');
   const [preview, setPreview] = useState<DeletePreview | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [askError, setAskError] = useState('');
+
+  /**
+   * Delete and confirmation are one lifecycle (useConfirmedAction): a lost connection never shows success
+   * and never re-sends the delete silently - the next click first checks the record's current status, and
+   * only a fresh confirmation with the CURRENT impact preview re-sends. A 404 anywhere means the record
+   * is no longer available (it says nothing about WHO removed it), so it recovers with neutral wording.
+   */
+  const action = useConfirmedAction<DeletePreview, DeleteResult>({
+    preview: () => (deleteFlow ? deleteFlow.preview() : Promise.reject(new Error('no delete flow'))),
+    probe: deleteFlow?.probe,
+    confirm: () => (deleteFlow ? deleteFlow.confirm() : Promise.reject(new Error('no delete flow'))),
+    onDone: (result) => deleteFlow?.onDone(result ?? { archived: false }),
+    onNotice: showNotice,
+    successNotice: (result) => (result.archived ? 'הועבר לארכיון בהצלחה' : 'נמחק בהצלחה'),
+  });
 
   const askDelete = async () => {
-    setError('');
+    action.reset();
+    setAskError('');
     setPreview(null);
     setMode('confirm');
     try {
       setPreview(await deleteFlow!.preview());
     } catch (err) {
-      setError(messageOf(err).join(' '));
-    }
-  };
-
-  const confirmDelete = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const result = await deleteFlow!.confirm();
-      deleteFlow!.onDone(result);
-      showNotice(result.archived ? 'הועבר לארכיון בהצלחה' : 'נמחק בהצלחה');
-    } catch (err) {
-      setError(messageOf(err).join(' '));
-      setBusy(false);
+      setAskError(isUncertainOutcome(err) ? 'אין חיבור כרגע - פרטי המחיקה ייטענו כשהחיבור יחזור. נסו שוב.' : messageOf(err).join(' '));
     }
   };
 
@@ -105,8 +123,8 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
             {notes && <NotesSection value={notes.value} save={notes.save} onSaved={notes.onSaved} />}
             <div className="actions">
               {actions}
-              {edit && <button type="button" className="secondary" onClick={() => setMode('edit')}>עריכה</button>}
-              {deleteFlow && <button type="button" className="danger" onClick={askDelete}>מחיקה</button>}
+              {!readOnly && edit && <button type="button" className="secondary icon-action" aria-label="עריכה" title="עריכה" onClick={() => setMode('edit')}><PencilIcon /></button>}
+              {!readOnly && deleteFlow && <button type="button" className="danger icon-action" aria-label="מחיקה" title="מחיקה" onClick={askDelete}><TrashIcon /></button>}
             </div>
           </>
         )}
@@ -114,11 +132,11 @@ export function EntityDetailsFlow({ title, onClose, view, edit, deleteFlow, note
       {mode === 'confirm' && deleteFlow && (
         <ConfirmDialog
           entityName={deleteFlow.entityName}
-          preview={preview}
-          busy={busy}
-          error={error}
-          onCancel={() => setMode('view')}
-          onConfirm={confirmDelete}
+          preview={action.freshPreview ?? preview}
+          busy={action.busy}
+          error={askError || action.error}
+          onCancel={() => { action.reset(); setMode('view'); }}
+          onConfirm={action.confirm}
         />
       )}
     </>

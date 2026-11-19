@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useReadOnly } from './ReadOnly';
 import { messageOf } from '../helpers/Errors';
 
 /**
@@ -10,27 +11,37 @@ export function NotesSection({ value, save, onSaved }: {
   save: (notes: string | null) => Promise<void>;
   onSaved?: () => void;
 }) {
+  // Keep the accepted note visible while the parent refreshes its record snapshot.
+  const readOnly = useReadOnly();
+  const [currentValue, setCurrentValue] = useState(value);
+  useEffect(() => setCurrentValue(value), [value]);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
   const [error, setError] = useState('');
 
   const start = () => {
-    setDraft(value ?? '');
+    setDraft(currentValue ?? '');
     setError('');
     setEditing(true);
   };
 
   const submit = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
     setError('');
     try {
-      await save(draft.trim() ? draft.trim() : null);
+      const nextValue = draft.trim() || null;
+      await save(nextValue);
+      setCurrentValue(nextValue);
       setEditing(false);
       onSaved?.();
     } catch (err) {
       setError(messageOf(err).join(' '));
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   };
@@ -39,7 +50,7 @@ export function NotesSection({ value, save, onSaved }: {
     <div className="notes-section">
       <div className="notes-head">
         <strong>הערות</strong>
-        {!editing && <button type="button" className="secondary" onClick={start}>{value ? 'ערוך הערה' : 'הוסף הערה'}</button>}
+        {!editing && !readOnly && <button type="button" className="secondary" onClick={start}>{currentValue ? 'ערוך הערה' : 'הוסף הערה'}</button>}
       </div>
       {editing ? (
         <>
@@ -51,7 +62,7 @@ export function NotesSection({ value, save, onSaved }: {
           </div>
         </>
       ) : (
-        <p className="notes-text">{value || 'אין הערות'}</p>
+        <p className="notes-text">{currentValue || 'אין הערות'}</p>
       )}
     </div>
   );

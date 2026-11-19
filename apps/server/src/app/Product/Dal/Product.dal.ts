@@ -87,7 +87,7 @@ export class ProductDal {
         m.count(PurchaseLineEntity, { where: { productId: id, userId: currentUserId() } }),
       ]);
       if (boxes + lines > 0) {
-        await m.update(ProductEntity, { id, userId: currentUserId() }, { archivedAt: new Date() });
+        await m.update(ProductEntity, { id, userId: currentUserId() }, { archivedAt: Date.now() });
         return { archived: true };
       }
       await m.delete(ProductEntity, { id, userId: currentUserId() });
@@ -132,4 +132,3 @@ export class ProductDal {
     return this.products.findOneOrFail({ where: { id, userId: currentUserId() }, relations: { supplier: true } });
   }
 }
-

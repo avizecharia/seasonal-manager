@@ -60,8 +60,8 @@ d('API מול PostgreSQL', () => {
   const createPurchase = (body: unknown) =>
     fetch(`${base}/purchases`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) });
   const activate = (id: number) => fetch(`${base}/purchases/${id}/activate`, { method: 'PATCH', headers: jsonHeaders });
-  const arrive = (purchaseId: number, lineId: number, boxCount: number) =>
-    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount }) });
+  const arrive = async (purchaseId: number, lineId: number, boxCount: number) =>
+    fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/arrive`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ boxCount, expectedRevision: (await app.get(DataSource).query('SELECT revision FROM purchase WHERE id=$1', [purchaseId]))[0]?.revision ?? 0 }) });
   const listPurchases = async (seasonId: number) => (await fetch(`${base}/purchases?seasonId=${seasonId}`)).json();
   type LineInput = { productId: number; boxCount: number; itemsPerBox: number };
   const mkArrived = async (seasonId: number, supplierId: number, type: string, terms: Record<string, unknown>, line: LineInput) => {
@@ -210,7 +210,7 @@ d('API מול PostgreSQL', () => {
       const [box] = await ds.query(`SELECT b.id, p."basePrice" FROM box b JOIN product p ON p.id = b."productId" WHERE b."seasonId" = 1 LIMIT 1`);
       await ds.query(`INSERT INTO sale ("userId","seasonId","customerId","boxId","mode",quantity) VALUES (1,1,$1,$2,'on_spot',2)`, [customerId, box.id]);
       await ds.query(`INSERT INTO sale ("userId","seasonId","customerId","boxId","mode",quantity,"overridePrice") VALUES (1,1,$1,$2,'on_credit',1,10)`, [customerId, box.id]);
-      await ds.query(`INSERT INTO payment ("userId",direction,"customerId",amount,"paidAt") VALUES (1,'from_customer',$1,50,'2026-09-30')`, [customerId]);
+      await ds.query(`INSERT INTO payment ("userId",direction,"customerId",amount,"paidAt") VALUES (1,'from_customer',$1,50,$2)`, [customerId, Date.parse('2026-09-30T00:00:00Z')]);
       const expected = 2 * Number(box.basePrice) + 10 - 50;
       const found = (await listCustomers()).find((c: { id: number }) => c.id === customerId);
       expect(found.balance).toBe(expected);
@@ -382,13 +382,13 @@ d('API מול PostgreSQL', () => {
 
   describe('תשלומי לקוח וצ׳קים דחויים', () => {
     const json = { 'content-type': 'application/json' };
-    const pay = (body: { dueDate?: string } & Record<string, unknown>) =>
-      fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ method: body.dueDate ? 'check' : 'cash', ...body }) });
+    const pay = (body: { dueDate?: number } & Record<string, unknown>) =>
+      fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, method: body.dueDate ? 'check' : 'cash', ...body }) });
     const customer = async (name: string) =>
       (await (await fetch(`${base}/customers`, { method: 'POST', headers: json, body: JSON.stringify({ name }) })).json()).id as number;
     const find = async (id: number) => (await (await fetch(`${base}/customers`)).json()).find((c: { id: number }) => c.id === id);
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
-    const inDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+    const today = Date.parse(`${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' })}T00:00:00Z`);
+    const inDays = (days: number) => today + days * 86400000;
 
     it('תשלום במזומן מוריד את היתרה, וצ׳ק דחוי מוריד אותה ונרשם כצ׳ק שטרם נפרע', async () => {
       const id = await customer('לקוח תשלומים');
@@ -458,7 +458,7 @@ d('API מול PostgreSQL', () => {
       await fetch(`${base}/sales`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, customerId: id, mode: 'on_spot', lines: [{ boxId: row.boxId }] }) });
       const owed = row.itemCount * row.unitPrice;
       const raw = (body: unknown) => fetch(`${base}/payments`, { method: 'POST', headers: json, body: JSON.stringify(body) });
-      const base0 = { customerId: id, amount: 10, paidAt: today };
+      const base0 = { seasonId: 1, customerId: id, amount: 10, paidAt: today };
       expect((await raw(base0)).status).toBe(400);
       expect((await raw({ ...base0, method: 'paypal' })).status).toBe(400);
       for (const method of ['cash', 'bank_transfer', 'bit', 'card']) {
@@ -486,7 +486,7 @@ d('API מול PostgreSQL', () => {
     it('הכנסות, עלות, חוב קונסיגנציה והוצאות נכנסים לרווח, והוצאה חדשה מקטינה אותו', async () => {
       const before = await summary();
       expect(before.profit).toBeCloseTo(before.revenue - before.goodsCost - before.consignmentOwed - before.expenses, 2);
-      await fetch(`${base}/expenses`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, description: 'בדיקת סיכום', amount: 100, spentAt: '2026-11-12' }) });
+      await fetch(`${base}/expenses`, { method: 'POST', headers: json, body: JSON.stringify({ seasonId: 1, description: 'בדיקת סיכום', amount: 100, spentAt: Date.parse('2026-11-12T00:00:00Z') }) });
       const after = await summary();
       expect(after.expenses - before.expenses).toBeCloseTo(100, 2);
       expect(before.profit - after.profit).toBeCloseTo(100, 2);
@@ -537,6 +537,37 @@ d('API מול PostgreSQL', () => {
     it('עונה שלא קיימת מחזירה 404 ופרמטר לא תקין 400', async () => {
       expect((await fetch(`${base}/summary?seasonId=999999`)).status).toBe(404);
       expect((await fetch(`${base}/summary?seasonId=x`)).status).toBe(400);
+    });
+  });
+  describe('תיקון טעויות ברכישות', () => {
+    const undo = (purchaseId: number, lineId: number) => fetch(`${base}/purchases/${purchaseId}/lines/${lineId}/undo-arrival`, { method: 'POST', headers: jsonHeaders });
+    const removePurchase = (id: number) => fetch(`${base}/purchases/${id}`, { method: 'DELETE' });
+
+    it('ביטול הגעה חסום כשהקרטונים בהזמנה ומותר כשהם פנויים, ומחיקת רכישה דורשת ביטול הגעה קודם', async () => {
+      const ds = app.get(DataSource);
+      const { purchase } = await mkArrived(1, 2, 'regular', { unitCost: 75 }, { productId: 3, boxCount: 2, itemsPerBox: 25 });
+      const lineId = purchase.lines[0].id;
+      expect((await removePurchase(purchase.id)).status).toBe(400);
+
+      const boxes = await ds.query(`SELECT b.id FROM box b JOIN goods_receipt g ON g.id = b."goodsReceiptId" WHERE g."purchaseId" = $1`, [purchase.id]);
+      expect(boxes.length).toBe(2);
+      const [{ id: customerId }] = await ds.query(`INSERT INTO customer (name,"userId") VALUES ('לקוח הזמנה',1) RETURNING id`);
+      const [{ id: saleId }] = await ds.query(`INSERT INTO sale ("userId","seasonId","customerId","boxId","mode",quantity) VALUES (1,1,$1,$2,'pre_order',25) RETURNING id`, [customerId, boxes[0].id]);
+
+      const blocked = await undo(purchase.id, lineId);
+      expect(blocked.status).toBe(400);
+      expect(JSON.stringify(await blocked.json())).toContain('לקוח הזמנה');
+      expect((await ds.query(`SELECT count(*)::int AS n FROM box WHERE id = ANY($1)`, [boxes.map((b: { id: number }) => b.id)]))[0].n).toBe(2);
+
+      await ds.query(`DELETE FROM sale WHERE id = $1`, [saleId]);
+      expect((await undo(purchase.id, lineId)).status).toBe(204);
+      expect((await ds.query(`SELECT count(*)::int AS n FROM box WHERE id = ANY($1)`, [boxes.map((b: { id: number }) => b.id)]))[0].n).toBe(0);
+      const line = (await listPurchases(1)).find((p: { id: number }) => p.id === purchase.id).lines[0];
+      expect(line.status).not.toBe('arrived');
+      expect(line.arrivedBoxCount).toBe(0);
+
+      expect((await removePurchase(purchase.id)).status).toBe(204);
+      expect((await listPurchases(1)).some((p: { id: number }) => p.id === purchase.id)).toBe(false);
     });
   });
 });

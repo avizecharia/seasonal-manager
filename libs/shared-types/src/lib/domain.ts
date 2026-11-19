@@ -43,6 +43,7 @@ export enum SaleMode {
 export enum OrderStatus {
   Draft = 'draft',
   Active = 'active',
+  Cancelled = 'cancelled',
 }
 
 export enum PurchaseStatus {
@@ -82,8 +83,8 @@ export interface Season {
   categoryId: number;
   year: number;
   name: string;
-  startDate: string;
-  endDate: string;
+  startDate: number;
+  endDate: number;
   active: boolean;
 }
 
@@ -93,7 +94,7 @@ export interface Supplier {
   phone?: string;
   email?: string;
   notes?: string | null;
-  archivedAt?: string | null;
+  archivedAt?: number | null;
 }
 
 export interface UpdateSupplierInput {
@@ -113,7 +114,7 @@ export interface Product {
   basePrice: number;
   purchaseCost?: number | null;
   notes?: string | null;
-  archivedAt?: string | null;
+  archivedAt?: number | null;
 }
 
 export interface ProductRow extends Product {
@@ -145,7 +146,7 @@ export interface GoodsReceipt {
   supplierId: number;
   type: GoodsType;
   consignmentPercent?: number;
-  receivedAt: string;
+  receivedAt: number;
   unitCost?: number;
 }
 
@@ -172,7 +173,7 @@ export interface Customer {
   email?: string;
   type?: CustomerType;
   notes?: string | null;
-  archivedAt?: string | null;
+  archivedAt?: number | null;
 }
 
 export interface UpdateCustomerInput {
@@ -204,6 +205,19 @@ export interface CustomerWithBalance extends Customer {
   pendingChecks: number;
 }
 
+/** Customer standing: the all-seasons account (same source as the old card balance) plus the selected season's order picture. */
+export interface CustomerAccount {
+  customerId: number;
+  /** All non-draft orders of every season, delivered or still waiting. */
+  ordersTotal: number;
+  /** Cleared payments only; checks not yet cashed are in pendingChecks. */
+  paid: number;
+  /** ordersTotal - paid. Positive = still owed by the customer, negative = credit. */
+  balance: number;
+  pendingChecks: number;
+  season: { waitingDeliveryTotal: number; deliveredTotal: number; total: number };
+}
+
 export interface CustomerSeasonReport {
   customerId: number;
   customerName: string;
@@ -214,18 +228,21 @@ export interface CustomerSeasonReport {
 }
 
 export interface CreatePaymentInput {
+  seasonId: number;
   customerId: number;
   method: PaymentMethod;
   amount: number;
-  paidAt: string;
-  dueDate?: string;
+  paidAt: number;
+  dueDate?: number;
 }
 
 export interface CreateSupplierPaymentInput {
+  dueDate?: number;
+  seasonId: number;
   supplierId: number;
   method?: PaymentMethod;
   amount: number;
-  paidAt: string;
+  paidAt: number;
 }
 
 export interface SupplierSettlement {
@@ -236,7 +253,7 @@ export interface SupplierSettlement {
   phone?: string | null;
   email?: string | null;
   notes?: string | null;
-  archivedAt?: string | null;
+  archivedAt?: number | null;
   soldAmount: number;
   owedAmount: number;
   paidAmount: number;
@@ -245,15 +262,19 @@ export interface SupplierSettlement {
 }
 
 export interface PaymentRow {
+  seasonId?: number | null;
+  seasonName?: string;
   id: number;
   customerId: number;
   customerName: string;
   direction: PaymentDirection;
   partyName: string;
+  /** Stable id of the other side: the customer's id, or the supplier's id for a supplier payment. */
+  partyId: number;
   method: PaymentMethod;
   amount: number;
-  paidAt: string;
-  dueDate?: string;
+  paidAt: number;
+  dueDate?: number;
   pending: boolean;
   dueReached: boolean;
   notes?: string | null;
@@ -273,9 +294,11 @@ export interface CreateSaleInput {
 }
 
 export interface SaleRow {
+  cancelledAt?: number;
+  revision?: number;
   id: number;
   groupId: string;
-  createdAt: string;
+  createdAt: number;
   customerName: string;
   productName: string;
   gradeLabel?: string;
@@ -297,10 +320,12 @@ export interface SaleGroupItem {
 }
 
 export interface SaleGroupRow {
+  cancelledAt?: number;
+  revision?: number;
   groupId: string;
   /** Id of one sale row in the group, used for group-level actions such as notes. */
   id: number;
-  createdAt: string;
+  createdAt: number;
   customerName: string;
   mode: SaleMode;
   status: OrderStatus;
@@ -345,24 +370,28 @@ export interface Sale {
   quantity: number;
   overridePrice?: number;
   pickedUp?: boolean;
-  createdAt: string;
+  createdAt: number;
 }
 
 export interface Payment {
+  seasonId?: number | null;
+  seasonName?: string;
   id: number;
   direction: PaymentDirection;
   customerId?: number;
   supplierId?: number;
   method: PaymentMethod;
   amount: number;
-  paidAt: string;
-  dueDate?: string;
+  paidAt: number;
+  dueDate?: number;
 }
 
 export interface InventoryRow {
   boxId: number;
+  productId?: number;
   productName: string;
   gradeLabel?: string;
+  speciesLabel?: string;
   itemCount: number;
   unitPrice: number;
   lastPurchaseCost?: number | null;
@@ -371,7 +400,11 @@ export interface InventoryRow {
 }
 
 export interface ProductAvailabilityRow {
+  productId?: number;
   productName: string;
+  supplierName?: string;
+  gradeLabel?: string;
+  speciesLabel?: string;
   physical: number;
   reserved: number;
   available: number;
@@ -428,7 +461,9 @@ export interface PurchaseLineRecord {
   unitCost: number | null;
   arrivedBoxCount: number;
   status: PurchaseLineStatus;
-  arrivedAt: string | null;
+  arrivedAt: number | null;
+  /** Date the user marked the remaining cartons as not arriving; null when never explicitly closed (including older rows). */
+  remainderClosedAt: number | null;
 }
 
 export const GOODS_TYPE_LABELS: Record<GoodsType, string> = {
@@ -450,6 +485,7 @@ export interface PurchaseLineInput {
 }
 
 export interface ArriveLineInput {
+  expectedRevision: number;
   boxCount: number;
 }
 
@@ -463,6 +499,7 @@ export interface CreatePurchaseInput {
 }
 
 export interface PurchaseRecord {
+  revision?: number;
   id: number;
   seasonId: number;
   supplierId: number;
@@ -470,9 +507,9 @@ export interface PurchaseRecord {
   type: GoodsType;
   status: PurchaseStatus;
   consignmentPercent: number | null;
-  createdAt: string;
-  activatedAt: string | null;
-  fulfilledAt: string | null;
+  createdAt: number;
+  activatedAt: number | null;
+  fulfilledAt: number | null;
   lines: PurchaseLineRecord[];
   notes?: string | null;
 }
@@ -498,7 +535,7 @@ export interface ExpenseRow {
   seasonId: number;
   description: string;
   amount: number;
-  spentAt: string;
+  spentAt: number;
   carriedFromId?: number;
   kind?: 'goods';
   purchaseId?: number;
@@ -514,19 +551,19 @@ export interface UpdateGoodsCostInput {
 export interface UpdateExpenseInput {
   description?: string;
   amount?: number;
-  spentAt?: string;
+  spentAt?: number;
 }
 
 export interface CreateExpenseInput {
   seasonId: number;
   description: string;
   amount: number;
-  spentAt: string;
+  spentAt: number;
 }
 
 export interface ExpenseCarryOverProposal {
   fromSeasonName?: string;
-  items: { sourceId: number; description: string; amount: number; spentAt: string; proposedDate: string }[];
+  items: { sourceId: number; description: string; amount: number; spentAt: number; proposedDate: number }[];
 }
 
 export interface ApproveCarryOverInput {
@@ -538,19 +575,24 @@ export interface ExpenseReminder {
   sourceId: number;
   description: string;
   amount: number;
-  expectedDate: string;
+  expectedDate: number;
   daysLeft: number;
 }
 
 export interface DueCheck {
+  direction?: PaymentDirection;
+  partyName?: string;
   id: number;
   customerName: string;
   amount: number;
-  dueDate: string;
+  dueDate: number;
   daysLeft: number;
 }
 
 export interface SeasonSummary {
+  unassignedPayments?: { receivedCount: number; receivedAmount: number; deliveredCount: number; deliveredAmount: number };
+  paymentsReceived?: number;
+  paymentsDelivered?: number;
   seasonId: number;
   revenue: number;
   goodsCost: number;
@@ -562,7 +604,7 @@ export interface SeasonSummary {
 
 export interface SummarySaleLine {
   id: number;
-  date: string;
+  date: number;
   customerName: string;
   productName: string;
   supplierName: string;
@@ -575,7 +617,7 @@ export interface SummarySaleLine {
 
 export interface SummaryGoodsLine {
   receiptId: number;
-  date: string;
+  date: number;
   supplierName: string;
   productName: string;
   itemCount: number;
@@ -586,11 +628,12 @@ export interface SummaryGoodsLine {
 export interface SummaryExpenseLine {
   id: number;
   description: string;
-  date: string;
+  date: number;
   amount: number;
 }
 
 export interface SummaryBreakdown {
+  payments?: PaymentRow[];
   sales: SummarySaleLine[];
   goods: SummaryGoodsLine[];
   spoilage: SummaryGoodsLine[];
@@ -644,9 +687,19 @@ export interface Credentials {
   password: string;
 }
 
+export type UserRole = 'admin' | 'user';
+
 export interface AuthUser {
   id: number;
   email: string;
+  role: UserRole;
+  /** True for admin-created users until they replace the temporary password. */
+  mustChangePassword: boolean;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface Category {
@@ -661,8 +714,8 @@ export interface CreateCategoryInput {
 export interface CreateSeasonInput {
   categoryId: number;
   year: number;
-  startDate: string;
-  endDate: string;
+  startDate: number;
+  endDate: number;
 }
 
 
@@ -675,6 +728,7 @@ export interface BusinessBackupData {
   boxes: Box[];
   customers: Customer[];
   sales: Sale[];
+  cancelledOrders?: unknown[];
   payments: Payment[];
   expenses: ExpenseRow[];
 }
@@ -693,8 +747,10 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
   for (const row of rows) {
     const group = groups.get(row.groupId) ?? {
       groupId: row.groupId,
+      revision: row.revision,
       id: row.id,
       createdAt: row.createdAt,
+      cancelledAt: row.cancelledAt,
       customerName: row.customerName,
       mode: row.mode,
       status: row.status,
@@ -704,6 +760,7 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
       total: 0,
       notes: null,
     };
+    group.id = Math.min(group.id, row.id);
     group.pickedUp = group.pickedUp && row.pickedUp;
     if (!group.notes && row.notes) group.notes = row.notes;
     group.quantity += row.quantity;
@@ -720,4 +777,26 @@ export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
   }
   return [...groups.values()];
 }
+
+
+
+
+
+export interface PartnerSeasonBalance {
+  seasonId: number | null;
+  seasonName: string;
+  charges: number;
+  paid: number;
+  pendingChecks: number;
+  balance: number;
+  payments: PaymentRow[];
+}
+export interface PartnerSeasonAccount {
+  balance: number;
+  seasons: PartnerSeasonBalance[];
+}
+
+export interface UpdatePurchaseInput extends CreatePurchaseInput { expectedRevision: number; }
+export interface UpdateOrderInput extends CreateSaleInput { expectedRevision: number; }
+export interface OrderEditData { input: UpdateOrderInput; inventory: InventoryRow[]; }
 

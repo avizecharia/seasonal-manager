@@ -1,9 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { seasonQuery } from '../../Shared/Helpers/SeasonQuery.helpers';
-import { INVENTORY_ROUTE } from '../Route/Inventory.route';
+
 import { InventoryService } from '../Service/Inventory.servise';
 
-@Controller(INVENTORY_ROUTE)
+@Controller('inventory')
 export class InventoryController {
   constructor(private readonly service: InventoryService) {}
 
@@ -17,4 +17,3 @@ export class InventoryController {
     return this.service.list(q.seasonId);
   }
 }
-

@@ -1,0 +1,23 @@
+# Test deployment on Netlify (dev branch only). Production stays on Vercel, see vercel.json.
+[build]
+  command = "npx nx build client && npx nx build server"
+  publish = "dist/apps/client"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["dist/apps/server/**"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

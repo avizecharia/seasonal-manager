@@ -1,0 +1,204 @@
+.order-proposal {
+  font-family: Arial, sans-serif;
+  color: #18352a;
+  max-width: 1160px;
+  margin: auto;
+  padding: 32px 24px;
+  line-height: 1.6;
+  background: #f6f8f5;
+  box-sizing: border-box;
+}
+.order-proposal * {
+  box-sizing: border-box;
+}
+.order-proposal h1 {
+  font-size: 32px;
+  margin: 4px 0;
+}
+.order-proposal h2 {
+  font-size: 21px;
+  margin: 0 0 16px;
+}
+.order-proposal h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.order-proposal header {
+  margin-bottom: 28px;
+  border-bottom: 2px solid #226f4d;
+  padding-bottom: 20px;
+}
+.order-proposal header p {
+  margin: 4px 0;
+}
+.proposal-eyebrow,
+.proposal-footnote {
+  font-size: 14px;
+  color: #4d6256;
+}
+.proposal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.proposal-preview,
+.proposal-conversation {
+  min-width: 0;
+  background: white;
+  border: 1px solid #d7dfd5;
+  border-radius: 12px;
+  padding: 22px;
+}
+.order-proposal dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0;
+}
+.order-proposal dt {
+  font-size: 13px;
+  color: #4d6256;
+}
+.order-proposal dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.proposal-line {
+  padding: 16px 0;
+  border-top: 1px solid #d7dfd5;
+}
+.proposal-line p {
+  margin: 5px 0;
+}
+.proposal-line-total {
+  font-size: 15px;
+}
+.proposal-line small {
+  color: #4d6256;
+}
+.proposal-preview h2 small {
+  font-size: 13px;
+  font-weight: 400;
+  margin-inline-start: 12px;
+}
+.proposal-total {
+  border-top: 2px solid #226f4d;
+  padding-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 20px;
+}
+.proposal-issues {
+  background: #fff5dc;
+  border: 1px solid #e6cd8b;
+  border-radius: 8px;
+  padding: 12px;
+  color: #634b13;
+  overflow-wrap: anywhere;
+}
+.proposal-issues ul {
+  margin: 8px 0;
+  padding-inline-start: 22px;
+}
+.proposal-messages {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0;
+  max-height: 430px;
+  overflow: auto;
+}
+.proposal-messages li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 10px;
+  max-width: 96%;
+  font-size: 15px;
+}
+.proposal-messages .user {
+  background: #e3f0e7;
+  margin-inline-end: 0;
+  margin-inline-start: auto;
+}
+.proposal-messages .assistant {
+  background: #f3f5f1;
+  margin-inline-start: 0;
+  margin-inline-end: auto;
+}
+.order-proposal label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.order-proposal textarea {
+  width: 100%;
+  border: 1px solid #89998c;
+  border-radius: 6px;
+  font: inherit;
+  padding: 10px;
+  resize: vertical;
+}
+.order-proposal button {
+  font: inherit;
+  background: #226f4d;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 18px;
+  margin-top: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.order-proposal button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.order-proposal :focus-visible {
+  outline: 3px solid #b77c00;
+  outline-offset: 3px;
+}
+.order-proposal .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 720px) {
+  .order-proposal {
+    padding: 20px 12px;
+  }
+  .proposal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .proposal-preview,
+  .proposal-conversation {
+    padding: 16px;
+  }
+  .order-proposal h1 {
+    font-size: 28px;
+  }
+  .proposal-messages {
+    max-height: 320px;
+  }
+}
+
+/* The same preview fits the existing 420px assistant drawer on desktop. */
+.assistant-panel .order-proposal {padding:12px 0;width:100%;}
+.assistant-panel .proposal-grid {grid-template-columns:minmax(0,1fr);gap:14px;}
+.assistant-panel .proposal-preview,.assistant-panel .proposal-conversation {padding:14px;}
+.assistant-panel .order-proposal h1 {font-size:25px;}
+
+/* Leave room for the hosting badge and phone safe area below the last control. */
+@media (max-width: 600px) {
+  .assistant-panel .order-proposal {
+    padding-bottom: max(72px, calc(env(safe-area-inset-bottom) + 60px));
+  }
+}

@@ -28,21 +28,23 @@ export function toPurchaseLineRecord(l: PurchaseLineEntity): PurchaseLineRecord 
     arrivedBoxCount: l.arrivedBoxCount,
     status: l.status,
     arrivedAt: l.arrivedAt ?? null,
+    remainderClosedAt: l.remainderClosedAt ?? null,
   };
 }
 
 export function toPurchaseRecord(p: PurchaseEntity): PurchaseRecord {
   return {
     id: p.id,
+    revision: p.revision,
     seasonId: p.seasonId,
     supplierId: p.supplierId,
     supplierName: p.supplier.name,
     type: p.type,
     status: p.status,
     consignmentPercent: p.consignmentPercent ?? null,
-    createdAt: p.createdAt.toISOString(),
-    activatedAt: p.activatedAt ? p.activatedAt.toISOString() : null,
-    fulfilledAt: p.fulfilledAt ? p.fulfilledAt.toISOString() : null,
+    createdAt: p.createdAt,
+    activatedAt: p.activatedAt ?? null,
+    fulfilledAt: p.fulfilledAt ?? null,
     lines: (p.lines ?? []).map(toPurchaseLineRecord),
     notes: p.notes ?? null,
   };
