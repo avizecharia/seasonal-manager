@@ -1,3 +1,5 @@
+import { DurableCustomerProposal } from './DurableCustomerProposal';
+import { customerProposalStatus, createCustomerProposal } from '../../Services/Assistant/Assistant.dal';
 import type {
   ProposalSaveTarget,
   Season,
@@ -69,6 +71,10 @@ export function AssistantLauncher({
     (id: number) => proposalSaveAdapter(id, openSaved, saveEnabled),
     [openSaved, saveEnabled],
   );
+  const [customerEnabled,setCustomerEnabled]=useState(false);
+  const [customerId,setCustomerId]=useState<number|null>(null);
+  const [customerCreating,setCustomerCreating]=useState(false);
+  const customerLock=useRef(false);
   const [proposalEnabled, setProposalEnabled] = useState(false);
   const [proposalId, setProposalId] = useState<number | null>(null);
   const [proposalError, setProposalError] = useState("");
@@ -94,6 +100,15 @@ export function AssistantLauncher({
         .then((x) => setProposalEnabled(x.enabled))
         .catch(() => setProposalEnabled(false));
   }, [open]);
+  useEffect(()=>{
+    if(open)customerProposalStatus().then(s=>setCustomerEnabled(s.available&&s.enabled&&s.mode==='fake_fixed_syntax_no_save')).catch(()=>setCustomerEnabled(false));
+  },[open]);
+  const startCustomer=async()=>{
+    if(customerLock.current)return;
+    customerLock.current=true;setCustomerCreating(true);setProposalError('');
+    try{const c=await createCustomerProposal();setCustomerId(c.id);}catch{setProposalError('לא הצלחנו לפתוח הצעת לקוח מדומה.');}
+    finally{customerLock.current=false;setCustomerCreating(false);}
+  };
   const startProposal = async () => {
     if (creating.current) return;
     creating.current = true;
@@ -155,12 +170,13 @@ export function AssistantLauncher({
           data-testid="assistant-panel"
         >
           <header className="assistant-head">
-            {proposalId !== null ? (
+            {proposalId !== null || customerId !== null ? (
               <button
                 type="button"
                 className="assistant-link"
                 onClick={() => {
                   setProposalId(null);
+                  setCustomerId(null);
                   void chat.reloadList();
                 }}
               >
@@ -178,7 +194,7 @@ export function AssistantLauncher({
               <strong>העוזר</strong>
             )}
             <span className="assistant-head-actions">
-              {proposalId === null && chat.view === "list" && (
+              {proposalId === null && customerId === null && chat.view === "list" && (
                 <button
                   type="button"
                   className="assistant-link"
@@ -197,7 +213,7 @@ export function AssistantLauncher({
               </button>
             </span>
           </header>
-          {proposalId === null && disabled && (
+          {proposalId === null && customerId === null && disabled && (
             <p className="assistant-banner" role="status">
               {DISABLED_NOTICE}
             </p>
@@ -219,7 +235,9 @@ export function AssistantLauncher({
           ) : (
             <>
               {proposalError && <p role="alert">{proposalError}</p>}
-              {proposalId !== null ? (
+              {customerId !== null ? (
+                <div className="assistant-body"><DurableCustomerProposal key={customerId} id={customerId} enabled={customerEnabled}/></div>
+              ) : proposalId !== null ? (
                 <div className="assistant-body">
                   <DurableOrderProposal
                     key={proposalId}
@@ -233,6 +251,7 @@ export function AssistantLauncher({
                 </div>
               ) : chat.view === "list" ? (
                 <div className="assistant-body">
+                  {customerEnabled && <button type="button" disabled={customerCreating} onClick={()=>void startCustomer()}>{customerCreating?'פותח הצעת לקוח...':'הצעת לקוח מדומה'}</button>}
                   {proposalEnabled && (
                     <button
                       type="button"
@@ -273,7 +292,9 @@ export function AssistantLauncher({
                           onClick={() => {
                             if (c.kind === "order_proposal")
                               setProposalId(c.id);
-                            else void chat.openConversation(c.id);
+                            else if (c.kind === 'customer_proposal') setCustomerId(c.id);
+                            else if (c.kind === 'assistant') void chat.openConversation(c.id);
+                            else setProposalError('סוג השיחה אינו נתמך. לא נפתח מסלול שליחה.');
                           }}
                         >
                           <span className="assistant-conv-title">

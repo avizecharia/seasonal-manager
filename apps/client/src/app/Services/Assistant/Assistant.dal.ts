@@ -31,3 +31,8 @@ export const fetchProposalStatus = () => request<{enabled:boolean}>('/proposals/
 export const createProposal = () => request<AssistantConversation>('/proposals',json('POST',{}));
 export const fetchProposal = (id:number) => request<import('@seasonal-manager/shared-types').ProposalSnapshot>(`/proposals/${id}`);
 export const sendProposal = (id:number,content:string,clientMessageId:string,expectedRevision:number) => request<import('@seasonal-manager/shared-types').ProposalSnapshot>(`/proposals/${id}/messages`,json('POST',{content,clientMessageId,expectedRevision}));
+
+export const customerProposalStatus = () => request<import('@seasonal-manager/shared-types').CustomerProposalStatus>('/customer-proposals/status');
+export const createCustomerProposal = () => request<AssistantConversation>('/customer-proposals',json('POST',{}));
+export const fetchCustomerProposal = (id:number) => request<import('@seasonal-manager/shared-types').CustomerProposalSnapshot>(`/customer-proposals/${id}`);
+export const sendCustomerProposal = (id:number,content:string,clientMessageId:string,expectedRevision:number) => request<import('@seasonal-manager/shared-types').CustomerProposalSnapshot>(`/customer-proposals/${id}/messages`,json('POST',{content,clientMessageId,expectedRevision}));

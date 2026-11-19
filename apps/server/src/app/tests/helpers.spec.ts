@@ -1,3 +1,4 @@
+import { toConversation } from "../Assistant/Helpers/Assistant.helpers";
 import { BadRequestException } from '@nestjs/common';
 import { createPurchaseSchema, GoodsType, PurchaseLineStatus, seasonIdQuerySchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../Shared/Helpers/JoiValidation.pipe';
@@ -71,5 +72,15 @@ describe('אכיפת מוצר יחיד בעסקה', () => {
     expect(hasConflictingProductPrices({ lines: [{ boxId: 1 }, { boxId: 2 }] } as never, boxes)).toBe(false);
     expect(hasConflictingProductPrices({ lines: [{ boxId: 1 }, { boxId: 2, overridePrice: 30 }] } as never, boxes)).toBe(true);
     expect(hasConflictingProductPrices({ lines: [{ boxId: 1 }, { boxId: 3 }] } as never, boxes)).toBe(false);
+  });
+});
+
+
+describe('explicit assistant conversation metadata', () => {
+  it.each(['assistant','order_proposal'])('preserves recognized kind %s explicitly', (kind) => {
+    expect(toConversation({id:1,title:'fake',createdAt:1,updatedAt:2,kind} as never)).toEqual({id:1,title:'fake',createdAt:1,updatedAt:2,kind});
+  });
+  it.each([undefined,null,'future_proposal','unknown'])('never erases unsupported kind %s into generic metadata', (kind) => {
+    expect(()=>toConversation({id:1,title:'fake',createdAt:1,updatedAt:2,kind} as never)).toThrow('unsupported_conversation_kind');
   });
 });

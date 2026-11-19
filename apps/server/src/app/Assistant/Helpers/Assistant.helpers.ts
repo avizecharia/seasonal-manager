@@ -1,7 +1,10 @@
-import { AssistantConversation, AssistantMessage, ASSISTANT_MAX_TITLE_LENGTH } from '@seasonal-manager/shared-types';
+import { AssistantConversation, AssistantMessage, ASSISTANT_MAX_TITLE_LENGTH, isAssistantConversationKind } from '@seasonal-manager/shared-types';
 import { AssistantConversationEntity, AssistantMessageEntity } from '../Assistant.entities';
 
-export const toConversation = ({ id, title, createdAt, updatedAt, kind }: AssistantConversationEntity): AssistantConversation => ({ id, title, createdAt, updatedAt, ...(kind === 'order_proposal' ? {kind} : {}) });
+export const toConversation = ({ id, title, createdAt, updatedAt, kind }: AssistantConversationEntity): AssistantConversation => {
+  if (!isAssistantConversationKind(kind)) throw new Error('unsupported_conversation_kind');
+  return { id, title, createdAt, updatedAt, kind };
+};
 
 export const toMessage = ({ id, conversationId, role, content, createdAt }: AssistantMessageEntity): AssistantMessage => ({ id, conversationId, role, content, createdAt });
 

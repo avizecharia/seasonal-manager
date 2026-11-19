@@ -1,0 +1,10 @@
+.customer-local .customer-demo-note{padding:14px 16px;border:1px solid #c6d6cb;background:#edf4ef;border-radius:8px;margin-bottom:22px;font-size:14px}.customer-local .customer-status{padding:8px 0;color:#226f4d;font-weight:600}.customer-local dl{grid-template-columns:1fr;gap:20px}.customer-local dd{font-size:19px}.customer-no-save{border-top:2px solid #226f4d;margin-top:24px;padding-top:16px}.customer-no-save p{margin:4px 0;font-size:14px;color:#4d6256}.customer-local details{font-size:14px}.customer-local summary{cursor:pointer;padding:8px 0;min-height:40px}.customer-examples{display:flex;flex-wrap:wrap;gap:6px}.customer-local .customer-examples button{background:#edf4ef;color:#18352a;border:1px solid #89998c;font-size:13px;margin:0;padding:7px 10px}.customer-local .proposal-messages{max-height:260px}.customer-local textarea{min-height:105px}.customer-local form button{width:100%}@media(max-width:720px){.customer-local .proposal-grid{gap:16px}.customer-local header{margin-bottom:16px}.customer-local .customer-demo-note{margin-bottom:16px}.customer-local dl{gap:12px}.customer-local .customer-no-save{margin-top:16px}.customer-local .proposal-messages{max-height:200px}.customer-local .customer-status{margin:0}}
+/* The launcher is narrow even in a wide desktop viewport. Keep RTL text and
+   long fake values inside its own width, independent of viewport breakpoints. */
+.assistant-panel .customer-local {min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.assistant-panel .customer-local header {padding-inline:8px;min-width:0;max-width:100%;}
+.assistant-panel .customer-local header p,
+.assistant-panel .customer-local .customer-demo-note,
+.assistant-panel .customer-local .proposal-grid,
+.assistant-panel .customer-local dl,
+.assistant-panel .customer-local dl > div {min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;}

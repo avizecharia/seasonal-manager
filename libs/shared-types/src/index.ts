@@ -7,3 +7,5 @@ export * from './lib/assistant';
 export * from './lib/order-proposal';
 
 export * from "./lib/proposal-confirmation";
+
+export * from "./lib/customer-proposal";
