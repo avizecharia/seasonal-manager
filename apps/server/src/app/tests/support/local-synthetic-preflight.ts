@@ -319,4 +319,4 @@ export class LocalConfirmationContract {
     entry.used = true;
     return { validated: true as const, writesPerformed: 0 as const };
   }
-        }
+}
