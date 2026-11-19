@@ -1,6 +1,9 @@
+import { parseProposalInterpretation } from "../Assistant/Helpers/Assistant.proposal-interpretation";
 import {
   StructuredProposalInterpreter,
   minimalProposalPayload,
+  PROPOSAL_INTERPRET_SHAPES,
+  PROPOSAL_INTERPRET_SYSTEM,
 } from "../Assistant/Helpers/Assistant.proposal-interpreter";
 import { newProposal } from "../Assistant/Helpers/Assistant.order-proposal";
 import { proposalFixture } from "../Assistant/Helpers/Assistant.proposal-fixture";
@@ -157,6 +160,63 @@ describe("offline structured interpretation transport contract", () => {
     });
     expect(JSON.stringify(payload)).not.toMatch(
       /ownerId|conversationId|draftId|packId|unitPrice|availableCartons|foreign-private-name|synthetic-test/u,
+    );
+  });
+});
+
+describe("model instructions agree with the strict output decoder", () => {
+  it.each(PROPOSAL_INTERPRET_SHAPES)(
+    "every advertised output shape is strict valid JSON",
+    (shape) => {
+      const encoded = JSON.stringify(shape);
+      expect(parseProposalInterpretation(JSON.parse(encoded))).toEqual(shape);
+      expect(PROPOSAL_INTERPRET_SYSTEM).toContain(encoded);
+    },
+  );
+  it("advertises all action discriminators and no unquoted pseudo-JSON fallback", () => {
+    expect(PROPOSAL_INTERPRET_SHAPES.map((s) => s.changes[0].kind)).toEqual([
+      "season",
+      "customer",
+      "add",
+      "update",
+      "remove",
+      "cancel",
+      "clarify",
+    ]);
+    expect(PROPOSAL_INTERPRET_SYSTEM).toContain(
+      '{"changes":[{"kind":"clarify"}]}',
+    );
+    expect(PROPOSAL_INTERPRET_SYSTEM).not.toContain("{kind:clarify}");
+    expect(PROPOSAL_INTERPRET_SYSTEM).not.toContain("season/name");
+  });
+  it.each([
+    { changes: [{ season: "עונת דמה 2026" }] },
+    { changes: [{ kind: "add", product: "ענב דמה", cartons: "2" }] },
+    {
+      changes: [
+        { kind: "add", product: "ענב דמה", cartons: 2, supplier: null },
+      ],
+    },
+    { changes: [{ kind: "clarify", reason: "ambiguous" }] },
+    { changes: [{ kind: "save" }] },
+    { result: { changes: [{ kind: "clarify" }] } },
+  ])("does not relax strict validation for plausible model variants", (raw) => {
+    expect(parseProposalInterpretation(raw)).toBeNull();
+  });
+  it("sends the exact instructed contract with no extra business data or tools", async () => {
+    const s = setup();
+    await s.adapter.interpret(input());
+    const body = s.transport.call.mock.calls[0][0];
+    expect(body.messages[0]).toEqual({
+      role: "system",
+      content: PROPOSAL_INTERPRET_SYSTEM,
+    });
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(JSON.parse(body.messages[1].content)).toEqual(
+      minimalProposalPayload(input()),
+    );
+    expect(JSON.stringify(body)).not.toMatch(
+      /ownerId|conversationId|unitPrice|availableCartons|service_tier|"tools"/,
     );
   });
 });
