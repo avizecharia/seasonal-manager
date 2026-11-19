@@ -262,4 +262,64 @@ d('עוזר: היסטוריית שיחות מול PostgreSQL', () => {
     expect((await send(1, id, 'עוד אחת')).status).toBe(201);
     expect(engine.calls[0][1]).toEqual({ role: 'assistant', content: '[תשובה קודמת]' });
   });
+  it('generic endpoints reject order and unsupported kinds before downstream history/claim/engine', async () => {
+    const ds = app.get(DataSource), dal = app.get(AssistantDal);
+    const generic = await newConversation(1);
+    await send(1, generic.id, 'normal history');
+    const order = await newConversation(1);
+    await ds.query(`UPDATE assistant_conversation SET kind='order_proposal' WHERE id=$1`, [order.id]);
+    await ds.query(`INSERT INTO assistant_message("userId","conversationId",role,content,"clientMessageId","createdAt","providerContent") VALUES(1,$1,'user','fake contact secret',$2,1,NULL)`, [order.id, randomUUID()]);
+    const history = jest.spyOn(dal, 'recentMessages'), turn = jest.spyOn(dal, 'findTurn'), claim = jest.spyOn(dal, 'claimTurn'), messages = jest.spyOn(dal, 'listMessages');
+    const beforeCalls = engine.calls.length;
+    const ledgerBefore = await ds.query('SELECT * FROM assistant_token_ledger ORDER BY id');
+    try {
+      expect((await send(1, order.id, 'must never route')).status).toBe(404);
+      expect((await call(1, `/conversations/${order.id}/messages`)).status).toBe(404);
+      expect(history).not.toHaveBeenCalled(); expect(turn).not.toHaveBeenCalled(); expect(claim).not.toHaveBeenCalled(); expect(messages).not.toHaveBeenCalled();
+      expect(engine.calls).toHaveLength(beforeCalls);
+      const list = await (await call(1, '/conversations')).json();
+      expect(list.find((r: {id:number}) => r.id === generic.id).kind).toBe('assistant');
+      expect(list.find((r: {id:number}) => r.id === order.id).kind).toBe('order_proposal');
+      const constraints = await ds.query(`SELECT conname FROM pg_constraint WHERE conrelid='assistant_conversation'::regclass AND contype='c' AND pg_get_constraintdef(oid) LIKE '%kind%'`);
+      // Disposable test schema only. Unknown future kind is NEVER registered in a migration.
+      for(const row of constraints) await ds.query(`ALTER TABLE assistant_conversation DROP CONSTRAINT "${row.conname}"`);
+      const unknown = await newConversation(1);
+      try {
+        await ds.query(`UPDATE assistant_conversation SET kind='future_proposal' WHERE id=$1`, [unknown.id]);
+        await ds.query(`INSERT INTO assistant_message("userId","conversationId",role,content,"clientMessageId","createdAt","providerContent") VALUES(1,$1,'user','unsupported customer fixture',$2,1,NULL)`,[unknown.id,randomUUID()]);
+        expect((await send(1, unknown.id, 'must not leak')).status).toBe(404);
+        expect((await call(1, `/conversations/${unknown.id}/messages`)).status).toBe(404);
+        expect((await call(1, `/conversations/${unknown.id}`, 'PATCH', {title:'not allowed'})).status).toBe(404);
+        expect((await call(1, `/conversations/${unknown.id}`, 'DELETE')).status).toBe(404);
+        expect((await (await call(1, '/conversations')).json()).some((r:{id:number})=>r.id===unknown.id)).toBe(false);
+        expect(history).not.toHaveBeenCalled(); expect(turn).not.toHaveBeenCalled(); expect(claim).not.toHaveBeenCalled(); expect(messages).not.toHaveBeenCalled();
+        expect(engine.calls).toHaveLength(beforeCalls);
+        expect((await ds.query('SELECT * FROM assistant_turn_claim WHERE "conversationId"=$1',[unknown.id]))).toHaveLength(0);
+      } finally {
+        await ds.query('DELETE FROM assistant_conversation WHERE id=$1',[unknown.id]);
+        await ds.query(`ALTER TABLE assistant_conversation ADD CONSTRAINT assistant_conversation_kind_check CHECK(kind IN ('assistant','order_proposal'))`);
+      }
+    } finally { history.mockRestore(); turn.mockRestore(); claim.mockRestore(); messages.mockRestore(); }
+    expect(await ds.query('SELECT * FROM assistant_token_ledger ORDER BY id')).toEqual(ledgerBefore);
+    expect((await send(1,generic.id,'normal continuation')).status).toBe(201);
+    expect(engine.calls.at(-1)?.some((m)=>m.content.includes('fake contact secret'))).toBe(false);
+  });
+
+  it('delete racing an in-flight generic send never resurrects history or leaves claims', async () => {
+    const {id}=await newConversation(1);
+    engine.delayMs=120;
+    const sending=send(1,id,'in-flight synthetic message');
+    for(let n=0;n<50 && engine.calls.length===0;n++) await new Promise(r=>setTimeout(r,5));
+    expect(engine.calls).toHaveLength(1);
+    expect((await call(1,`/conversations/${id}`,'DELETE')).status).toBe(204);
+    expect((await sending).status).toBe(409);
+    const ds=app.get(DataSource);
+    for(const table of ['assistant_conversation','assistant_message','assistant_turn_claim']) {
+      const column=table==='assistant_conversation'?'id':'"conversationId"';
+      expect(await ds.query(`SELECT * FROM ${table} WHERE ${column}=$1`,[id])).toHaveLength(0);
+    }
+    expect((await call(1,`/conversations/${id}/messages`)).status).toBe(404);
+  });
+
 });
+

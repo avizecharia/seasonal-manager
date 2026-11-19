@@ -10,12 +10,13 @@ const calls: Call[] = [];
 let enabled = true;
 let failSend = false;
 let proposalEnabled = false;
+let customerEnabled = false;
 let conversations: {
   id: number;
   title: string;
   createdAt: number;
   updatedAt: number;
-  kind?: "order_proposal";
+  kind?: "assistant" | "order_proposal" | "customer_proposal";
 }[] = [];
 const stored: Record<number, unknown[]> = {};
 
@@ -27,6 +28,7 @@ beforeEach(() => {
   enabled = true;
   failSend = false;
   proposalEnabled = false;
+  customerEnabled = false;
   conversations = [];
   Object.keys(stored).forEach((k) => delete stored[Number(k)]);
   globalThis.fetch = vi.fn(
@@ -35,6 +37,10 @@ beforeEach(() => {
       const method = init?.method ?? "GET";
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({ url: u, method, body });
+      if (u === "/customer-proposals/status")
+        return respond({available:true,enabled:customerEnabled,mode:"fake_fixed_syntax_no_save"});
+      if (u === "/customer-proposals/31")
+        return respond({preview:{revision:1,fields:{name:"לקוח דמה שמור",phone:null,email:null},readyForReview:true,saved:false,saveAvailable:false,issues:[],question:null},messages:[]});
       if (u === "/proposals/status")
         return respond({ enabled: proposalEnabled });
       if (u === "/proposals" && method === "POST")
@@ -73,7 +79,7 @@ beforeEach(() => {
       if (u === "/conversations" && method === "GET")
         return respond(conversations);
       if (u === "/conversations" && method === "POST")
-        return respond({ id: 7, title: "", createdAt: 1, updatedAt: 1 }, 201);
+        return respond({ kind: "assistant", id: 7, title: "", createdAt: 1, updatedAt: 1 }, 201);
       const msgs = /^\/conversations\/(\d+)\/messages$/.exec(u);
       if (msgs && method === "GET")
         return respond(stored[Number(msgs[1])] ?? []);
@@ -133,7 +139,7 @@ describe("AssistantLauncher", () => {
 
   it("רשימת שיחות קודמות נטענת ופתיחת שיחה טוענת את ההודעות שלה", async () => {
     conversations = [
-      { id: 3, title: "מלאי אתרוגים", createdAt: 1, updatedAt: 5 },
+      { kind: "assistant", id: 3, title: "מלאי אתרוגים", createdAt: 1, updatedAt: 5 },
     ];
     stored[3] = [
       {
@@ -218,7 +224,7 @@ describe("AssistantLauncher", () => {
   });
 
   it("מחיקת שיחה דורשת אישור", async () => {
-    conversations = [{ id: 3, title: "למחוק", createdAt: 1, updatedAt: 5 }];
+    conversations = [{ kind: "assistant", id: 3, title: "למחוק", createdAt: 1, updatedAt: 5 }];
     await open();
     await screen.findByText("למחוק");
     vi.spyOn(window, "confirm").mockReturnValueOnce(false);
@@ -239,8 +245,8 @@ describe("AssistantLauncher", () => {
 describe("AssistantLauncher isolation and drafts", () => {
   it("הטיוטה נשמרת לכל שיחה בנפרד כשעוברים בין שיחות", async () => {
     conversations = [
-      { id: 3, title: "א", createdAt: 1, updatedAt: 5 },
-      { id: 4, title: "ב", createdAt: 1, updatedAt: 4 },
+      { kind: "assistant", id: 3, title: "א", createdAt: 1, updatedAt: 5 },
+      { kind: "assistant", id: 4, title: "ב", createdAt: 1, updatedAt: 4 },
     ];
     await open();
     fireEvent.click(await screen.findByText("א"));
@@ -285,7 +291,7 @@ describe("AssistantLauncher isolation and drafts", () => {
   it("החלפת משתמש (key חדש) מנקה הכול, ותשובה מאוחרת של המשתמש הקודם לא נכנסת", async () => {
     let release: (r: Response) => void = () => undefined;
     conversations = [
-      { id: 3, title: "של משתמש א", createdAt: 1, updatedAt: 5 },
+      { kind: "assistant", id: 3, title: "של משתמש א", createdAt: 1, updatedAt: 5 },
     ];
     const base = globalThis.fetch;
     const { rerender } = render(<AssistantLauncher key="u1" />);
@@ -305,7 +311,7 @@ describe("AssistantLauncher isolation and drafts", () => {
     rerender(<AssistantLauncher key="u2" />);
     expect(screen.queryByText("של משתמש א")).toBeNull();
     release(
-      respond([{ id: 3, title: "של משתמש א", createdAt: 1, updatedAt: 5 }]),
+      respond([{ kind: "assistant", id: 3, title: "של משתמש א", createdAt: 1, updatedAt: 5 }]),
     );
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByText("של משתמש א")).toBeNull();
@@ -386,6 +392,7 @@ describe("proposal entry in actual launcher", () => {
 it("keeps an already-open pre-window proposal disabled until normal close/reopen refreshes status", async () => {
   enabled = false;
   proposalEnabled = false;
+  customerEnabled = false;
   conversations = [
     {
       id: 21,
@@ -417,4 +424,35 @@ it("keeps an already-open pre-window proposal disabled until normal close/reopen
     ).toBe(false),
   );
   expect(calls.some((c) => c.method === "POST")).toBe(false);
+});
+
+
+describe("explicit conversation-kind dispatch", () => {
+  it.each([undefined, "future_proposal", "unexpected"])("never opens generic history for missing/unsupported kind %s", async (kind) => {
+    conversations = [{ id: 99, title: "unsupported fixture", createdAt: 1, updatedAt: 1, ...(kind === undefined ? {} : { kind }) }] as typeof conversations;
+    await open();
+    fireEvent.click(await screen.findByText("unsupported fixture"));
+    await screen.findByText("סוג השיחה אינו נתמך. לא נפתח מסלול שליחה.");
+    expect(calls.some((c) => c.url === "/conversations/99/messages")).toBe(false);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect(screen.queryByPlaceholderText("כתוב הודעה...")).toBeNull();
+  });
+});
+
+
+describe("durable customer-kind dispatch", () => {
+  beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+  it.each([true,false])("reopens customer kind only on its own endpoint when gate enabled=%s", async (gate) => {
+    customerEnabled=gate;
+    conversations=[{id:31,title:"טיוטת לקוח",kind:"customer_proposal",createdAt:1,updatedAt:1}];
+    await open();
+    fireEvent.click(await screen.findByText("טיוטת לקוח"));
+    await screen.findByText("לקוח דמה שמור");
+    expect(calls.some(c=>c.url==="/customer-proposals/31")).toBe(true);
+    expect(calls.some(c=>c.url==="/conversations/31/messages")).toBe(false);
+    expect(calls.some(c=>c.url==="/proposals/31")).toBe(false);
+    expect((screen.getByLabelText("מה להוסיף או לתקן בדמו?") as HTMLTextAreaElement).disabled).toBe(!gate);
+    expect(calls.some(c=>c.method==="POST")).toBe(false);
+  });
 });

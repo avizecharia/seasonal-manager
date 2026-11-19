@@ -38,7 +38,7 @@ export class AssistantService {
   }
 
   async listMessages(conversationId: number): Promise<AssistantMessage[]> {
-    await this.ownConversation(conversationId);
+    await this.ownGenericConversation(conversationId);
     return (await this.dal.listMessages(conversationId)).map(toMessage);
   }
 
@@ -48,11 +48,10 @@ export class AssistantService {
    */
   async send(conversationId: number, { clientMessageId, content, currentSeasonId }: SendAssistantMessageInput): Promise<AssistantTurn> {
     const userId = currentUserId();
+    const conversation = await this.ownGenericConversation(conversationId);
     if (!this.engine.isEnabled({ userId })) {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
     }
-    const conversation = await this.ownConversation(conversationId);
-    if (conversation.kind === 'order_proposal') throw new NotFoundException(NOT_FOUND);
     const ctx = { userId, conversationCreatedAt: conversation.createdAt, currentSeasonId };
     if (!this.engine.isEnabled(ctx)) {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
@@ -106,9 +105,9 @@ export class AssistantService {
     return { user: toMessage(entities.find((r) => r.role === 'user') as Parameters<typeof toMessage>[0]), assistant: toMessage(entities.find((r) => r.role === 'assistant') as Parameters<typeof toMessage>[0]) };
   }
 
-  private async ownConversation(id: number) {
+  private async ownGenericConversation(id: number) {
     const found = await this.dal.findConversation(id);
-    if (!found) throw new NotFoundException(NOT_FOUND);
+    if (!found || found.kind !== 'assistant') throw new NotFoundException(NOT_FOUND);
     return found;
   }
 }

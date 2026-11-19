@@ -1,5 +1,9 @@
 import * as Joi from 'joi';
 
+export type AssistantConversationKind = 'assistant' | 'order_proposal' | 'customer_proposal';
+export const isAssistantConversationKind = (kind: unknown): kind is AssistantConversationKind =>
+  kind === 'assistant' || kind === 'order_proposal' || kind === 'customer_proposal';
+
 export type AssistantRole = 'user' | 'assistant';
 
 export interface AssistantStatus {
@@ -8,7 +12,8 @@ export interface AssistantStatus {
 }
 
 export interface AssistantConversation {
-  kind?: 'assistant' | 'order_proposal';
+  /** Server emits an explicit supported kind. Missing values must never enable generic chat. */
+  kind?: AssistantConversationKind;
   id: number;
   title: string;
   /** Epoch milliseconds. */

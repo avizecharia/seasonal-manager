@@ -1,3 +1,6 @@
+import { CustomerProposalController } from "./Assistant/Control/CustomerProposal.controller";
+import { CustomerProposalService } from "./Assistant/Service/CustomerProposal.service";
+import { CustomerProposalFixture } from "./Assistant/Service/CustomerProposal.fixture";
 import {ProposalConfirmationController} from './Assistant/Control/ProposalConfirmation.controller';
 import {ProposalConfirmationService} from './Assistant/Service/ProposalConfirmation.service';
 import {ProposalFixtureRegistry} from './Assistant/Service/Proposal.fixture';
@@ -63,8 +66,9 @@ import { SupplierService } from './Partners/Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [ProposalConfirmationController,OrderProposalController, AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
+  controllers: [CustomerProposalController, ProposalConfirmationController,OrderProposalController, AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
   providers: [
+    CustomerProposalService, CustomerProposalFixture,
     ProposalFixtureRegistry,ProposalConfirmationService,{provide:LOCAL_PROPOSAL_CATALOG,useFactory:(r:ProposalFixtureRegistry)=>r.configured()?r.source():undefined,inject:[ProposalFixtureRegistry]},
     { provide: PROPOSAL_INTERPRETER, useFactory: (ledger: PostgresTokenLedger, registry: ProposalFixtureRegistry) => managedProposalInterpreter(ledger, registry), inject: [PostgresTokenLedger, ProposalFixtureRegistry] },
     OrderProposalService, AssistantService, AssistantDal, PostgresTokenLedger, { provide: ASSISTANT_ENGINE, useFactory: (ledger: PostgresTokenLedger, summary: SummaryService, inventory: InventoryService, seasons: SeasonDal) => new GroqAssistantEngine(ledger, undefined, undefined, undefined, (userId, seasonId) => runAsUser(userId, async () => { try { return await summary.get(seasonId); } catch { return null; } }), (userId, seasonId) => runAsUser(userId, async () => { try { await summary.get(seasonId); return await inventory.availability(seasonId); } catch { return null; } }), (userId, ids) => runAsUser(userId, async () => (await Promise.all(ids.map((id) => seasons.findById(id)))).filter((s): s is NonNullable<typeof s> => s !== null))), inject: [PostgresTokenLedger, SummaryService, InventoryService, SeasonDal] },

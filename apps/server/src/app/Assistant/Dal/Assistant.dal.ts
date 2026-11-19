@@ -1,7 +1,7 @@
 import {proposalScopeLock} from "../Service/Proposal.lock";
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 import { AssistantConversationEntity, AssistantMessageEntity } from '../Assistant.entities';
 import { MAX_CONVERSATIONS_LISTED, MAX_MESSAGES_LISTED } from '../Helpers/Assistant.helpers';
@@ -21,6 +21,7 @@ export class AssistantDal {
     return this.conversations
       .createQueryBuilder('c')
       .where('c."userId" = :userId', { userId: currentUserId() })
+      .andWhere("c.kind IN ('assistant','order_proposal','customer_proposal')")
       .andWhere('EXISTS (SELECT 1 FROM assistant_message m WHERE m."conversationId" = c.id)')
       .orderBy('c."updatedAt"', 'DESC')
       .addOrderBy('c.id', 'DESC')
@@ -37,13 +38,15 @@ export class AssistantDal {
   }
 
   async renameConversation(id: number, title: string) {
-    const res = await this.conversations.update({ id, userId: currentUserId() }, { title });
+    const res = await this.conversations.update({ id, userId: currentUserId(), kind: In(['assistant', 'order_proposal', 'customer_proposal']) }, { title });
     return (res.affected ?? 0) > 0;
   }
 
   async deleteConversation(id: number) {
     return this.ds.transaction(async m=>{
       await proposalScopeLock(m,currentUserId(),id);
+      const conversation=await m.findOne(AssistantConversationEntity,{where:{id,userId:currentUserId(),kind:In(['assistant','order_proposal','customer_proposal'])},lock:{mode:'pessimistic_write'}});
+      if(!conversation)return false;
       await m.query("UPDATE assistant_confirmation SET expires=0,manifest='{}'::jsonb WHERE owner=$1 AND conversation=$2 AND receipt IS NULL",[currentUserId(),id]);
       const res=await m.delete(AssistantConversationEntity,{id,userId:currentUserId()});return (res.affected??0)>0;
     });
@@ -94,6 +97,9 @@ export class AssistantDal {
   saveTurn(conversationId: number, clientMessageId: string, owner: string, userText: string, assistantText: string, now: number, title?: string, providerText?: string) {
     const userId = currentUserId();
     return this.ds.transaction(async (m) => {
+      await proposalScopeLock(m,userId,conversationId);
+      const conversation=await m.findOne(AssistantConversationEntity,{where:{id:conversationId,userId,kind:'assistant'},lock:{mode:'pessimistic_write'}});
+      if(!conversation)throw new ClaimLostError();
       // Fence: only the current owner may save. A request that was taken over after a stall loses here.
       const owned = await m.query('SELECT 1 FROM assistant_turn_claim WHERE "conversationId" = $1 AND "clientMessageId" = $2 AND "ownerToken" = $3 AND "userId" = $4 FOR UPDATE', [conversationId, clientMessageId, owner, userId]);
       if (owned.length === 0) throw new ClaimLostError();
