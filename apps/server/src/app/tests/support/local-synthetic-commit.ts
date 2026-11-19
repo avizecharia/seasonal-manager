@@ -182,4 +182,4 @@ export class LocalSyntheticCommit {
       return receipt;
     });
   }
-                               }
+}
