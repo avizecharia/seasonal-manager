@@ -19,14 +19,15 @@ export interface CustomerProposalPreview {
   revision: number;
   fields: Partial<Fields>;
   readyForReview: boolean;
-  saved: false;
-  saveAvailable: false;
+  saved: boolean;
+  saveAvailable: boolean;
   issues: ("missing_name" | "duplicate_name" | "cancelled")[];
   question: string | null;
 }
 export interface CustomerProposalSnapshot {
   preview: CustomerProposalPreview;
   messages: AssistantMessage[];
+  save?: import('./customer-confirmation').CustomerSaveRecovery;
 }
 /** fake_fixed_syntax_no_save: fixed lines, no model. free_language_dev_fake_no_save: an external language model reads the message (dev, fake data, no save). */
 export type CustomerProposalMode = "fake_fixed_syntax_no_save" | "free_language_dev_fake_no_save";

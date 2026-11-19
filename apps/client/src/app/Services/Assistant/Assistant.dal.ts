@@ -36,3 +36,8 @@ export const customerProposalStatus = () => request<import('@seasonal-manager/sh
 export const createCustomerProposal = () => request<AssistantConversation>('/customer-proposals',json('POST',{}));
 export const fetchCustomerProposal = (id:number) => request<import('@seasonal-manager/shared-types').CustomerProposalSnapshot>(`/customer-proposals/${id}`);
 export const sendCustomerProposal = (id:number,content:string,clientMessageId:string,expectedRevision:number) => request<import('@seasonal-manager/shared-types').CustomerProposalSnapshot>(`/customer-proposals/${id}/messages`,json('POST',{content,clientMessageId,expectedRevision}));
+
+const customerSaveJson = (body: unknown): RequestInit => ({ ...json('POST', body), headers: { 'content-type': 'application/json', 'x-proposal-request': '1' } });
+export const recoverCustomerSave = (id:number) => request<import('@seasonal-manager/shared-types').CustomerSaveRecovery>(`/customer-save/${id}`);
+export const reviewCustomerSave = (id:number, revision:number) => request<import('@seasonal-manager/shared-types').CustomerSaveReview>(`/customer-save/${id}/review`, customerSaveJson({revision}));
+export const commitCustomerSave = (id:number, confirmationId:string, fingerprint:string) => request<import('@seasonal-manager/shared-types').CustomerSaveReceipt>(`/customer-save/${id}/commit`, customerSaveJson({confirmationId,fingerprint}));

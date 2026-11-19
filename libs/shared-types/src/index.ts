@@ -9,3 +9,5 @@ export * from './lib/order-proposal';
 export * from "./lib/proposal-confirmation";
 
 export * from "./lib/customer-proposal";
+
+export * from './lib/customer-confirmation';

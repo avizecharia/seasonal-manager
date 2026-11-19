@@ -20,7 +20,7 @@ import { ProposalConfirmationService } from "../Service/ProposalConfirmation.ser
 const strict = { allowUnknown: false, stripUnknown: false };
 /** Error body never exposes manifests, SQL, business IDs, or database details. */
 @Catch()
-class ConfirmationErrors implements ExceptionFilter {
+export class ConfirmationErrors implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     const r = host.switchToHttp().getResponse<Response>();
     const status = error instanceof HttpException ? error.getStatus() : 409;

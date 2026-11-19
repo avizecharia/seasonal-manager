@@ -30,7 +30,7 @@ export function readCustomerInterpretConfig(env: NodeJS.ProcessEnv = process.env
     env["ASSISTANT_CUSTOMER_INTERPRET_ZDR_VERIFIED"] === "1" &&
     // Exclusive: no other assistant path, order interpreter or save gate may be on at the same time.
     env["ASSISTANT_ENGINE_ENABLED"] !== "1" && env["ASSISTANT_PROPOSAL_ENABLED"] !== "1" &&
-    env["ASSISTANT_SAVE_ENABLED"] !== "1" && env["ASSISTANT_INTERPRET_ENABLED"] !== "1" &&
+    env["ASSISTANT_SAVE_ENABLED"] !== "1" && env["ASSISTANT_CUSTOMER_SAVE_ENABLED"] !== "1" && env["ASSISTANT_CUSTOMER_SAVE_LOCAL"] !== "1" && env["ASSISTANT_INTERPRET_ENABLED"] !== "1" &&
     !!env["ASSISTANT_CUSTOMER_FIXTURE"] &&
     env["ASSISTANT_CUSTOMER_INTERPRET_FIXTURE"] === env["ASSISTANT_CUSTOMER_FIXTURE"] &&
     Number.isSafeInteger(max) && max > 0 && max <= CUSTOMER_CALL_CEILING &&
