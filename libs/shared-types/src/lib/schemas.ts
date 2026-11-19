@@ -146,7 +146,7 @@ export const createSaleSchema = Joi.object<CreateSaleInput>({
     .items(
       Joi.object({
         boxId: id(),
-        overridePrice: Joi.number().min(0).max(1_000_000),
+        overridePrice: Joi.number().min(-1_000_000).max(1_000_000),
       })
     )
     .min(1)
@@ -323,4 +323,3 @@ export const createSeasonSchema = Joi.object({
 
 export const updatePurchaseSchema = (createPurchaseSchema as Joi.ObjectSchema).keys({ expectedRevision: Joi.number().integer().min(0).required() });
 export const updateOrderSchema = (createSaleSchema as Joi.ObjectSchema).keys({ expectedRevision: Joi.number().integer().min(0).required() });
-

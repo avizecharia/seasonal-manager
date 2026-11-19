@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { CreateSaleInput, CreatedSale, gradeLabel, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, CreatedSale, GoodsType, gradeLabel, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../../entities/entities';
 
 export const unitPriceOf = (box: BoxEntity, overridePrice?: number) => overridePrice ?? box.product.basePrice;
@@ -20,6 +20,16 @@ export function hasConflictingProductPrices(input: CreateSaleInput, boxesById: M
     priceByProduct.set(box.productId, price);
   }
   return false;
+}
+
+/** Consignment debt is a percent of the actual sale price, so a negative price is allowed only on regular goods; a negative consignment price would make the supplier owe us. Fails closed: anything not confirmed regular (consignment or an unloaded receipt) rejects a negative price. Returns the offending product name, or null. */
+export function negativeConsignmentProduct(input: CreateSaleInput, boxesById: Map<number, BoxEntity>): string | null {
+  for (const line of input.lines) {
+    const box = boxesById.get(line.boxId);
+    if (!box) continue;
+    if (unitPriceOf(box, line.overridePrice) < 0 && box.goodsReceipt?.type !== GoodsType.Regular) return box.product.name;
+  }
+  return null;
 }
 
 export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, BoxEntity>, now: number): Partial<SaleEntity>[] {

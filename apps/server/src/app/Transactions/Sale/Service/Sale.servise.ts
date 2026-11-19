@@ -3,7 +3,7 @@ import { ensureOwned } from '../../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderEditData, UpdateOrderInput, CreateSaleInput, CreatedSale, groupSaleRows, OrderStatus, SaleGroupRow, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
 import { SaleDal, SaleTx } from '../Dal/Sale.dal';
-import { hasConflictingProductPrices, hasDuplicateBoxes, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
+import { hasConflictingProductPrices, hasDuplicateBoxes, negativeConsignmentProduct, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
 
 @Injectable()
 export class SaleService {
@@ -102,6 +102,8 @@ export class SaleService {
         if (claimed.has(l.boxId)) throw new ConflictException('חלק מהמלאי כבר הוזמן. יש לרענן');
       }
       if (hasConflictingProductPrices(input, boxes)) throw new BadRequestException('אותו מוצר לא יכול להופיע במחירים שונים');
+      const negativeInEdit = negativeConsignmentProduct(input, boxes);
+      if (negativeInEdit) throw new BadRequestException(`מחיר שלילי אפשרי רק בסחורה רגילה, לא בקונסיגנציה: ${negativeInEdit}`);
       await tx.replaceGroup(rows, toSaleRecords(input, boxes, sale.createdAt));
       return toCreatedSale(input, boxes);
     });
@@ -131,6 +133,8 @@ export class SaleService {
 
     if (hasConflictingProductPrices(input, boxesById))
       throw new BadRequestException('אותו מוצר לא יכול להופיע במחירים שונים באותה עסקה - הגדל את הכמות בשורה הקיימת');
+    const negativeConsignment = negativeConsignmentProduct(input, boxesById);
+    if (negativeConsignment) throw new BadRequestException(`מחיר שלילי אפשרי רק בסחורה רגילה, לא בקונסיגנציה: ${negativeConsignment}`);
 
     const records = toSaleRecords(input, boxesById, Date.now());
     const inserted = await tx.saveSales(records);

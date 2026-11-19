@@ -6,7 +6,7 @@ import { fetchCustomers } from '../../Services/Customer/Customer.servise';
 import { fetchInventory } from '../../Services/Inventory/Inventory.servise';
 
 import { useAsync, useReloadable } from '@seasonal-manager/client-utils';
-import { SaleLineState, emptySaleLine, groupInventory, quantityErrors, saleFormToInput, saleTotal } from '../../Helpers/Sale/Sale.helpers';
+import { SaleLineState, emptySaleLine, groupInventory, negativeConsignmentErrors, quantityErrors, saleFormToInput, saleTotal } from '../../Helpers/Sale/Sale.helpers';
 import { getJson, patchBody } from '@seasonal-manager/client-utils';
 import { activateOrder, cancelOrder, createSale, fetchOrderGroups, fetchSaleGroups, fetchSales, markOrderPickedUp } from '../../Services/Sale/Sale.servise';
 
@@ -35,8 +35,8 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (inFlight.current) return;
-    const overStock = quantityErrors(lines, groups);
-    if (overStock.length) return setErrors(overStock);
+    const inputErrors = [...quantityErrors(lines, groups), ...negativeConsignmentErrors(lines, groups)];
+    if (inputErrors.length) return setErrors(inputErrors);
     const checked = validateSaleInput(saleFormToInput({ seasonId: selectedSeasonId, customerId, mode, lines }, groups));
     if ('errors' in checked) return setErrors(checked.errors);
     if (mode === SaleMode.PreOrder && draft) checked.value.status = OrderStatus.Draft;

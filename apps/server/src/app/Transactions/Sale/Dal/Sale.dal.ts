@@ -18,7 +18,7 @@ export class SaleTx {
   }
 
   lockBoxes(ids: number[]) {
-    return this.m.find(BoxEntity, { where: { id: In(ids), userId: currentUserId() }, relations: { product: true }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write', tables: ['box'] } });
+    return this.m.find(BoxEntity, { where: { id: In(ids), userId: currentUserId() }, relations: { product: true, goodsReceipt: true }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write', tables: ['box'] } });
   }
 
   async soldBoxIds(ids: number[]): Promise<Set<number>> {

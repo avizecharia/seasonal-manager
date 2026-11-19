@@ -1,4 +1,4 @@
-import { CreateSaleInput, InventoryRow, OrderStatus, SaleGroupRow, SaleMode, groupRows } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, GoodsType, InventoryRow, OrderStatus, SaleGroupRow, SaleMode, groupRows } from '@seasonal-manager/shared-types';
 
 export interface SaleLineState {
   groupKey: string;
@@ -46,6 +46,15 @@ export function quantityErrors(lines: SaleLineState[], groups: StockGroup[]): st
     if (!Number.isInteger(quantity) || quantity < 1) return [`כמות קרטונים חייבת להיות מספר שלם מ-1: ${inventoryLabel(group.row)}`];
     if (quantity > group.boxIds.length) return [`במלאי רק ${group.boxIds.length} קרטונים: ${inventoryLabel(group.row)}`];
     return [];
+  });
+}
+
+export function negativeConsignmentErrors(lines: SaleLineState[], groups: StockGroup[]): string[] {
+  return lines.flatMap((line) => {
+    const group = groups.find((g) => g.key === line.groupKey);
+    const price = toNumberOrUndefined(line.overridePrice);
+    if (!group || price === undefined || price >= 0 || group.row.goodsType === GoodsType.Regular) return [];
+    return [`מחיר שלילי אפשרי רק בסחורה רגילה, לא בקונסיגנציה: ${inventoryLabel(group.row)}`];
   });
 }
 
