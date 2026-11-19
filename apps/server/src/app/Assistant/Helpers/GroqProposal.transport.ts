@@ -1,3 +1,7 @@
+import {
+  ProposalDiagnosticError,
+  ProposalFailureCode,
+} from "./Assistant.proposal-diagnostics";
 import { DEFAULT_MODEL, GROQ_URL } from "./GroqAssistant.engine";
 import {
   parseProposalInterpretation,
@@ -13,6 +17,8 @@ import {
 import { TokenLedger } from "./Assistant.ledger";
 import type { ProposalFixtureRegistry } from "../Service/Proposal.fixture";
 
+/** Fixed effort anchor includes failed attempt59. Never reset it with a new activation window. */
+export const INTERPRET_EFFORT_SINCE = 1795081770318;
 export const INTERPRET_FIXTURE_OWNER = 11;
 export const INTERPRET_FIXTURE_ID = "f8026430-9d4d-4835-8bc8-390feea54fbb";
 export function readProposalInterpretConfig(
@@ -32,6 +38,7 @@ export function readProposalInterpretConfig(
       env["ASSISTANT_INTERPRET_FIXTURE"] === env["ASSISTANT_SAVE_FIXTURE"] &&
       env["ASSISTANT_INTERPRET_FIXTURE"] === INTERPRET_FIXTURE_ID &&
       !!env["GROQ_API_KEY"],
+    budgetSince: INTERPRET_EFFORT_SINCE,
     owner: num(env["ASSISTANT_INTERPRET_OWNER"]),
     since: num(env["ASSISTANT_INTERPRET_SINCE"]),
     until: num(env["ASSISTANT_INTERPRET_UNTIL"]),
@@ -57,12 +64,13 @@ export function proposalInterpretWindow(
     now < c.until
   );
 }
-export class ProposalTransportError extends Error {
+export class ProposalTransportError extends ProposalDiagnosticError {
   constructor(
-    readonly code: string,
+    code: ProposalFailureCode,
     readonly retryAfterMs?: number,
+    httpStatus?: number,
   ) {
-    super(code);
+    super(code, httpStatus);
   }
 }
 export type ProposalFetch = (
@@ -118,12 +126,15 @@ export class GroqProposalTransport implements ProposalInterpretTransport {
           Number.isFinite(seconds) && seconds > 0
             ? Math.min(600000, Math.max(1000, seconds * 1000))
             : 60000,
+          429,
         );
       }
       throw new ProposalTransportError(
         response.status === 401 || response.status === 403
           ? "provider_auth_failed"
           : "provider_failed",
+        undefined,
+        response.status,
       );
     }
     if (!this.allowed() || signal.aborted)
@@ -132,7 +143,12 @@ export class GroqProposalTransport implements ProposalInterpretTransport {
     const size = Number(response.headers.get("content-length"));
     if (Number.isFinite(size) && size > 32768)
       throw new ProposalTransportError("response_too_large");
-    const text = await response.text();
+    let text: string;
+    try {
+      text = await response.text();
+    } catch {
+      throw new ProposalTransportError("response_read_failed");
+    }
     if (Buffer.byteLength(text, "utf8") > 32768)
       throw new ProposalTransportError("response_too_large");
     let envelope: any;
@@ -144,16 +160,18 @@ export class GroqProposalTransport implements ProposalInterpretTransport {
     if (
       !Array.isArray(envelope?.choices) ||
       envelope.choices.length !== 1 ||
-      envelope.choices[0]?.finish_reason !== "stop" ||
-      typeof envelope.choices[0]?.message?.content !== "string" ||
-      envelope.choices[0].message.tool_calls?.length
+      typeof envelope.choices[0]?.message?.content !== "string"
     )
       throw new ProposalTransportError("invalid_response");
+    if (envelope.choices[0].message.tool_calls?.length)
+      throw new ProposalTransportError("response_tool_calls");
+    if (envelope.choices[0].finish_reason !== "stop")
+      throw new ProposalTransportError("response_incomplete");
     let raw: unknown;
     try {
       raw = JSON.parse(envelope.choices[0].message.content);
     } catch {
-      throw new ProposalTransportError("invalid_candidate");
+      throw new ProposalTransportError("invalid_candidate_json");
     }
     const parsed = parseProposalInterpretation(raw);
     if (!parsed) throw new ProposalTransportError("invalid_candidate");
@@ -183,8 +201,13 @@ export function managedProposalInterpreter(
       registry.configured() && core.enabled(ctx),
     async interpret(input: ProposalInterpretInput) {
       if (!registry.configured() || !core.enabled(input.context))
-        throw Error("interpretation_disabled");
-      const fixture = await registry.find();
+        throw new ProposalDiagnosticError("interpretation_disabled");
+      let fixture: Awaited<ReturnType<ProposalFixtureRegistry["find"]>>;
+      try {
+        fixture = await registry.find();
+      } catch {
+        throw new ProposalDiagnosticError("fixture_unavailable");
+      }
       if (
         fixture.owner !== INTERPRET_FIXTURE_OWNER ||
         fixture.id !== INTERPRET_FIXTURE_ID ||
@@ -207,9 +230,9 @@ export function managedProposalInterpreter(
         JSON.stringify(input.catalog) !==
           JSON.stringify(fixture.binding.catalog)
       )
-        throw Error("interpretation_fixture_mismatch");
+        throw new ProposalDiagnosticError("interpretation_fixture_mismatch");
       await registry.assertExclusive(fixture);
       return core.interpret(input);
     },
   };
-      }
+  }
