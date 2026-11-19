@@ -280,4 +280,4 @@ export class ProposalPreflight {
     };
     return { ...manifest, fingerprint: fingerprint(manifest) };
   }
-          }
+}
