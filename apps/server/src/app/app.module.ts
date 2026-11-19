@@ -1,3 +1,7 @@
+import {ProposalConfirmationController} from './Assistant/Control/ProposalConfirmation.controller';
+import {ProposalConfirmationService} from './Assistant/Service/ProposalConfirmation.service';
+import {ProposalFixtureRegistry} from './Assistant/Service/Proposal.fixture';
+import {LOCAL_PROPOSAL_CATALOG} from './Assistant/Service/OrderProposal.service';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { buildDataSourceOptions } from './database/data-source';
@@ -57,8 +61,9 @@ import { SupplierService } from './Partners/Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [OrderProposalController, AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
+  controllers: [ProposalConfirmationController,OrderProposalController, AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
   providers: [
+    ProposalFixtureRegistry,ProposalConfirmationService,{provide:LOCAL_PROPOSAL_CATALOG,useFactory:(r:ProposalFixtureRegistry)=>r.configured()?r.source():undefined,inject:[ProposalFixtureRegistry]},
     OrderProposalService, AssistantService, AssistantDal, PostgresTokenLedger, { provide: ASSISTANT_ENGINE, useFactory: (ledger: PostgresTokenLedger, summary: SummaryService, inventory: InventoryService, seasons: SeasonDal) => new GroqAssistantEngine(ledger, undefined, undefined, undefined, (userId, seasonId) => runAsUser(userId, async () => { try { return await summary.get(seasonId); } catch { return null; } }), (userId, seasonId) => runAsUser(userId, async () => { try { await summary.get(seasonId); return await inventory.availability(seasonId); } catch { return null; } }), (userId, ids) => runAsUser(userId, async () => (await Promise.all(ids.map((id) => seasons.findById(id)))).filter((s): s is NonNullable<typeof s> => s !== null))), inject: [PostgresTokenLedger, SummaryService, InventoryService, SeasonDal] },
     AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal, SaleService, SaleDal, CustomerService, CustomerDal,
     SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
@@ -69,4 +74,4 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(AuthMiddleware).forRoutes('*');
   }
-}
+            }
