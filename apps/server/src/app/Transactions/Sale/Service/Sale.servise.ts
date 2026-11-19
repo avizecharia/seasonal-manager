@@ -2,7 +2,7 @@ import { toInventoryRows } from '../../../Inventory/Helpers/Inventory.helpers';
 import { ensureOwned } from '../../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderEditData, UpdateOrderInput, CreateSaleInput, CreatedSale, groupSaleRows, OrderStatus, SaleGroupRow, SaleMode, SaleRow } from '@seasonal-manager/shared-types';
-import { SaleDal } from '../Dal/Sale.dal';
+import { SaleDal, SaleTx } from '../Dal/Sale.dal';
 import { hasConflictingProductPrices, hasDuplicateBoxes, toCreatedSale, toSaleRecords, toSaleRow } from '../Helpers/Sale.helpers';
 
 @Injectable()
@@ -109,26 +109,31 @@ export class SaleService {
 
   create(input: CreateSaleInput): Promise<CreatedSale> {
     if (hasDuplicateBoxes(input)) throw new BadRequestException('אותו קרטון מופיע ביותר משורה אחת');
-    return this.dal.transaction(async (tx) => {
-      ensureOwned(await tx.seasonExists(input.seasonId), 'העונה לא נמצאה');
-      ensureOwned(await tx.customerExists(input.customerId), 'הלקוח לא נמצא');
+    return this.dal.transaction(async (tx) => (await this.createInTransaction(tx, input)).result);
+  }
 
-      const boxIds = input.lines.map((line) => line.boxId);
-      const boxesById = new Map((await tx.lockBoxes(boxIds)).map((box) => [box.id, box]));
-      const soldBoxIds = await tx.soldBoxIds(boxIds);
+  /** Shared operation; caller owns the transaction. Ordinary create keeps its public response. */
+  async createInTransaction(tx: SaleTx, input: CreateSaleInput) {
+    if (hasDuplicateBoxes(input)) throw new BadRequestException('אותו קרטון מופיע ביותר משורה אחת');
+    ensureOwned(await tx.seasonExists(input.seasonId), 'העונה לא נמצאה');
+    ensureOwned(await tx.customerExists(input.customerId), 'הלקוח לא נמצא');
 
-      for (const boxId of boxIds) {
-        const box = boxesById.get(boxId);
-        if (!box || box.seasonId !== input.seasonId) throw new NotFoundException(`קרטון ${boxId} לא נמצא במלאי העונה`);
-        if (box.closedAs) throw new BadRequestException(`קרטון "${box.product.name}" הוצא מהמלאי בסגירת העונה`);
-        if (soldBoxIds.has(boxId)) throw new BadRequestException(`קרטון "${box.product.name}" כבר נמכר או הוזמן`);
-      }
+    const boxIds = input.lines.map((line) => line.boxId);
+    const boxesById = new Map((await tx.lockBoxes(boxIds)).map((box) => [box.id, box]));
+    const soldBoxIds = await tx.soldBoxIds(boxIds);
 
-      if (hasConflictingProductPrices(input, boxesById))
-        throw new BadRequestException('אותו מוצר לא יכול להופיע במחירים שונים באותה עסקה - הגדל את הכמות בשורה הקיימת');
+    for (const boxId of boxIds) {
+      const box = boxesById.get(boxId);
+      if (!box || box.seasonId !== input.seasonId) throw new NotFoundException(`קרטון ${boxId} לא נמצא במלאי העונה`);
+      if (box.closedAs) throw new BadRequestException(`קרטון "${box.product.name}" הוצא מהמלאי בסגירת העונה`);
+      if (soldBoxIds.has(boxId)) throw new BadRequestException(`קרטון "${box.product.name}" כבר נמכר או הוזמן`);
+    }
 
-      await tx.saveSales(toSaleRecords(input, boxesById, Date.now()));
-      return toCreatedSale(input, boxesById);
-    });
+    if (hasConflictingProductPrices(input, boxesById))
+      throw new BadRequestException('אותו מוצר לא יכול להופיע במחירים שונים באותה עסקה - הגדל את הכמות בשורה הקיימת');
+
+    const records = toSaleRecords(input, boxesById, Date.now());
+    const inserted = await tx.saveSales(records);
+    return { result: toCreatedSale(input, boxesById), transactionId: records[0]?.transactionId, saleIds: inserted.identifiers.map(row => row['id'] as number) };
   }
 }

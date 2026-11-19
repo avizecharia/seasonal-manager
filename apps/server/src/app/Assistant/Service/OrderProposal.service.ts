@@ -1,10 +1,13 @@
 import {
   ConflictException,
   Injectable,
+  Inject,
+  Optional,
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { DataSource, EntityManager } from "typeorm";
+import { proposalScopeLock } from "./Proposal.lock";
 import { randomUUID } from "crypto";
 import {
   SendProposalInput,
@@ -22,6 +25,7 @@ import {
   newProposal,
   proposalPreview,
   ProposalContext,
+  ProposalCatalog,
 } from "../Helpers/Assistant.order-proposal";
 import {
   proposalFixture,
@@ -29,12 +33,42 @@ import {
   PROPOSAL_INTRO,
 } from "../Helpers/Assistant.proposal-fixture";
 
+/** Optional source is supplied only by a guarded local disposable composition.
+ * Default application behavior remains the fictional, non-writing catalog. */
+export const LOCAL_PROPOSAL_CATALOG = Symbol("LOCAL_PROPOSAL_CATALOG");
+export interface LocalProposalCatalogSource {
+  readonly version: number;
+  assertDisposable(ds: DataSource): void;
+  enabled(owner: number): boolean | Promise<boolean>;
+  catalog(owner: number): ProposalCatalog | Promise<ProposalCatalog>;
+  assertMutable(
+    m: EntityManager,
+    owner: number,
+    conversation: number,
+  ): Promise<void>;
+}
 @Injectable()
 export class OrderProposalService {
-  constructor(private readonly ds: DataSource) {}
+  constructor(
+    private readonly ds: DataSource,
+    @Optional()
+    @Inject(LOCAL_PROPOSAL_CATALOG)
+    private readonly localCatalog?: LocalProposalCatalogSource,
+  ) {}
+  private catalog(owner: number) {
+    this.localCatalog?.assertDisposable(this.ds);
+    return this.localCatalog?.catalog(owner) ?? proposalFixture(owner);
+  }
+  private version() {
+    return this.localCatalog?.version ?? PROPOSAL_CATALOG_VERSION;
+  }
   /** Netlify CONTEXT is build-only. The explicit marker is set in Production context only.
    * Independent of the provider switch. Production and real accounts fail closed. Max 20 minute dev window. */
   enabled() {
+    if (this.localCatalog) {
+      this.localCatalog.assertDisposable(this.ds);
+      return this.localCatalog.enabled(currentUserId());
+    }
     const e = process.env,
       now = Date.now(),
       since = Number(e["ASSISTANT_PROPOSAL_SINCE"]),
@@ -53,18 +87,18 @@ export class OrderProposalService {
       now < until
     );
   }
-  private gate() {
-    if (!this.enabled())
+  private async gate() {
+    if (!(await this.enabled()))
       throw new ServiceUnavailableException({
         code: "proposal_disabled",
         message: "מסלול הצעת הדמה כבוי. אין אפשרות לשלוח.",
       });
   }
-  status() {
-    return { enabled: this.enabled() };
+  async status() {
+    return { enabled: await this.enabled() };
   }
   async create() {
-    this.gate();
+    await this.gate();
     const userId = currentUserId(),
       now = Date.now();
     return this.ds.transaction(async (m) => {
@@ -85,13 +119,7 @@ export class OrderProposalService {
       });
       await m.query(
         'INSERT INTO assistant_order_proposal ("conversationId","userId","draftId","catalogVersion",revision,state) VALUES ($1,$2,$3,$4,0,$5)',
-        [
-          c.id,
-          userId,
-          state.id,
-          PROPOSAL_CATALOG_VERSION,
-          JSON.stringify(state),
-        ],
+        [c.id, userId, state.id, this.version(), JSON.stringify(state)],
       );
       await m.save(
         AssistantMessageEntity,
@@ -105,11 +133,12 @@ export class OrderProposalService {
           createdAt: now,
         }),
       );
-      this.gate();
+      await this.gate();
       return toConversation(c);
     });
   }
   private async owned(m: EntityManager, id: number, lock: boolean) {
+    await proposalScopeLock(m, currentUserId(), id);
     const rows = await m.query(
       `SELECT p.* FROM assistant_order_proposal p JOIN assistant_conversation c ON c.id=p."conversationId" AND c."userId"=p."userId" WHERE p."conversationId"=$1 AND p."userId"=$2 AND c.kind='order_proposal'${lock ? " FOR UPDATE OF p,c" : ""}`,
       [id, currentUserId()],
@@ -123,13 +152,13 @@ export class OrderProposalService {
       draftId: p.draftId,
     };
     if (
-      p.catalogVersion !== PROPOSAL_CATALOG_VERSION ||
+      p.catalogVersion !== this.version() ||
       !state ||
       state.revision !== p.revision
     )
       throw new ConflictException("גרסת ההצעה אינה נתמכת");
     try {
-      proposalPreview(state, ctx, proposalFixture(ctx.ownerId));
+      proposalPreview(state, ctx, await this.catalog(ctx.ownerId));
     } catch {
       throw new ConflictException("מצב ההצעה אינו תקין");
     }
@@ -147,7 +176,7 @@ export class OrderProposalService {
       take: 201,
     });
     return {
-      preview: proposalPreview(state, ctx, proposalFixture(ctx.ownerId)),
+      preview: proposalPreview(state, ctx, await this.catalog(ctx.ownerId)),
       messages: messages.map(toMessage),
     };
   }
@@ -158,10 +187,11 @@ export class OrderProposalService {
     });
   }
   async send(id: number, input: SendProposalInput) {
-    this.gate();
+    await this.gate();
     const userId = currentUserId();
     return this.ds.transaction(async (m) => {
       const { state, ctx } = await this.owned(m, id, true);
+      await this.localCatalog?.assertMutable(m, userId, id);
       const replay = await m.query(
         'SELECT content FROM assistant_proposal_turn WHERE "conversationId"=$1 AND "clientMessageId"=$2 AND "userId"=$3',
         [id, input.clientMessageId, userId],
@@ -169,7 +199,7 @@ export class OrderProposalService {
       if (replay.length) {
         if (replay[0].content !== input.content)
           throw new ConflictException("מזהה הודעה כבר בשימוש");
-        this.gate();
+        await this.gate();
         // Do not replay an old snapshot over newer edits. A retry never reapplies the turn.
         return this.snapshot(m, id, state, ctx);
       }
@@ -187,7 +217,7 @@ export class OrderProposalService {
         input.content,
         input.expectedRevision,
         ctx,
-        proposalFixture(userId),
+        await this.catalog(userId),
       );
       const now = Date.now();
       for (const [role, content] of [
@@ -220,7 +250,7 @@ export class OrderProposalService {
         'INSERT INTO assistant_proposal_turn ("conversationId","clientMessageId","userId",content) VALUES ($1,$2,$3,$4)',
         [id, input.clientMessageId, userId, input.content],
       );
-      this.gate();
+      await this.gate();
       return response;
     });
   }

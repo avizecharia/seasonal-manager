@@ -5,3 +5,5 @@ export * from './lib/grouping';
 export * from './lib/assistant';
 
 export * from './lib/order-proposal';
+
+export * from "./lib/proposal-confirmation";

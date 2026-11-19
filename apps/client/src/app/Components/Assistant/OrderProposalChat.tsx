@@ -13,8 +13,10 @@ export function OrderProposalChat({
   messages,
   onSend,
   enabled = true,
+  reviewAvailable = false,
 }: {
   enabled?: boolean;
+  reviewAvailable?: boolean;
   preview: OrderProposalPreview;
   messages: ProposalChatMessage[];
   onSend: (text: string, revision: number) => Promise<void>;
@@ -127,8 +129,9 @@ export function OrderProposalChat({
             </strong>
           </p>
           <p className="proposal-footnote">
-            גם כתיבת "כן" או "שמור" לא יוצרת הזמנה. אין כאן שמירה, הפעלה, תשלום
-            או מסירה.
+            {reviewAvailable
+              ? 'כתיבת "כן" או "שמור" בשיחה אינה שומרת הזמנה. שמירה רק לאחר בדיקה ואישור מפורש במסך האישור הנפרד למטה.'
+              : 'גם כתיבת "כן" או "שמור" לא יוצרת הזמנה. אין כאן שמירה, הפעלה, תשלום או מסירה.'}
           </p>
         </section>
         <section className="proposal-conversation" aria-label="תיקונים בשיחה">
