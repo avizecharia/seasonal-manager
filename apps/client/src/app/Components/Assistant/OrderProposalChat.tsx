@@ -137,7 +137,9 @@ export function OrderProposalChat({
         <section className="proposal-conversation" aria-label="תיקונים בשיחה">
           <h2>בונים בשיחה</h2>
           <p className="proposal-footnote">
-            הניסוחים נתמכים ברשימה מוגבלת, זו אינה בדיקת הבנת שפה חופשית.
+            פענוח ניסיוני של בקשות להצעה, בנתוני דמה בלבד. התמיכה בניסוחים עדיין
+            מוגבלת; יש לבדוק את פרטי ההצעה. דבר לא נשמר כהזמנה ולא משוריין מלאי
+            ללא אישור נפרד.
           </p>
           <ol
             ref={messageList}
