@@ -1,4 +1,5 @@
-import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpException, Post, Req, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpException, Post, Req, UnauthorizedException } from '@nestjs/common';
+import { normalizeProfileInput, updateProfileSchema } from '@seasonal-manager/shared-types';
 import type { Request } from 'express';
 import { ChangePasswordInput, Credentials, changePasswordSchema, credentialsSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from './validation.pipe';
@@ -53,10 +54,18 @@ export class SecurityAuthController {
     await this.service.changePassword(user, token, body);
   }
 
+  @Post('profile')
+  @HttpCode(200)
+  async profile(@Body() raw: unknown, @Headers('x-session-token') token?: string) {
+    const { value, error } = updateProfileSchema.validate(normalizeProfileInput(raw), { convert: false, stripUnknown: false });
+    if (error) throw new BadRequestException('שם לא תקין או שדות אסורים');
+    return this.service.updateProfile(token, value.name);
+  }
+
   @Get('me')
   async me(@Headers('x-session-token') token?: string) {
     const user = await this.service.validateToken(token);
     if (!user) throw new UnauthorizedException('נדרשת התחברות');
-    return { id: user.id, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword };
+    return { id: user.id, email: user.email, name: user.name ?? null, role: user.role, mustChangePassword: user.mustChangePassword };
   }
 }

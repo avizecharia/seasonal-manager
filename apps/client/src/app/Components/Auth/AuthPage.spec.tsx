@@ -166,7 +166,7 @@ describe('החלפת סיסמה', () => {
   it('שינוי סיסמה יזום מהכותרת זמין לכל משתמש', async () => {
     const calls = respond(200, { status: 204, body: {} });
     render(<MemoryRouter><App /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: 'שנה סיסמה' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'אזור אישי' }));
     fillChange('oldpass1', 'newpass99', 'newpass99');
     fireEvent.click(screen.getByRole('button', { name: 'שמור סיסמה' }));
     await waitFor(() => expect(calls.find((c) => c.url.endsWith('/auth/change-password'))?.body).toEqual({ currentPassword: 'oldpass1', newPassword: 'newpass99' }));

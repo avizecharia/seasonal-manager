@@ -208,7 +208,7 @@ export async function exchangeLegacySession(userId: number, legacyToken: string)
 
 /** Proxy for browser-facing auth calls (signup/login/logout/me) to the security service. */
 export async function proxyAuthCall(
-  path: 'signup' | 'login' | 'logout' | 'me' | 'change-password',
+  path: 'signup' | 'login' | 'logout' | 'me' | 'change-password' | 'profile',
   opts: { body?: unknown; token?: string } = {},
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const res = await securityFetch(`/api/auth/${path}`, { ...opts, method: path === 'me' ? 'GET' : 'POST' });

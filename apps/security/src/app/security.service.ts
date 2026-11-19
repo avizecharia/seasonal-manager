@@ -16,6 +16,7 @@ export interface IssuedSession {
 const toAuthUser = (user: SecurityUserEntity): AuthUser => ({
   id: user.id,
   email: user.email,
+  name: user.name ?? null,
   role: user.role,
   mustChangePassword: user.mustChangePassword,
 });
@@ -101,6 +102,21 @@ export class SecurityService {
         { userId: user.id, revokedAt: IsNull(), ...(keepToken ? { tokenHash: Not(hashToken(keepToken)) } : {}) },
         { revokedAt: Date.now() },
       );
+    });
+  }
+
+  async updateProfile(token: string | undefined, name: string): Promise<AuthUser> {
+    return this.withAuthWriteLock(async (m) => {
+      // Revalidate the session under the same auth lock used by logout/password changes.
+      if (!token || token.length > MAX_TOKEN_LENGTH) throw new UnauthorizedException('נדרשת התחברות');
+      const session = await m.getRepository(AuthSessionEntity).findOneBy({ tokenHash: hashToken(token) });
+      if (!session || session.revokedAt || session.expiresAt <= Date.now()) throw new UnauthorizedException('נדרשת התחברות');
+      const users = m.getRepository(SecurityUserEntity);
+      const user = await users.findOneBy({ id: session.userId });
+      if (!user) throw new UnauthorizedException('נדרשת התחברות');
+      if (user.mustChangePassword) throw new HttpException('יש לשנות סיסמה תחילה', 403);
+      await users.update({ id: user.id }, { name });
+      return toAuthUser({ ...user, name });
     });
   }
 

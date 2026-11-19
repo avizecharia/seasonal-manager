@@ -52,3 +52,12 @@ export const postLogout = async (): Promise<void> => {
     throw new ApiError(data.message ?? 'ההתנתקות נכשלה');
   }
 };
+
+export const postProfile = async (name: string): Promise<AuthUser> => {
+  const res = await fetch(`${AUTH_API}/profile`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-profile-request': '1' }, body: JSON.stringify({ name }) });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.message ?? 'לא ניתן לאשר את השמירה. רעננו את הפרטים לפני ניסיון נוסף');
+  }
+  return res.json();
+};

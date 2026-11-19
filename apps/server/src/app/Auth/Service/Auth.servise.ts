@@ -9,6 +9,7 @@ const WRONG = 'אימייל או סיסמה שגויים';
 const toAuthUser = (user: UserEntity): AuthUser => ({
   id: user.id,
   email: user.email,
+  name: user.name ?? null,
   role: user.role ?? 'user',
   mustChangePassword: user.mustChangePassword ?? false,
 });
@@ -61,6 +62,16 @@ export class AuthService {
     const user = await this.dal.findById(id);
     if (!user) throw new UnauthorizedException('נדרשת התחברות');
     return toAuthUser(user);
+  }
+
+  async updateProfile(id: number, name: string): Promise<AuthUser> {
+    return this.dal.withAuthWriteLock(async (users) => {
+      const user = await users.findOneBy({ id });
+      if (!user) throw new UnauthorizedException('נדרשת התחברות');
+      if (user.mustChangePassword) throw new HttpException('יש לשנות סיסמה תחילה', 403);
+      await users.update({ id }, { name });
+      return toAuthUser({ ...user, name });
+    });
   }
 
   async isAdmin(id: number): Promise<boolean> {

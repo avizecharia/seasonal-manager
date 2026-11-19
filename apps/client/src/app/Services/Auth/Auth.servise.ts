@@ -1,5 +1,5 @@
 import { ChangePasswordInput, Credentials } from '@seasonal-manager/shared-types';
-import { getMe, postChangePassword, postCreateUser, postLogin, postLogout } from './Auth.dal';
+import { getMe, postProfile, postChangePassword, postCreateUser, postLogin, postLogout } from './Auth.dal';
 
 export const fetchMe = () => getMe();
 
@@ -10,3 +10,5 @@ export const createUser = (credentials: Credentials) => postCreateUser(credentia
 export const changePassword = (input: ChangePasswordInput) => postChangePassword(input);
 
 export const logout = () => postLogout();
+
+export const saveProfile = (name: string) => postProfile(name);
