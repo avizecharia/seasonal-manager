@@ -195,3 +195,10 @@
 .assistant-panel .proposal-grid {grid-template-columns:minmax(0,1fr);gap:14px;}
 .assistant-panel .proposal-preview,.assistant-panel .proposal-conversation {padding:14px;}
 .assistant-panel .order-proposal h1 {font-size:25px;}
+
+/* Leave room for the hosting badge and phone safe area below the last control. */
+@media (max-width: 600px) {
+  .assistant-panel .order-proposal {
+    padding-bottom: max(72px, calc(env(safe-area-inset-bottom) + 60px));
+  }
+}
