@@ -211,3 +211,20 @@ describe("local-only customer proposal contract, deterministic fake interpretati
     expect(update(old, { name: "לקוח דמה אחר" }, "לקוח דמה אחר").state).toBe(old);
   });
 });
+
+describe('Hebrew lamed name literal evidence, deterministic candidates only',()=>{
+ it.each(['תשנה את השם ללקוח דמה קיים','ללקוח דמה קיים','השם הוא: ללקוח דמה קיים.'])('reaches duplicate preview for %s',text=>{
+  const r=update(named(),{name:'לקוח דמה קיים'},text);
+  expect(r.outcome).toBe('updated');expect(r.preview.issues).toEqual(['duplicate_name']);
+  expect(r.preview.question).toBe('כבר קיים לקוח בשם הזה. מה השם השונה של הלקוח החדש?');
+  expect(r.preview.saveAvailable).toBe(false);
+ });
+ it.each(['מללקוח דמה קיים','ללקוח דמה קיימים','ללקוח דמה קייםנוסף','הללקוח דמה קיים'])('rejects embedded-word candidate in %s',text=>{
+  const before=named(),r=update(before,{name:'לקוח דמה קיים'},text);expect(r.outcome).toBe('rejected');expect(r.state).toEqual(before);
+ });
+ it('permits a new Hebrew name with one prefix, but does not change phone/email boundaries',()=>{
+  expect(update(named(),{name:'יעקב דמה'},'תשנה ליעקב דמה').state.fields.name).toBe('יעקב דמה');
+  expect(update(named(),{email:'fake@example.invalid'},'לfake@example.invalid').outcome).toBe('rejected');
+  expect(update(named(),{phone:'050-0000000'},'ל050-0000000').outcome).toBe('rejected');
+ });
+});

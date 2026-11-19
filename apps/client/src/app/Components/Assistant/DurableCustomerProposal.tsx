@@ -1,3 +1,4 @@
+import {CustomerSavePanel} from './CustomerSavePanel';
 import {useEffect,useRef,useState} from 'react';
 import type {CustomerProposalMode,CustomerProposalTransport,CustomerProposalSnapshot} from '@seasonal-manager/shared-types';
 import {fetchCustomerProposal,sendCustomerProposal,AssistantApiError} from '../../Services/Assistant/Assistant.dal';
@@ -6,6 +7,7 @@ import {CustomerProposalChat} from './CustomerProposalChat';
 export function DurableCustomerProposal({id,enabled,mode,transport}:{id:number;enabled:boolean;mode?:CustomerProposalMode;transport?:CustomerProposalTransport}) {
   const [snapshot, setSnapshot] = useState<CustomerProposalSnapshot | null>(null),
     [error, setError] = useState("");
+  const [saveAvailable,setSaveAvailable]=useState(false), [saved,setSaved]=useState(false);
   const [serverDisabled, setServerDisabled] = useState(false);
   const generation = useRef(0);
   const attempt = useRef<{
@@ -16,7 +18,7 @@ export function DurableCustomerProposal({id,enabled,mode,transport}:{id:number;e
   useEffect(() => {
     let live = true;
     generation.current += 1;
-    setSnapshot(null);
+    setSnapshot(null);setSaveAvailable(false);setSaved(false);
     setError("");
     setServerDisabled(false);
     attempt.current = null;
@@ -34,8 +36,9 @@ export function DurableCustomerProposal({id,enabled,mode,transport}:{id:number;e
   }, [id]);
   if (error) return <p role="alert">{error}</p>;
   if (!snapshot) return <p>טוען הצעת לקוח...</p>;
-  return <CustomerProposalChat mode={mode} transport={transport} preview={snapshot.preview} messages={snapshot.messages.map(m=>({role:m.role,text:m.content}))}
-    enabled={enabled && !serverDisabled} onSend={async(text,revision)=>{
+  return <><CustomerSavePanel key={id} id={id} revision={snapshot.preview.revision} initial={snapshot.save} ready={snapshot.preview.readyForReview} enabled={enabled && !serverDisabled} onState={(available,saved)=>{setSaveAvailable(available);setSaved(saved);}} />
+  <CustomerProposalChat saveFlow={saveAvailable} savedCustomer={saved} mode={mode} transport={transport} preview={snapshot.preview} messages={snapshot.messages.map(m=>({role:m.role,text:m.content}))}
+    enabled={enabled && !serverDisabled && !saved} onSend={async(text,revision)=>{
       if (!enabled || serverDisabled) throw Error('disabled');
       const token=generation.current;
       const a=attempt.current?.text===text && attempt.current.revision===revision ? attempt.current : {text,revision,key:newClientMessageId()};
@@ -52,5 +55,5 @@ export function DurableCustomerProposal({id,enabled,mode,transport}:{id:number;e
         }
         throw e;
       }
-    }} />;
+    }} /></>;
 }

@@ -101,13 +101,17 @@ export function customerProposalPreview(
 }
 // Literal mention guard only, not a language interpreter. Do not invent values
 // supplied by a fake or future untrusted interpreter. Fail closed on paraphrase.
-const literalMention = (text: string, value: string) => {
+const literalMention = (text: string, value: string, field: keyof Fields) => {
   const source = canonical(text), target = canonical(value);
   let at = source.indexOf(target);
   while (at !== -1) {
     const before = at === 0 ? "" : source[at - 1];
     const after = source[at + target.length] ?? "";
-    if ((!before || !/[\p{L}\p{N}]/u.test(before)) &&
+    // One explicit Hebrew lamed prefix on a name is grammatical evidence,
+    // not an arbitrary substring/stem match. Phone/email retain exact boundaries.
+    const lamedName = field === 'name' && /^[\u0590-\u05ff]/u.test(target) && before === 'ל' &&
+      (at === 1 || !/[\p{L}\p{N}]/u.test(source[at - 2]));
+    if ((!before || !/[\p{L}\p{N}]/u.test(before) || lamedName) &&
         (!after || !/[\p{L}\p{N}]/u.test(after))) return true;
     at = source.indexOf(target, at + 1);
   }
@@ -155,7 +159,7 @@ export function applyCustomerProposalInterpretation(
   for (const key of Object.keys(intent.fields) as (keyof Fields)[]) {
     const value = intent.fields[key];
     if (value === null && key !== "name" && clearMention(text, key)) delete fields[key];
-    else if (typeof value === "string" && literalMention(text, value)) fields[key] = clean(value);
+    else if (typeof value === "string" && literalMention(text, value, key)) fields[key] = clean(value);
     else return result("rejected", "הפרטים לא היו ברורים. ההצעה הקודמת נשארה ללא שינוי.");
   }
   if (!valid(fieldsSchema, fields)) return result("rejected", "אחד הפרטים אינו תקין. ההצעה לא שונתה.");

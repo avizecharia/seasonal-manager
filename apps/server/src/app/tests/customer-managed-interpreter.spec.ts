@@ -39,6 +39,10 @@ function setup(e = env(), fixtureOver: object = {}) {
   return { ledger, fixtures, doFetch, interp, input };
 }
 describe("managed customer interpreter gate (mock fetch only)", () => {
+  it.each(['ASSISTANT_CUSTOMER_SAVE_ENABLED','ASSISTANT_CUSTOMER_SAVE_LOCAL'])('refuses reciprocal save flag %s without any fetch',async flag=>{
+    const s=setup(env({[flag]:'1'}));expect(s.interp.enabled(ctx)).toBe(false);
+    await expect(s.interp.interpret(s.input)).rejects.toThrow('interpretation_disabled');expect(s.doFetch).not.toHaveBeenCalled();expect(s.ledger.reserve).not.toHaveBeenCalled();
+  });
   it("is off with an empty environment and never fetches or reserves", async () => {
     const s = setup({} as NodeJS.ProcessEnv);
     expect(s.interp.enabled(ctx)).toBe(false);

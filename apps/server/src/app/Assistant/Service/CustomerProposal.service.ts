@@ -1,3 +1,4 @@
+import { CustomerSaveScope } from './CustomerSave.scope';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { DataSource, EntityManager } from "typeorm";
@@ -85,7 +86,12 @@ export class CustomerProposalService {
   }
   private async snapshot(m: EntityManager, state: CustomerProposal, ctx: { ownerId: number; conversationId: number; draftId: string }, catalog: Parameters<typeof customerProposalPreview>[2]): Promise<CustomerProposalSnapshot> {
     const messages = await m.find(AssistantMessageEntity, { where: { userId: ctx.ownerId, conversationId: ctx.conversationId }, order: { id: 'ASC' }, take: 161 });
-    return { preview: customerProposalPreview(state, ctx, catalog), messages: messages.map(toMessage) };
+    const [receipt]=await m.query('SELECT result FROM assistant_customer_receipt WHERE owner=$1 AND conversation=$2',[ctx.ownerId,ctx.conversationId]);
+    const [row]=await m.query('SELECT fixture FROM assistant_customer_proposal WHERE "userId"=$1 AND "conversationId"=$2',[ctx.ownerId,ctx.conversationId]);
+    const scope=await new CustomerSaveScope().inspect(m,row.fixture);
+    const save={...scope,receipt:receipt?.result};
+    const preview=customerProposalPreview(state,ctx,catalog);
+    return {preview:{...preview,saved:!!receipt,saveAvailable:!receipt&&scope.available,readyForReview:!receipt&&preview.readyForReview},save,messages:messages.map(toMessage)};
   }
   async read(id: number) {
     return this.ds.transaction(async (m) => {
@@ -98,6 +104,8 @@ export class CustomerProposalService {
     return this.ds.transaction(async (m) => {
       const { state, ctx, f } = await this.owned(m, id);
       await this.scope(m, true, f.id);
+      if ((await m.query('SELECT 1 FROM assistant_customer_receipt WHERE owner=$1 AND conversation=$2', [ctx.ownerId, id])).length)
+        throw new ConflictException('customer_already_saved');
       const [turn] = await m.query('SELECT content FROM assistant_customer_proposal_turn WHERE owner=$1 AND conversation=$2 AND key=$3', [ctx.ownerId, id, input.clientMessageId]);
       if (turn) {
         if (turn.content !== input.content) throw new ConflictException('customer_turn_key_conflict');

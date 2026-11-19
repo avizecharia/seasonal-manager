@@ -8,3 +8,6 @@
 .assistant-panel .customer-local .proposal-grid,
 .assistant-panel .customer-local dl,
 .assistant-panel .customer-local dl > div {min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;}
+
+.customer-save-panel{margin:12px;padding:16px;border:2px solid #226f4d;border-radius:8px;background:#f3faf5;overflow-wrap:anywhere}.customer-save-panel button{margin:6px;padding:10px}.customer-save-panel dl{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px}.customer-save-panel dd{margin:0}.customer-save-panel p{line-height:1.6}
+.customer-save-panel button{background:#226f4d;border:1px solid #226f4d;color:#fff;border-radius:6px;cursor:pointer}.customer-save-panel button:disabled{opacity:.6;cursor:default}.customer-save-panel button+button{background:#fff;color:#226f4d}

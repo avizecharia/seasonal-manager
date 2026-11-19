@@ -1,7 +1,7 @@
 import { LINE_AMOUNT_SQL } from '../../../Shared/Helpers/SaleSql.helpers';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Not, Repository } from 'typeorm';
+import { EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { CreateCustomerInput, DeletePreview, DeleteResult } from '@seasonal-manager/shared-types';
 import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../../entities/entities';
 import { CustomerTotals } from '../Helpers/Customer.helpers';
@@ -41,7 +41,15 @@ export class CustomerDal {
   }
 
   update(id: number, record: Partial<CustomerEntity>) {
-    return this.customers.update({ id, userId: currentUserId() }, record);
+    if (record.name === undefined) return this.customers.update({ id, userId: currentUserId() }, record);
+    return this.customers.manager.transaction(async m => {
+      const userId = currentUserId();
+      await m.query("SET LOCAL lock_timeout='5s'");
+      await m.query('SELECT pg_advisory_xact_lock($1,-2147483647)', [userId]);
+      const duplicate = await m.findOneBy(CustomerEntity, { userId, name: record.name, archivedAt: IsNull() });
+      if (duplicate && duplicate.id !== id) throw new BadRequestException('לקוח בשם זה כבר קיים');
+      return m.update(CustomerEntity, { id, userId }, record);
+    });
   }
 
   restore(id: number) {
@@ -89,7 +97,16 @@ export class CustomerDal {
   }
 
   create(input: CreateCustomerInput) {
-    return this.customers.save(this.customers.create({ userId: currentUserId(), name: input.name, phone: input.phone ?? null, email: input.email ?? null, type: input.type ?? null }));
+    return this.customers.manager.transaction(m => CustomerDal.createInTransaction(m, input));
+  }
+
+  static async createInTransaction(m: EntityManager, input: CreateCustomerInput) {
+    const userId = currentUserId();
+    await m.query("SET LOCAL lock_timeout='5s'");
+    await m.query('SELECT pg_advisory_xact_lock($1,-2147483647)', [userId]);
+    if (await m.exists(CustomerEntity, { where: { userId, name: input.name, archivedAt: IsNull() } }))
+      throw new BadRequestException('לקוח בשם זה כבר קיים');
+    return m.save(CustomerEntity, m.create(CustomerEntity, { userId, name: input.name, phone: input.phone ?? null, email: input.email ?? null, type: input.type ?? null }));
   }
 
   async salesTotals(): Promise<CustomerTotals[]> {
