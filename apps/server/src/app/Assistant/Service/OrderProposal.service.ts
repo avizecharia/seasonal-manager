@@ -7,6 +7,11 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { DataSource, EntityManager } from "typeorm";
+import {
+  PROPOSAL_INTERPRETER,
+  ProposalInterpreter,
+  applyProposalInterpretation,
+} from "../Helpers/Assistant.proposal-interpretation";
 import { proposalScopeLock } from "./Proposal.lock";
 import { randomUUID } from "crypto";
 import {
@@ -33,6 +38,7 @@ import {
   PROPOSAL_INTRO,
 } from "../Helpers/Assistant.proposal-fixture";
 
+const INTERPRET_TIMEOUT_MS = 9_500;
 /** Optional source is supplied only by a guarded local disposable composition.
  * Default application behavior remains the fictional, non-writing catalog. */
 export const LOCAL_PROPOSAL_CATALOG = Symbol("LOCAL_PROPOSAL_CATALOG");
@@ -54,6 +60,9 @@ export class OrderProposalService {
     @Optional()
     @Inject(LOCAL_PROPOSAL_CATALOG)
     private readonly localCatalog?: LocalProposalCatalogSource,
+    @Optional()
+    @Inject(PROPOSAL_INTERPRETER)
+    private readonly interpreter?: ProposalInterpreter,
   ) {}
   private catalog(owner: number) {
     this.localCatalog?.assertDisposable(this.ds);
@@ -212,13 +221,48 @@ export class OrderProposalService {
         throw new ConflictException(
           "ההצעה הגיעה למגבלת ההודעות. פתח הצעה חדשה.",
         );
-      const result = applyProposalMessage(
-        state,
-        input.content,
-        input.expectedRevision,
-        ctx,
-        await this.catalog(userId),
-      );
+      const catalog = await this.catalog(userId);
+      let result;
+      if (this.interpreter?.enabled(ctx)) {
+        let candidate: unknown;
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        try {
+          candidate = await Promise.race([
+            this.interpreter.interpret({
+              text: input.content,
+              context: { ...ctx },
+              state: structuredClone(state),
+              catalog: structuredClone(catalog),
+            }),
+            new Promise<never>((_, reject) => {
+              timeout = setTimeout(
+                () => reject(new Error("interpretation_timeout")),
+                INTERPRET_TIMEOUT_MS,
+              );
+            }),
+          ]);
+          if (!this.interpreter.enabled(ctx)) candidate = null;
+        } catch {
+          candidate = null;
+        } finally {
+          if (timeout) clearTimeout(timeout);
+        }
+        result = applyProposalInterpretation(
+          state,
+          candidate,
+          ctx,
+          catalog,
+          input.content,
+        );
+      } else {
+        result = applyProposalMessage(
+          state,
+          input.content,
+          input.expectedRevision,
+          ctx,
+          catalog,
+        );
+      }
       const now = Date.now();
       for (const [role, content] of [
         ["user", input.content],
@@ -254,4 +298,4 @@ export class OrderProposalService {
       return response;
     });
   }
-}
+        }

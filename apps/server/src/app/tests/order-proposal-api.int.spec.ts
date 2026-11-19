@@ -144,6 +144,82 @@ const url = process.env["DATABASE_URL"];
       ).toBe(true);
       expect(await business()).toEqual(before);
     });
+    it("offline interpreter persists reviewed chat edits and replays without business writes", async () => {
+      const before = await business();
+      const interpreter = {
+        enabled: () => true,
+        interpret: jest
+          .fn()
+          .mockResolvedValueOnce({
+            changes: [
+              { kind: "season", name: "עונת דמה 2026" },
+              { kind: "customer", name: "לקוח דמה" },
+              { kind: "add", product: "ענב דמה", cartons: 2 },
+            ],
+          })
+          .mockResolvedValueOnce({
+            changes: [{ kind: "update", product: "ענב דמה", cartons: 3 }],
+          }),
+      };
+      const service = new OrderProposalService(ds, undefined, interpreter);
+      const c = await create(),
+        id = c.body.id,
+        key = randomUUID();
+      const input = {
+        content: "תכין ללקוח דמה בעונת דמה 2026 שני קרטונים של ענב דמה",
+        clientMessageId: key,
+        expectedRevision: 0,
+      };
+      const first = await runAsUser(2, () => service.send(id, input));
+      expect(first.preview.total).toBe(180);
+      expect(first.preview.revision).toBe(1);
+      expect(
+        (await runAsUser(2, () => service.send(id, input))).preview,
+      ).toEqual(first.preview);
+      expect(interpreter.interpret).toHaveBeenCalledTimes(1);
+      const corrected = await runAsUser(2, () =>
+        service.send(id, {
+          content: "בעצם שלושה קרטונים",
+          clientMessageId: randomUUID(),
+          expectedRevision: 1,
+        }),
+      );
+      expect(corrected.preview.total).toBe(270);
+      expect(corrected.preview.revision).toBe(2);
+      const reloaded = await req(`/assistant/proposals/${id}`);
+      expect(reloaded.body.preview).toEqual(corrected.preview);
+      expect(reloaded.body.messages).toHaveLength(5);
+      expect(await business()).toEqual(before);
+    });
+    it("offline interpreter result cannot escape final gate rollback", async () => {
+      const c = await create(),
+        before = await business();
+      const interpreter = {
+        enabled: () => true,
+        interpret: jest
+          .fn()
+          .mockResolvedValue({
+            changes: [{ kind: "season", name: "עונת דמה 2026" }],
+          }),
+      };
+      const service = new OrderProposalService(ds, undefined, interpreter);
+      let gates = 0;
+      jest.spyOn(service, "enabled").mockImplementation(() => ++gates === 1);
+      await expect(
+        runAsUser(2, () =>
+          service.send(c.body.id, {
+            content: "בעונת דמה 2026",
+            clientMessageId: randomUUID(),
+            expectedRevision: 0,
+          }),
+        ),
+      ).rejects.toThrow();
+      expect(interpreter.interpret).toHaveBeenCalledTimes(1);
+      const reloaded = await req(`/assistant/proposals/${c.body.id}`);
+      expect(reloaded.body.preview.revision).toBe(0);
+      expect(reloaded.body.messages).toHaveLength(1);
+      expect(await business()).toEqual(before);
+    });
     async function business() {
       return ds.query(
         `SELECT (SELECT count(*) FROM sale) AS sales,(SELECT count(*) FROM box) AS boxes,(SELECT count(*) FROM payment) AS payments,(SELECT count(*) FROM assistant_token_ledger) AS ledger`,
