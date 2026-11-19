@@ -32,6 +32,11 @@ export class CustomerProposalFixture {
     const catalog: CustomerProposalCatalogRow[] = rows.map(({ ownerId, name, archived }) => ({ ownerId, name, archived }));
     return { id: row.id as string, owner, enabled: row.enabled as boolean, catalog };
   }
+  /** Real-data guard: the owner may hold no customer outside the fixture binding. */
+  async assertExclusive(f: { owner: number; catalog: unknown[] }, m: EntityManager = this.ds.manager) {
+    const [{ n }] = await m.query('SELECT count(*)::int AS n FROM customer WHERE "userId"=$1', [f.owner]);
+    if (Number(n) !== f.catalog.length) throw new ServiceUnavailableException("customer_fixture_not_exclusive");
+  }
   active(row: { enabled: boolean }) {
     const since = Number(process.env["ASSISTANT_CUSTOMER_SINCE"]), until = Number(process.env["ASSISTANT_CUSTOMER_UNTIL"]), now = Date.now();
     return this.environment() && row.enabled && process.env["ASSISTANT_CUSTOMER_ENABLED"] === '1' &&

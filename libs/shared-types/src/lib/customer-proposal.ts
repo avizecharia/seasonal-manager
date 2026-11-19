@@ -28,4 +28,8 @@ export interface CustomerProposalSnapshot {
   preview: CustomerProposalPreview;
   messages: AssistantMessage[];
 }
-export interface CustomerProposalStatus { enabled: boolean; available: boolean; mode: "fake_fixed_syntax_no_save"; }
+/** fake_fixed_syntax_no_save: fixed lines, no model. free_language_dev_fake_no_save: an external language model reads the message (dev, fake data, no save). */
+export type CustomerProposalMode = "fake_fixed_syntax_no_save" | "free_language_dev_fake_no_save";
+/** none: no interpreter. local_mock: interpreter active with NO external call (test/mock). external_live: the managed transport sends the message to the external model. */
+export type CustomerProposalTransport = "none" | "local_mock" | "external_live";
+export interface CustomerProposalStatus { enabled: boolean; available: boolean; mode: CustomerProposalMode; transport?: CustomerProposalTransport; }

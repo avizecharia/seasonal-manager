@@ -88,6 +88,8 @@ export class GroqProposalTransport implements ProposalInterpretTransport {
     private readonly key: () => string,
     private readonly doFetch: ProposalFetch = fetch,
     private readonly allowed: () => boolean = () => false,
+    /** Strict decoder for the caller's candidate shape. Defaults to the order decoder, so order behavior is unchanged. */
+    private readonly decode: (raw: unknown) => unknown | null = parseProposalInterpretation,
   ) {}
   async call(
     body: ProposalInterpretRequest,
@@ -173,7 +175,7 @@ export class GroqProposalTransport implements ProposalInterpretTransport {
     } catch {
       throw new ProposalTransportError("invalid_candidate_json");
     }
-    const parsed = parseProposalInterpretation(raw);
+    const parsed = this.decode(raw);
     if (!parsed) throw new ProposalTransportError("invalid_candidate");
     return parsed;
   }
