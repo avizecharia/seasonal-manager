@@ -382,3 +382,39 @@ describe("proposal entry in actual launcher", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 });
+
+it("keeps an already-open pre-window proposal disabled until normal close/reopen refreshes status", async () => {
+  enabled = false;
+  proposalEnabled = false;
+  conversations = [
+    {
+      id: 21,
+      title: "הצעת הזמנה מדומה",
+      kind: "order_proposal",
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  ];
+  await open();
+  const statusCalls = () =>
+    calls.filter((c) => c.url === "/proposals/status").length;
+  expect(statusCalls()).toBe(1);
+  proposalEnabled = true;
+  fireEvent.click(await screen.findByText("הצעת הזמנה מדומה"));
+  await screen.findByText("הודעת דמה שמורה");
+  expect(
+    (screen.getByLabelText("מה להוסיף או לתקן?") as HTMLTextAreaElement)
+      .disabled,
+  ).toBe(true);
+  expect(statusCalls()).toBe(1);
+  fireEvent.click(screen.getByLabelText("סגור את העוזר"));
+  fireEvent.click(screen.getByLabelText("פתח את העוזר"));
+  await waitFor(() => expect(statusCalls()).toBe(2));
+  await waitFor(() =>
+    expect(
+      (screen.getByLabelText("מה להוסיף או לתקן?") as HTMLTextAreaElement)
+        .disabled,
+    ).toBe(false),
+  );
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+});

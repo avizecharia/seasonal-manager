@@ -156,3 +156,33 @@ describe("OrderProposalChat, presentation only", () => {
     f.mockRestore();
   });
 });
+
+it("describes experimental fake-only interpretation without claiming general language support or enabling an OFF view", () => {
+  render(
+    <OrderProposalChat
+      preview={preview}
+      messages={[]}
+      onSend={vi.fn()}
+      enabled={false}
+    />,
+  );
+  expect(
+    screen.getByText(/פענוח ניסיוני של בקשות להצעה/).textContent,
+  ).toContain("התמיכה בניסוחים עדיין מוגבלת");
+  expect(
+    screen.getByText(/פענוח ניסיוני של בקשות להצעה/).textContent,
+  ).toContain("בנתוני דמה בלבד");
+  expect(screen.queryByText(/זו אינה בדיקת הבנת שפה חופשית/)).toBeNull();
+  expect(
+    screen
+      .getAllByRole("status")
+      .some((x) => x.textContent?.includes("לא נשמרה כהזמנה")),
+  ).toBe(true);
+  expect(
+    screen.getByText("מסלול הצעת הדמה כבוי. אפשר לקרוא, אך לא לשלוח תיקונים."),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: "שלח לתצוגה" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});
