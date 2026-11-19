@@ -51,7 +51,7 @@ const url = process.env["DATABASE_URL"];
       Object.assign(process.env, {
         DB_SCHEMA: schema,
         AUTH_SECRET: "proposal-local-auth-fixture-1234567890",
-        CONTEXT: "production",
+        ASSISTANT_PROPOSAL_DEPLOY_CONTEXT: "production",
         SITE_NAME: "seasonal-manager-dev",
         ASSISTANT_ENGINE_ENABLED: "0",
         ASSISTANT_PROPOSAL_ENABLED: "1",
@@ -325,7 +325,7 @@ const url = process.env["DATABASE_URL"];
       const service = app.get(OrderProposalService);
       for (const [key, value] of Object.entries({
         SITE_NAME: "seasonal-manager",
-        CONTEXT: "deploy-preview",
+        ASSISTANT_PROPOSAL_DEPLOY_CONTEXT: "deploy-preview",
         ASSISTANT_PROPOSAL_ENABLED: "0",
         ASSISTANT_PROPOSAL_USER_ID: "3",
         ASSISTANT_PROPOSAL_SINCE: "NaN",
@@ -338,6 +338,19 @@ const url = process.env["DATABASE_URL"];
         } finally {
           process.env[key] = old;
         }
+      }
+    });
+    it("uses explicit runtime marker, never assumes build-only CONTEXT reaches a function", () => {
+      const service = app.get(OrderProposalService),
+        old = process.env["CONTEXT"];
+      delete process.env["CONTEXT"];
+      try {
+        expect(runAsUser(2, () => service.enabled())).toBe(true);
+        delete process.env["ASSISTANT_PROPOSAL_DEPLOY_CONTEXT"];
+        expect(runAsUser(2, () => service.enabled())).toBe(false);
+      } finally {
+        process.env["CONTEXT"] = old;
+        process.env["ASSISTANT_PROPOSAL_DEPLOY_CONTEXT"] = "production";
       }
     });
     it("refuses a destructive schema downgrade while proposal conversations remain", async () => {

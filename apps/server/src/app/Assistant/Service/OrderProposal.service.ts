@@ -32,14 +32,15 @@ import {
 @Injectable()
 export class OrderProposalService {
   constructor(private readonly ds: DataSource) {}
-  /** Independent of the provider switch. Production and real accounts fail closed. Max 20 minute dev window. */
+  /** Netlify CONTEXT is build-only. The explicit marker is set in Production context only.
+   * Independent of the provider switch. Production and real accounts fail closed. Max 20 minute dev window. */
   enabled() {
     const e = process.env,
       now = Date.now(),
       since = Number(e["ASSISTANT_PROPOSAL_SINCE"]),
       until = Number(e["ASSISTANT_PROPOSAL_UNTIL"]);
     return (
-      e["CONTEXT"] === "production" &&
+      e["ASSISTANT_PROPOSAL_DEPLOY_CONTEXT"] === "production" &&
       e["SITE_NAME"] === "seasonal-manager-dev" &&
       e["ASSISTANT_PROPOSAL_ENABLED"] === "1" &&
       Number(e["ASSISTANT_PROPOSAL_USER_ID"]) === currentUserId() &&
