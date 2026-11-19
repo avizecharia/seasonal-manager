@@ -254,4 +254,4 @@ export class OrderProposalService {
       return response;
     });
   }
-      }
+}
