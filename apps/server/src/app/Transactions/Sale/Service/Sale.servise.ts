@@ -136,4 +136,4 @@ export class SaleService {
     const inserted = await tx.saveSales(records);
     return { result: toCreatedSale(input, boxesById), transactionId: records[0]?.transactionId, saleIds: inserted.identifiers.map(row => row['id'] as number) };
   }
-                                                                                                                                                                                              }
+}
