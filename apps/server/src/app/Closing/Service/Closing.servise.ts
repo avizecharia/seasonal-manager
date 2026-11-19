@@ -53,7 +53,7 @@ export class ClosingService {
       ...nextSeasonDates(season),
       active: false,
     };
-    const saved = await this.dal.apply({ keepIds, spoilIds, discardIds, nextSeason: keepIds.length ? next ?? newSeason : null });
+    const saved = await this.dal.apply({ seasonId, keepIds, spoilIds, discardIds, nextSeason: keepIds.length ? next ?? newSeason : null });
     return {
       kept: keepIds.length,
       spoiled: spoilIds.length,
@@ -62,4 +62,4 @@ export class ClosingService {
       nextSeasonName: saved?.name,
     };
   }
-}
+      }
