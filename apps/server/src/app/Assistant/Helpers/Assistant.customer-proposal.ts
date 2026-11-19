@@ -51,11 +51,12 @@ const catalogSchema = Joi.array().max(1000).items(Joi.object({
   name: createCustomerSchema.extract("name"),
   archived: Joi.boolean().required(),
 }).unknown(false)).required();
-const interpretationSchema = Joi.alternatives().try(
+/** Strict decoder for any untrusted interpreter output. Exported so the model path and the reducer share one schema. */
+export const customerInterpretationSchema = Joi.alternatives().try(
   Joi.object({ kind: Joi.valid("update").required(), fields: patchSchema }).unknown(false),
   Joi.object({ kind: Joi.valid("clarify", "cancel").required() }).unknown(false),
 ).required();
-const valid = (schema: Joi.Schema, value: unknown) =>
+export const valid = (schema: Joi.Schema, value: unknown) =>
   !schema.validate(value, { convert: false, abortEarly: false }).error;
 
 /** Scope checks reject mismatched local snapshots. They do not authenticate a
@@ -134,7 +135,7 @@ export function applyCustomerProposalInterpretation(
   if (typeof text !== "string" || !text.trim() || text.length > 2000 ||
       /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(text) ||
       expectedRevision !== state.revision || !Number.isSafeInteger(expectedRevision) ||
-      !valid(interpretationSchema, raw))
+      !valid(customerInterpretationSchema, raw))
     return result("rejected", "לא שיניתי את ההצעה. צריך לבדוק את הפרטים ואת הגרסה.");
   if (state.cancelled || state.revision >= 9999)
     return result("rejected", "ההצעה סגורה לעריכה. לא נשמר לקוח.");

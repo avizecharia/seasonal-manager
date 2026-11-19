@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
-import type {CustomerProposalSnapshot} from '@seasonal-manager/shared-types';
+import type {CustomerProposalMode,CustomerProposalTransport,CustomerProposalSnapshot} from '@seasonal-manager/shared-types';
 import {fetchCustomerProposal,sendCustomerProposal,AssistantApiError} from '../../Services/Assistant/Assistant.dal';
 import {newClientMessageId} from '../../Helpers/Assistant/Assistant.helpers';
 import {CustomerProposalChat} from './CustomerProposalChat';
-export function DurableCustomerProposal({id,enabled}:{id:number;enabled:boolean}) {
+export function DurableCustomerProposal({id,enabled,mode,transport}:{id:number;enabled:boolean;mode?:CustomerProposalMode;transport?:CustomerProposalTransport}) {
   const [snapshot, setSnapshot] = useState<CustomerProposalSnapshot | null>(null),
     [error, setError] = useState("");
   const [serverDisabled, setServerDisabled] = useState(false);
@@ -34,7 +34,7 @@ export function DurableCustomerProposal({id,enabled}:{id:number;enabled:boolean}
   }, [id]);
   if (error) return <p role="alert">{error}</p>;
   if (!snapshot) return <p>טוען הצעת לקוח...</p>;
-  return <CustomerProposalChat preview={snapshot.preview} messages={snapshot.messages.map(m=>({role:m.role,text:m.content}))}
+  return <CustomerProposalChat mode={mode} transport={transport} preview={snapshot.preview} messages={snapshot.messages.map(m=>({role:m.role,text:m.content}))}
     enabled={enabled && !serverDisabled} onSend={async(text,revision)=>{
       if (!enabled || serverDisabled) throw Error('disabled');
       const token=generation.current;

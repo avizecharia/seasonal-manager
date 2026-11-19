@@ -72,6 +72,8 @@ export function AssistantLauncher({
     [openSaved, saveEnabled],
   );
   const [customerEnabled,setCustomerEnabled]=useState(false);
+  const [customerTransport,setCustomerTransport]=useState<'none'|'local_mock'|'external_live'>('none');
+  const [customerMode,setCustomerMode]=useState<'fake_fixed_syntax_no_save'|'free_language_dev_fake_no_save'>('fake_fixed_syntax_no_save');
   const [customerId,setCustomerId]=useState<number|null>(null);
   const [customerCreating,setCustomerCreating]=useState(false);
   const customerLock=useRef(false);
@@ -101,7 +103,7 @@ export function AssistantLauncher({
         .catch(() => setProposalEnabled(false));
   }, [open]);
   useEffect(()=>{
-    if(open)customerProposalStatus().then(s=>setCustomerEnabled(s.available&&s.enabled&&s.mode==='fake_fixed_syntax_no_save')).catch(()=>setCustomerEnabled(false));
+    if(open)customerProposalStatus().then(s=>{const known=s.mode==='fake_fixed_syntax_no_save'||s.mode==='free_language_dev_fake_no_save';setCustomerEnabled(s.available&&s.enabled&&known);setCustomerTransport(s.transport==='external_live'||s.transport==='local_mock'?s.transport:'none');setCustomerMode(s.mode==='free_language_dev_fake_no_save'?'free_language_dev_fake_no_save':'fake_fixed_syntax_no_save');}).catch(()=>{setCustomerEnabled(false);setCustomerMode('fake_fixed_syntax_no_save');setCustomerTransport('none');});
   },[open]);
   const startCustomer=async()=>{
     if(customerLock.current)return;
@@ -236,7 +238,7 @@ export function AssistantLauncher({
             <>
               {proposalError && <p role="alert">{proposalError}</p>}
               {customerId !== null ? (
-                <div className="assistant-body"><DurableCustomerProposal key={customerId} id={customerId} enabled={customerEnabled}/></div>
+                <div className="assistant-body"><DurableCustomerProposal key={customerId} id={customerId} enabled={customerEnabled} mode={customerMode} transport={customerTransport}/></div>
               ) : proposalId !== null ? (
                 <div className="assistant-body">
                   <DurableOrderProposal
