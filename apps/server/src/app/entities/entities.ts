@@ -1,3 +1,4 @@
+import {PROPOSAL_CONFIRMATION_ENTITIES} from '../Assistant/ProposalConfirmation.entities';
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
 import { ASSISTANT_ENTITIES } from '../Assistant/Assistant.entities';
 import { BoxClosure, Grade, GoodsType, Moisture, CustomerType, PaymentDirection, PaymentMethod, PurchaseStatus, PurchaseLineStatus, SaleMode, SaleRow, Species, UserRole } from '@seasonal-manager/shared-types';
@@ -228,5 +229,5 @@ export const ALL_ENTITIES = [
   ProductCategoryEntity, SeasonEntity, SupplierEntity, ProductEntity, PurchaseEntity, PurchaseLineEntity, GoodsReceiptEntity,
   BoxEntity, CustomerEntity, SaleEntity, CancelledOrderEntity, PaymentEntity, ExpenseEntity,
   ...ASSISTANT_ENTITIES,
+  ...PROPOSAL_CONFIRMATION_ENTITIES,
 ];
-
