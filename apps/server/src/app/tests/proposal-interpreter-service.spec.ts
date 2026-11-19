@@ -1,3 +1,4 @@
+import { ProposalDiagnosticError } from "../Assistant/Helpers/Assistant.proposal-diagnostics";
 import { DataSource } from "typeorm";
 import { OrderProposalService } from "../Assistant/Service/OrderProposal.service";
 import { ProposalInterpreter } from "../Assistant/Helpers/Assistant.proposal-interpretation";
@@ -36,6 +37,44 @@ function setup(interpreter?: ProposalInterpreter) {
   return { m, service, state, send };
 }
 describe("proposal send seam with offline interpreters", () => {
+  it.each([
+    [
+      new ProposalDiagnosticError("provider_failed", 400),
+      {
+        event: "proposal_interpretation_failed",
+        code: "provider_failed",
+        httpStatus: 400,
+      },
+    ],
+    [
+      new Error("FICTIONAL-PRIVATE-KEY-OR-RESPONSE"),
+      { event: "proposal_interpretation_failed", code: "unexpected" },
+    ],
+  ])(
+    "logs only safe diagnostic metadata while preserving the same no-op failure reply",
+    async (error, expected) => {
+      const s = setup({
+        enabled: () => true,
+        interpret: jest.fn().mockRejectedValue(error),
+      });
+      const log = jest
+        .spyOn((s.service as any).diagnostics, "warn")
+        .mockImplementation(() => {});
+      const r = (await s.send("הוסף 2 קרטונים של ענב דמה")) as any;
+      expect(r.lines).toEqual([]);
+      expect(r.seasonId).toBeNull();
+      expect(log.mock.calls).toEqual([[expected]]);
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(
+        /FICTIONAL|stack|content|owner|conversation|credential/,
+      );
+      expect(
+        s.m.save.mock.calls.some((call) =>
+          JSON.stringify(call).includes("FICTIONAL-PRIVATE"),
+        ),
+      ).toBe(false);
+      log.mockRestore();
+    },
+  );
   it("preserves the original parser by default", async () => {
     const s = setup();
     const r = (await s.send("עונה עונת דמה 2026")) as any;
