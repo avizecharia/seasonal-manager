@@ -52,6 +52,7 @@ export class AssistantService {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
     }
     const conversation = await this.ownConversation(conversationId);
+    if (conversation.kind === 'order_proposal') throw new NotFoundException(NOT_FOUND);
     const ctx = { userId, conversationCreatedAt: conversation.createdAt, currentSeasonId };
     if (!this.engine.isEnabled(ctx)) {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });

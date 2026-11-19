@@ -3,3 +3,5 @@ export * from './lib/schemas';
 
 export * from './lib/grouping';
 export * from './lib/assistant';
+
+export * from './lib/order-proposal';

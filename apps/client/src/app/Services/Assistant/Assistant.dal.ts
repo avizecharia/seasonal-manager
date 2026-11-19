@@ -26,3 +26,8 @@ export const fetchMessages = (id: number) => request<AssistantMessage[]>(`/conve
 export const sendMessage = (id: number, clientMessageId: string, content: string, currentSeasonId?: number) => request<AssistantTurn>(`/conversations/${id}/messages`, json('POST', { clientMessageId, content, ...(currentSeasonId === undefined ? {} : { currentSeasonId }) }));
 export const renameConversation = (id: number, title: string) => request<void>(`/conversations/${id}`, json('PATCH', { title }));
 export const deleteConversation = (id: number) => request<void>(`/conversations/${id}`, { method: 'DELETE' });
+
+export const fetchProposalStatus = () => request<{enabled:boolean}>('/proposals/status');
+export const createProposal = () => request<AssistantConversation>('/proposals',json('POST',{}));
+export const fetchProposal = (id:number) => request<import('@seasonal-manager/shared-types').ProposalSnapshot>(`/proposals/${id}`);
+export const sendProposal = (id:number,content:string,clientMessageId:string,expectedRevision:number) => request<import('@seasonal-manager/shared-types').ProposalSnapshot>(`/proposals/${id}/messages`,json('POST',{content,clientMessageId,expectedRevision}));

@@ -8,6 +8,7 @@ export interface AssistantStatus {
 }
 
 export interface AssistantConversation {
+  kind?: 'assistant' | 'order_proposal';
   id: number;
   title: string;
   /** Epoch milliseconds. */

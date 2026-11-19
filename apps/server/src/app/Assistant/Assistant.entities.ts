@@ -9,6 +9,7 @@ const ms: ValueTransformer = {
 @Entity('assistant_conversation')
 export class AssistantConversationEntity {
   @PrimaryGeneratedColumn() id!: number;
+  @Column({ type: 'varchar', length: 24, default: 'assistant' }) kind!: 'assistant' | 'order_proposal';
   @Column() userId!: number;
   @Column({ type: 'varchar', length: 80, default: '' }) title!: string;
   @Column({ type: 'bigint', transformer: ms }) createdAt!: number;
