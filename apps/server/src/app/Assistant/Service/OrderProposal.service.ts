@@ -1,6 +1,11 @@
 import {
+  ProposalDiagnosticError,
+  proposalFailureDiagnostic,
+} from "../Helpers/Assistant.proposal-diagnostics";
+import {
   ConflictException,
   Injectable,
+  Logger,
   Inject,
   Optional,
   NotFoundException,
@@ -55,6 +60,7 @@ export interface LocalProposalCatalogSource {
 }
 @Injectable()
 export class OrderProposalService {
+  private readonly diagnostics = new Logger("ProposalInterpretation");
   constructor(
     private readonly ds: DataSource,
     @Optional()
@@ -236,13 +242,15 @@ export class OrderProposalService {
             }),
             new Promise<never>((_, reject) => {
               timeout = setTimeout(
-                () => reject(new Error("interpretation_timeout")),
+                () => reject(new ProposalDiagnosticError("service_timeout")),
                 INTERPRET_TIMEOUT_MS,
               );
             }),
           ]);
-          if (!this.interpreter.enabled(ctx)) candidate = null;
-        } catch {
+          if (!this.interpreter.enabled(ctx))
+            throw new ProposalDiagnosticError("interpretation_disabled");
+        } catch (error) {
+          this.diagnostics.warn(proposalFailureDiagnostic(error));
           candidate = null;
         } finally {
           if (timeout) clearTimeout(timeout);
@@ -298,4 +306,4 @@ export class OrderProposalService {
       return response;
     });
   }
-        }
+            }

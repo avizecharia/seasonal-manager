@@ -1,3 +1,4 @@
+import { ProposalDiagnosticError } from "./Assistant.proposal-diagnostics";
 import { ProposalContext } from "./Assistant.order-proposal";
 import {
   ProposalInterpreter,
@@ -25,6 +26,8 @@ export interface ProposalInterpretRequest {
   response_format: { type: "json_object" };
 }
 export interface ProposalInterpretConfig {
+  /** Independent cumulative effort anchor, not the activation time. */
+  budgetSince?: number;
   enabled: boolean;
   owner: number;
   since: number;
@@ -51,7 +54,7 @@ export function minimalProposalPayload(input: ProposalInterpretInput) {
         const p = packs.find(
           (p) => p.id === l.packId && p.seasonId === s.seasonId,
         );
-        if (!p) throw Error("invalid_proposal_catalog");
+        if (!p) throw new ProposalDiagnosticError("invalid_proposal_catalog");
         return {
           product: p.product,
           supplier: p.supplier,
@@ -109,9 +112,10 @@ export class StructuredProposalInterpreter implements ProposalInterpreter {
     );
   }
   async interpret(input: ProposalInterpretInput): Promise<unknown> {
-    if (!this.enabled(input.context)) throw Error("interpretation_disabled");
+    if (!this.enabled(input.context))
+      throw new ProposalDiagnosticError("interpretation_disabled");
     if (!input.text.trim() || input.text.length > 800)
-      throw Error("invalid_message");
+      throw new ProposalDiagnosticError("invalid_message");
     const cfg = this.config();
     const body: ProposalInterpretRequest = {
       model: cfg.model,
@@ -127,30 +131,34 @@ export class StructuredProposalInterpreter implements ProposalInterpreter {
       response_format: { type: "json_object" },
     };
     const bound = promptTokenBound(body.messages);
-    if (bound > PROMPT_TOKEN_CAP) throw Error("prompt_limit");
+    if (bound > PROMPT_TOKEN_CAP)
+      throw new ProposalDiagnosticError("prompt_limit");
     const reserved = await this.ledger.reserve(
       bound + MAX_COMPLETION_TOKENS,
       this.now(),
-      { sinceMs: cfg.since, maxCalls: QA_CALL_CAP },
+      { sinceMs: cfg.budgetSince ?? cfg.since, maxCalls: QA_CALL_CAP },
     );
-    if (!reserved.ok) throw Error("interpretation_rate_limited");
+    if (!reserved.ok)
+      throw new ProposalDiagnosticError("interpretation_rate_limited");
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      if (!this.enabled(input.context)) throw Error("interpretation_disabled");
+      if (!this.enabled(input.context))
+        throw new ProposalDiagnosticError("interpretation_disabled");
       const raw = await Promise.race([
         this.transport.call(body, controller.signal),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
             controller.abort();
-            reject(Error("interpretation_timeout"));
+            reject(new ProposalDiagnosticError("interpretation_timeout"));
           }, this.timeoutMs);
         }),
       ]);
-      if (!this.enabled(input.context)) throw Error("interpretation_disabled");
+      if (!this.enabled(input.context))
+        throw new ProposalDiagnosticError("interpretation_disabled");
       // Transport returns parsed JSON only. The reducer validates it again before changing chat state.
       const parsed = parseProposalInterpretation(raw);
-      if (!parsed) throw Error("invalid_interpretation");
+      if (!parsed) throw new ProposalDiagnosticError("invalid_interpretation");
       // No trusted usage evidence in this narrow transport contract: retain the full conservative reservation.
       await this.ledger.settle(reserved.id, bound + MAX_COMPLETION_TOKENS);
       return parsed;
