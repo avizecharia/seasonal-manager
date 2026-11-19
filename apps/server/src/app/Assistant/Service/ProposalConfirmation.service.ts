@@ -293,4 +293,4 @@ export class ProposalConfirmationService {
       return { receipt, state: cancelled ? "cancelled" : "unavailable" };
     });
   }
-                                        }
+}
