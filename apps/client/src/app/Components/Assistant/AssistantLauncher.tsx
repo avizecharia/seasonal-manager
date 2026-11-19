@@ -1,4 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import type {
+  ProposalSaveTarget,
+  Season,
+} from "@seasonal-manager/shared-types";
+import {
+  proposalSaveStatus,
+  proposalSaveAdapter,
+} from "../../Services/Assistant/ProposalSave.dal";
+import { getSeasons } from "../../Services/Season/Season.dal";
+import { OrderEditForm } from "../Sale/OrderEditForm";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ASSISTANT_MAX_MESSAGE_LENGTH } from "@seasonal-manager/shared-types";
 import { useAssistant } from "../../Hooks/Assistant/Assistant.controll";
 import { DISABLED_NOTICE } from "../../Helpers/Assistant/Assistant.helpers";
@@ -7,6 +17,7 @@ import {
   fetchProposalStatus,
   createProposal,
 } from "../../Services/Assistant/Assistant.dal";
+import type { RecoverableReviewAdapter } from "./RecoveredOrderCommitReview";
 import { DurableOrderProposal } from "./DurableOrderProposal";
 
 const icon = {
@@ -24,9 +35,40 @@ const icon = {
 /** Floating button that opens the assistant over whatever screen is showing; the page underneath stays mounted. */
 export function AssistantLauncher({
   currentSeasonId,
+  localReviewAdapter,
 }: {
   currentSeasonId?: number;
+  localReviewAdapter?: (id: number) => RecoverableReviewAdapter;
 }) {
+  const [saveCapability, setSaveCapability] = useState(false);
+  const [saveEnabled, setSaveEnabled] = useState(false);
+  const [savedEditor, setSavedEditor] = useState<{
+    saleId: number;
+    season: Season;
+  } | null>(null);
+  const [savedError, setSavedError] = useState("");
+  const openSaved = useCallback(async (target: ProposalSaveTarget) => {
+    setSavedError("");
+    if (target.state !== "editable" || !target.saleId) {
+      setSavedError(
+        target.state === "cancelled"
+          ? "ההזמנה בוטלה. תוצאת השמירה המקורית נשמרת לצורך זיהוי, ואין ליצור אותה שוב."
+          : "ההזמנה אינה זמינה לעריכה. אין ליצור אותה שוב.",
+      );
+      return;
+    }
+    try {
+      const season = (await getSeasons()).find((s) => s.id === target.seasonId);
+      if (!season) throw Error();
+      setSavedEditor({ saleId: target.saleId, season });
+    } catch {
+      setSavedError("לא הצלחנו לפתוח את ההזמנה. לא נוצרה הזמנה נוספת.");
+    }
+  }, []);
+  const saveFactory = useCallback(
+    (id: number) => proposalSaveAdapter(id, openSaved, saveEnabled),
+    [openSaved, saveEnabled],
+  );
   const [proposalEnabled, setProposalEnabled] = useState(false);
   const [proposalId, setProposalId] = useState<number | null>(null);
   const [proposalError, setProposalError] = useState("");
@@ -37,6 +79,15 @@ export function AssistantLauncher({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open)
+      proposalSaveStatus()
+        .then((s) => {
+          setSaveCapability(s.available && s.mode === "managed_fake_only");
+          setSaveEnabled(s.enabled);
+        })
+        .catch(() => setSaveCapability(false));
+  }, [open]);
   useEffect(() => {
     if (open)
       fetchProposalStatus()
@@ -152,144 +203,170 @@ export function AssistantLauncher({
             </p>
           )}
 
-          {proposalError && <p role="alert">{proposalError}</p>}
-          {proposalId !== null ? (
+          {savedError && <p role="alert">{savedError}</p>}
+          {savedEditor ? (
             <div className="assistant-body">
-              <DurableOrderProposal
-                key={proposalId}
-                id={proposalId}
-                enabled={proposalEnabled}
+              <p>נתוני דמה בלבד. עריכת הזמנה קיימת.</p>
+              <button onClick={() => setSavedEditor(null)}>
+                חזרה לתוצאת השמירה
+              </button>
+              <OrderEditForm
+                id={savedEditor.saleId}
+                season={savedEditor.season}
+                onSaved={() => setSavedEditor(null)}
               />
-            </div>
-          ) : chat.view === "list" ? (
-            <div className="assistant-body">
-              {proposalEnabled && (
-                <button
-                  type="button"
-                  disabled={creatingProposal}
-                  onClick={() => void startProposal()}
-                >
-                  {creatingProposal ? "פותח הצעת דמה..." : "הצעת הזמנה מדומה"}
-                </button>
-              )}
-              {chat.listError && (
-                <p className="assistant-error">
-                  {chat.listError}{" "}
-                  <button
-                    type="button"
-                    className="assistant-link"
-                    onClick={chat.reloadList}
-                  >
-                    נסה שוב
-                  </button>
-                </p>
-              )}
-              {!chat.listError && chat.conversations === null && (
-                <p className="muted">טוען...</p>
-              )}
-              {chat.conversations?.length === 0 && (
-                <p className="muted">
-                  עדיין אין שיחות. לחץ על "שיחה חדשה" כדי להתחיל.
-                </p>
-              )}
-              <ul className="assistant-list">
-                {chat.conversations?.map((c) => (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      className="assistant-conv"
-                      onClick={() => {
-                        if (c.kind === "order_proposal") setProposalId(c.id);
-                        else void chat.openConversation(c.id);
-                      }}
-                    >
-                      <span className="assistant-conv-title">
-                        {c.title || "שיחה ללא שם"}
-                      </span>
-                      <span className="muted">
-                        {new Date(c.updatedAt).toLocaleDateString("he-IL")}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="assistant-delete"
-                      aria-label={`מחק את השיחה ${c.title}`}
-                      onClick={() => {
-                        if (
-                          window.confirm("למחוק את השיחה? אי אפשר לשחזר אותה.")
-                        )
-                          void chat.remove(c.id);
-                      }}
-                    >
-                      מחק
-                    </button>
-                  </li>
-                ))}
-              </ul>
             </div>
           ) : (
             <>
-              <div className="assistant-body" aria-live="polite">
-                {chat.loadingMessages && <p className="muted">טוען...</p>}
-                {chat.messages.map((m) => (
-                  <div key={m.id} className={`assistant-msg ${m.role}`}>
-                    {m.content}
+              {proposalError && <p role="alert">{proposalError}</p>}
+              {proposalId !== null ? (
+                <div className="assistant-body">
+                  <DurableOrderProposal
+                    key={proposalId}
+                    id={proposalId}
+                    enabled={proposalEnabled}
+                    localReviewAdapter={
+                      localReviewAdapter ??
+                      (saveCapability ? saveFactory : undefined)
+                    }
+                  />
+                </div>
+              ) : chat.view === "list" ? (
+                <div className="assistant-body">
+                  {proposalEnabled && (
+                    <button
+                      type="button"
+                      disabled={creatingProposal}
+                      onClick={() => void startProposal()}
+                    >
+                      {creatingProposal
+                        ? "פותח הצעת דמה..."
+                        : "הצעת הזמנה מדומה"}
+                    </button>
+                  )}
+                  {chat.listError && (
+                    <p className="assistant-error">
+                      {chat.listError}{" "}
+                      <button
+                        type="button"
+                        className="assistant-link"
+                        onClick={chat.reloadList}
+                      >
+                        נסה שוב
+                      </button>
+                    </p>
+                  )}
+                  {!chat.listError && chat.conversations === null && (
+                    <p className="muted">טוען...</p>
+                  )}
+                  {chat.conversations?.length === 0 && (
+                    <p className="muted">
+                      עדיין אין שיחות. לחץ על "שיחה חדשה" כדי להתחיל.
+                    </p>
+                  )}
+                  <ul className="assistant-list">
+                    {chat.conversations?.map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          className="assistant-conv"
+                          onClick={() => {
+                            if (c.kind === "order_proposal")
+                              setProposalId(c.id);
+                            else void chat.openConversation(c.id);
+                          }}
+                        >
+                          <span className="assistant-conv-title">
+                            {c.title || "שיחה ללא שם"}
+                          </span>
+                          <span className="muted">
+                            {new Date(c.updatedAt).toLocaleDateString("he-IL")}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="assistant-delete"
+                          aria-label={`מחק את השיחה ${c.title}`}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                "למחוק את השיחה? אי אפשר לשחזר אותה.",
+                              )
+                            )
+                              void chat.remove(c.id);
+                          }}
+                        >
+                          מחק
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <>
+                  <div className="assistant-body" aria-live="polite">
+                    {chat.loadingMessages && <p className="muted">טוען...</p>}
+                    {chat.messages.map((m) => (
+                      <div key={m.id} className={`assistant-msg ${m.role}`}>
+                        {m.content}
+                      </div>
+                    ))}
+                    {chat.pending && (
+                      <div className="assistant-msg user pending">
+                        {chat.pending.text}
+                      </div>
+                    )}
+                    {chat.pending && <p className="muted">העוזר חושב...</p>}
+                    <div ref={endRef} />
                   </div>
-                ))}
-                {chat.pending && (
-                  <div className="assistant-msg user pending">
-                    {chat.pending.text}
-                  </div>
-                )}
-                {chat.pending && <p className="muted">העוזר חושב...</p>}
-                <div ref={endRef} />
-              </div>
-              {chat.error && (
-                <p className="assistant-error" role="alert">
-                  {chat.error}
-                </p>
-              )}
-              <form
-                className="assistant-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void chat.send();
-                }}
-              >
-                <textarea
-                  ref={inputRef}
-                  value={chat.draft}
-                  rows={2}
-                  maxLength={ASSISTANT_MAX_MESSAGE_LENGTH}
-                  placeholder={
-                    disabled ? "העוזר עדיין לא מחובר" : "כתוב הודעה..."
-                  }
-                  aria-label="הודעה לעוזר"
-                  disabled={disabled || chat.status === null}
-                  onChange={(e) => chat.setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === "Enter" &&
-                      !e.shiftKey &&
-                      !e.nativeEvent.isComposing
-                    ) {
+                  {chat.error && (
+                    <p className="assistant-error" role="alert">
+                      {chat.error}
+                    </p>
+                  )}
+                  <form
+                    className="assistant-form"
+                    onSubmit={(e) => {
                       e.preventDefault();
                       void chat.send();
-                    }
-                  }}
-                />
-                <button
-                  type="submit"
-                  disabled={
-                    disabled ||
-                    chat.status === null ||
-                    !chat.draft.trim() ||
-                    chat.pending !== null
-                  }
-                >
-                  שלח
-                </button>
-              </form>
+                    }}
+                  >
+                    <textarea
+                      ref={inputRef}
+                      value={chat.draft}
+                      rows={2}
+                      maxLength={ASSISTANT_MAX_MESSAGE_LENGTH}
+                      placeholder={
+                        disabled ? "העוזר עדיין לא מחובר" : "כתוב הודעה..."
+                      }
+                      aria-label="הודעה לעוזר"
+                      disabled={disabled || chat.status === null}
+                      onChange={(e) => chat.setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (
+                          e.key === "Enter" &&
+                          !e.shiftKey &&
+                          !e.nativeEvent.isComposing
+                        ) {
+                          e.preventDefault();
+                          void chat.send();
+                        }
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        disabled ||
+                        chat.status === null ||
+                        !chat.draft.trim() ||
+                        chat.pending !== null
+                      }
+                    >
+                      שלח
+                    </button>
+                  </form>
+                </>
+              )}
             </>
           )}
         </section>
