@@ -1,4 +1,5 @@
-import { Body, Controller, ForbiddenException, Get, HttpCode, HttpException, Post, Req, Res, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, HttpException, Post, Req, Res, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { normalizeProfileInput, updateProfileSchema } from '@seasonal-manager/shared-types';
 import type { Request, Response } from 'express';
 import { ChangePasswordInput, Credentials, changePasswordSchema, credentialsSchema } from '@seasonal-manager/shared-types';
 import { JoiValidationPipe } from '../../Shared/Helpers/JoiValidation.pipe';
@@ -6,6 +7,7 @@ import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 import {
   SESSION_COOKIE, clearedCookie, createIpLimiter, isSecure, proxyAuthCall, readCookie, sessionCookie,
 } from '../Helpers/Auth.helpers';
+import { assertProfileRequest } from '../Helpers/Profile.csrf';
 import { AuthService } from '../Service/Auth.servise';
 
 const signupLimit = createIpLimiter(10, 60 * 60_000);
@@ -87,6 +89,22 @@ export class AuthController {
       return;
     }
     await this.service.changePassword(currentUserId(), body);
+  }
+
+  @Post('profile')
+  @HttpCode(200)
+  async profile(@Body() raw: unknown, @Req() req: Request) {
+    assertProfileRequest(req);
+    const { value, error } = updateProfileSchema.validate(normalizeProfileInput(raw), { convert: false, stripUnknown: false });
+    if (error) throw new BadRequestException('שם לא תקין או שדות אסורים');
+    if (await this.service.isRemoteMode()) {
+      const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+      if (!token) throw new UnauthorizedException('נדרשת התחברות');
+      const out = await proxyAuthCall('profile', { body: value, token }).catch(() => { throw new ServiceUnavailableException('לא ניתן לאשר את השמירה. רעננו את הפרטים לפני ניסיון נוסף'); });
+      if (out.status !== 200) throw asHttpError(out.status, out.body);
+      return out.body;
+    }
+    return this.service.updateProfile(currentUserId(), value.name);
   }
 
   @Get('me')

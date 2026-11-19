@@ -12,6 +12,7 @@ const ms: ValueTransformer = {
 export class SecurityUserEntity {
   @PrimaryGeneratedColumn() id!: number;
   @Column({ unique: true }) email!: string;
+  @Column({ type: 'varchar', length: 100, nullable: true }) name!: string | null;
   @Column() passwordHash!: string;
   @Column({ default: 0 }) failedAttempts!: number;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) lockedUntil?: number | null;

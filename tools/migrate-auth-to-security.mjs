@@ -31,7 +31,7 @@ const connect = async (url, schema) => {
 };
 
 const snapshotUsers = async (client) =>
-  (await client.query('SELECT "id", "email", "passwordHash", "failedAttempts", "lockedUntil", "createdAt" FROM "app_user" ORDER BY "id"')).rows;
+  (await client.query('SELECT "id", "email", "passwordHash", "failedAttempts", "lockedUntil", "createdAt", "name" FROM "app_user" ORDER BY "id"')).rows;
 
 /** Sets a control row inside the caller's transaction and proves the write by reading it back. */
 const setControl = async (client, key, value) => {
@@ -112,9 +112,9 @@ try {
       await setControl(security, 'freeze', 'true');
       for (const u of users) {
         await security.query(
-          `INSERT INTO "app_user" ("id", "email", "passwordHash", "failedAttempts", "lockedUntil", "createdAt")
-           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT ("id") DO NOTHING`,
-          [u.id, u.email, u.passwordHash, u.failedAttempts, u.lockedUntil, u.createdAt]);
+          `INSERT INTO "app_user" ("id", "email", "passwordHash", "failedAttempts", "lockedUntil", "createdAt", "name")
+           VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT ("id") DO NOTHING`,
+          [u.id, u.email, u.passwordHash, u.failedAttempts, u.lockedUntil, u.createdAt, u.name]);
       }
       const mismatched = verifyIdentical(users, await snapshotUsers(security));
       if (mismatched.length > 0) throw new Error(`target verification failed for user ids: ${mismatched.join(',')}`);
@@ -153,11 +153,11 @@ try {
   try {
     for (const u of users) {
       await app.query(
-        `INSERT INTO "app_user" ("id", "email", "passwordHash", "failedAttempts", "lockedUntil", "createdAt")
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO "app_user" ("id", "email", "passwordHash", "failedAttempts", "lockedUntil", "createdAt", "name")
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT ("id") DO UPDATE SET "email" = EXCLUDED."email", "passwordHash" = EXCLUDED."passwordHash",
-           "failedAttempts" = EXCLUDED."failedAttempts", "lockedUntil" = EXCLUDED."lockedUntil"`,
-        [u.id, u.email, u.passwordHash, u.failedAttempts, u.lockedUntil, u.createdAt]);
+           "failedAttempts" = EXCLUDED."failedAttempts", "lockedUntil" = EXCLUDED."lockedUntil", "name" = EXCLUDED."name"`,
+        [u.id, u.email, u.passwordHash, u.failedAttempts, u.lockedUntil, u.createdAt, u.name]);
     }
     const mismatched = verifyIdentical(users, await snapshotUsers(app));
     if (mismatched.length > 0) throw new Error(`reverse verification failed for user ids: ${mismatched.join(',')}`);

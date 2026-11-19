@@ -42,3 +42,5 @@ it('backup ignores duplicate taps while pending and recovers after failure',asyn
  await act(async()=>reject(new Error('controlled backup failure')));expect(await screen.findByRole('alert')).toHaveProperty('textContent','controlled backup failure');expect(screen.getByRole('button',{name:'גיבוי'})).toHaveProperty('disabled',false);
  fireEvent.click(screen.getByRole('button',{name:'גיבוי'}));await waitFor(()=>expect(screen.getByRole('status').textContent).toBe('הגיבוי הורד'));expect(download).toHaveBeenCalledTimes(2);download.mockRestore();localStorage.clear();
 });
+
+it('personal area opens before season selection and closes with Escape', async()=>{mount('/');fireEvent.click(await screen.findByRole('button',{name:'אזור אישי'}));expect(screen.getByRole('dialog',{name:'אזור אישי'})).toBeTruthy();expect(screen.getByLabelText('שם')).toHaveProperty('value','');fireEvent.keyDown(document,{key:'Escape'});expect(screen.queryByRole('dialog')).toBeNull();});

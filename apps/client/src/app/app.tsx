@@ -5,7 +5,7 @@ import { AuthUser, Season } from '@seasonal-manager/shared-types';
 import { useAuth } from './Hooks/Auth/Auth.controll';
 import { AuthPage } from './Components/Auth/AuthPage';
 import { ForcedChangePassword } from './Components/Auth/ForcedChangePassword';
-import { ChangePasswordForm } from './Components/Auth/ChangePasswordForm';
+import { PersonalArea } from './Components/Auth/PersonalArea';
 import { NewUserForm } from './Components/Auth/NewUserForm';
 import { saveSeason } from './Helpers/Season/Season.helpers';
 import { useSeasonSession } from './Hooks/Season/Season.controll';
@@ -21,7 +21,7 @@ function IconButton({ label, onClick, children, disabled }: { label: string; onC
   return <button type="button" className="icon-btn" aria-label={label} data-label={label} disabled={disabled} onClick={onClick}>{children}</button>;
 }
 
-export function Workspace({ user, onSignOut, onPasswordChanged }: { user: AuthUser; onSignOut: () => void; onPasswordChanged: () => void }) {
+export function Workspace({ user, onSignOut, onPasswordChanged, onProfileSaved }: { user: AuthUser; onSignOut: () => void; onPasswordChanged: () => void; onProfileSaved: (user: AuthUser) => void }) {
   const { season, choose } = useSeasonSession();
   const [notice, setNotice] = useState('');
   const backup = useAction();
@@ -62,8 +62,8 @@ export function Workspace({ user, onSignOut, onPasswordChanged }: { user: AuthUs
               <svg {...iconProps}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg>
             </IconButton>
           )}
-          <IconButton label="שנה סיסמה" onClick={() => setChangingPassword(true)}>
-            <svg {...iconProps}><path d="M15 7a2 2 0 0 1 2 2v1h1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h9V9a2 2 0 0 0-2-2" /><path d="M11 15h2" /></svg>
+          <IconButton label="אזור אישי" onClick={() => setChangingPassword(true)}>
+            <svg {...iconProps}><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg>
           </IconButton>
           {user.role === 'admin' && (
             <IconButton label="משתמש חדש" onClick={() => setCreatingUser(true)}>
@@ -95,8 +95,8 @@ export function Workspace({ user, onSignOut, onPasswordChanged }: { user: AuthUs
         <AppRoutes season={season} onChoose={pick} notice={notice} />
       </main>
       {changingPassword && (
-        <Modal title="שינוי סיסמה" onClose={() => setChangingPassword(false)}>
-          <ChangePasswordForm onChanged={() => { setChangingPassword(false); setUserNotice('הסיסמה שונתה'); onPasswordChanged(); }} />
+        <Modal title="אזור אישי" onClose={() => setChangingPassword(false)}>
+          <PersonalArea user={user} onSaved={onProfileSaved} onPasswordChanged={() => { setChangingPassword(false); setUserNotice('הסיסמה שונתה'); onPasswordChanged(); }} />
         </Modal>
       )}
       {creatingUser && (
@@ -129,6 +129,7 @@ export function App() {
     <Workspace
       key={user.id}
       user={user}
+      onProfileSaved={setUser}
       onSignOut={() => { saveSeason(null); signOut(); }}
       onPasswordChanged={() => setUser({ ...user, mustChangePassword: false })}
     />

@@ -270,3 +270,10 @@ input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inse
   .receipt-doc table { display: table !important; }
 }
 
+
+.personal-area { display: grid; gap: 1.5rem; min-width: 0; }
+.personal-area section { min-width: 0; }
+.personal-area section + section { border-top: 1px solid #dfe5ed; padding-top: 1rem; }
+.personal-area h3 { margin: 0 0 1rem; }
+.personal-area .profile-email { overflow-wrap: anywhere; }
+.personal-area .profile-admin { display: inline-block; padding: .2rem .6rem; border-radius: 1rem; background: #e8eefb; color: #183c79; font-size: .875rem; }

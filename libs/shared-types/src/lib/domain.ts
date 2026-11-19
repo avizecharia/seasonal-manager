@@ -689,7 +689,10 @@ export interface Credentials {
 
 export type UserRole = 'admin' | 'user';
 
+export interface UpdateProfileInput { name: string; }
+
 export interface AuthUser {
+  name: string | null;
   id: number;
   email: string;
   role: UserRole;

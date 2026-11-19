@@ -1,4 +1,5 @@
 export * from './lib/domain';
+export * from './lib/profile';
 export * from './lib/schemas';
 
 export * from './lib/grouping';
