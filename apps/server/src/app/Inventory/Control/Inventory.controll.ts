@@ -12,6 +12,11 @@ export class InventoryController {
     return this.service.availability(q.seasonId);
   }
 
+  @Get('low-stock')
+  lowStock(@Query(seasonQuery) q: { seasonId: number }) {
+    return this.service.lowStock(q.seasonId);
+  }
+
   @Get()
   list(@Query(seasonQuery) q: { seasonId: number }) {
     return this.service.list(q.seasonId);

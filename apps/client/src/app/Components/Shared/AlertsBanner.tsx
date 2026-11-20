@@ -1,11 +1,12 @@
 import { fetchDueChecks } from '../../Services/Payment/Payment.servise';
+import { fetchLowStock } from '../../Services/Inventory/Inventory.servise';
 import { useEffect, useState } from 'react';
 import { reminderText } from '../../Helpers/Expense/Expense.helpers';
 import { useExpenseReminders } from '../../Hooks/Expense/Expense.controll';
 import { formatDate } from '@seasonal-manager/client-utils';
 import { formatMoney } from '@seasonal-manager/client-utils';
 import { useAsync } from '@seasonal-manager/client-utils';
-import { ALERTS_CHANGED, checkAlertText } from '../../Helpers/Shared/Alerts.helpers';
+import { ALERTS_CHANGED, checkAlertText, lowStockAlertText, lowStockKind } from '../../Helpers/Shared/Alerts.helpers';
 
 export function AlertsBanner({ seasonId }: { seasonId: number }) {
   const expenses = useExpenseReminders(seasonId).data ?? [];
@@ -23,7 +24,8 @@ export function AlertsBanner({ seasonId }: { seasonId: number }) {
     return () => { window.removeEventListener(ALERTS_CHANGED, onChange); window.removeEventListener('focus', onFocus); window.clearInterval(timer); };
   }, []);
   const checks = useAsync(fetchDueChecks, [reloadKey]).data ?? [];
-  if (expenses.length + checks.length === 0) return null;
+  const lowStock = useAsync(() => fetchLowStock(seasonId), [seasonId, reloadKey]).data ?? [];
+  if (expenses.length + checks.length + lowStock.length === 0) return null;
   return (
     <div className="alerts" role="region" aria-label="התראות">
       {checks.map((c) => (
@@ -31,6 +33,11 @@ export function AlertsBanner({ seasonId }: { seasonId: number }) {
           {c.direction === 'to_supplier'
             ? checkAlertText(`לספק ${c.partyName ?? ''}`, formatMoney(c.amount), c.daysLeft, formatDate(c.dueDate)).replace("צ'ק של לספק", "צ'ק שנמסר לספק")
             : checkAlertText(c.partyName ?? c.customerName, formatMoney(c.amount), c.daysLeft, formatDate(c.dueDate))}
+        </div>
+      ))}
+      {lowStock.map((p) => (
+        <div className="alert" key={`lowstock-${p.productName}-${p.gradeLabel ?? ''}-${p.speciesLabel ?? ''}`}>
+          {lowStockAlertText(p.productName, lowStockKind(p.speciesLabel, p.gradeLabel), p.availableBoxes, p.threshold)}
         </div>
       ))}
       {expenses.map((e) => (

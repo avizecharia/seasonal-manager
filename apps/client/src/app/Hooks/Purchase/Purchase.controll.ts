@@ -4,6 +4,7 @@ import { useEntityForm, useLinesState } from '@seasonal-manager/client-utils';
 import { PurchaseRecord, PurchaseStatus, Season, validatePurchaseInput } from '@seasonal-manager/shared-types';
 
 import { useAsync, useReloadable } from '@seasonal-manager/client-utils';
+import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
 import { fetchSuppliers } from '../../Services/Supplier/Supplier.servise';
 import { fetchProducts } from '../../Services/Product/Product.servise';
 import {
@@ -22,15 +23,15 @@ export function usePurchases(seasonId: number) {
     refreshError,
     reload,
     update,
-    activate: (id: number) => runAndReload(() => activatePurchase(id, 'activate')),
+    activate: (id: number) => runAndReload(() => activatePurchase(id, 'activate')).then((r) => { dispatchAlertsChanged(); return r; }),
     arriveLine: (purchaseId: number, lineId: number, boxCount: number, expectedRevision: number) =>
-      runAndReload(() => arrivePurchaseLine(purchaseId, lineId, { boxCount, expectedRevision })),
-    markNotArriving: (purchaseId: number, lineId: number) => runAndReload(() => markPurchaseLineNotArriving(purchaseId, lineId)),
+      runAndReload(() => arrivePurchaseLine(purchaseId, lineId, { boxCount, expectedRevision })).then((r) => { dispatchAlertsChanged(); return r; }),
+    markNotArriving: (purchaseId: number, lineId: number) => runAndReload(() => markPurchaseLineNotArriving(purchaseId, lineId)).then((r) => { dispatchAlertsChanged(); return r; }),
     addLine: (purchaseId: number, line: { productId: number; boxCount: number; itemsPerBox: number; unitCost?: number; boxPrice?: number }) =>
-      runAndReload(() => addPurchaseLine(purchaseId, line)),
-    undoArrival: (purchaseId: number, lineId: number) => runAndReload(() => undoPurchaseArrival(purchaseId, lineId)),
-    removePurchase: (purchaseId: number) => runAndReload(() => removePurchase(purchaseId)),
-    removeLine: (purchaseId: number, lineId: number) => runAndReload(() => removePurchaseLine(purchaseId, lineId)),
+      runAndReload(() => addPurchaseLine(purchaseId, line)).then((r) => { dispatchAlertsChanged(); return r; }),
+    undoArrival: (purchaseId: number, lineId: number) => runAndReload(() => undoPurchaseArrival(purchaseId, lineId)).then((r) => { dispatchAlertsChanged(); return r; }),
+    removePurchase: (purchaseId: number) => runAndReload(() => removePurchase(purchaseId)).then((r) => { dispatchAlertsChanged(); return r; }),
+    removeLine: (purchaseId: number, lineId: number) => runAndReload(() => removePurchaseLine(purchaseId, lineId)).then((r) => { dispatchAlertsChanged(); return r; }),
   };
 }
 
@@ -41,7 +42,7 @@ export function usePurchaseForm(season: Season, onCreated: () => void, purchase?
     initial: () => purchase ? { supplierId: String(purchase.supplierId), type: purchase.type, consignmentPercent: String(purchase.consignmentPercent ?? ''), status: purchase.status === PurchaseStatus.Draft ? PurchaseStatus.Draft as const : PurchaseStatus.Active as const, lines: purchase.lines.map((l) => ({ productId: String(l.productId), boxCount: String(l.boxCount), itemsPerBox: String(l.itemsPerBox), unitCost: String(l.unitCost ?? ''), boxPrice: String(l.boxPrice ?? ''), resetTick: 0 })) } : emptyPurchaseForm,
     validate: (values) => validatePurchaseInput(purchaseFormToInput(selectedSeasonId, values)),
     save: async (input) => { if (purchase) await updatePurchase(purchase.id, { ...input, expectedRevision: purchase.revision ?? 0 }); else await createPurchase(input); },
-    onSaved: onCreated,
+    onSaved: () => { dispatchAlertsChanged(); onCreated(); },
   });
   const products = useAsync(
     () => (values.supplierId ? fetchProducts(selectedSeasonId, Number(values.supplierId)) : Promise.resolve([])),

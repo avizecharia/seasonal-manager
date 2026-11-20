@@ -35,6 +35,7 @@ import { currentUserId } from "../Shared/Tenant/Tenant.helpers";
 import { SaleService } from "../Transactions/Sale/Service/Sale.servise";
 import { SaleDal } from "../Transactions/Sale/Dal/Sale.dal";
 import { InventoryService } from "../Inventory/Service/Inventory.servise";
+import { AssistantLowStockDal } from "../Assistant/Dal/AssistantLowStock.dal";
 import { InventoryDal } from "../Inventory/Dal/Inventory.dal";
 import {
   LocalSyntheticPreflight,
@@ -246,6 +247,10 @@ class LocalController {
         ds.getRepository(E.BoxEntity),
         ds.getRepository(E.SaleEntity),
         ds.getRepository(E.PurchaseLineEntity),
+      ),
+      new AssistantLowStockDal(
+        ds.getRepository(E.BoxEntity),
+        ds.getRepository(E.SeasonEntity),
       ),
     ).list(Number(id));
   }

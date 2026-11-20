@@ -424,6 +424,16 @@ export interface ProductAvailabilityRow {
   available: number;
 }
 
+/** One low-stock alert row for the regular app banner: mirrors the canonical
+ * server-side LowStockRow (physical sellable cartons vs product threshold). */
+export interface LowStockAlertRow {
+  productName: string;
+  speciesLabel?: string | null;
+  gradeLabel?: string | null;
+  availableBoxes: number;
+  threshold: number;
+}
+
 export const MOISTURE_LABELS: Record<Moisture, string> = {
   [Moisture.Dry]: 'יבש',
   [Moisture.Wet]: 'רטוב',
@@ -826,4 +836,3 @@ export interface PartnerSeasonAccount {
 export interface UpdatePurchaseInput extends CreatePurchaseInput { expectedRevision: number; }
 export interface UpdateOrderInput extends CreateSaleInput { expectedRevision: number; }
 export interface OrderEditData { input: UpdateOrderInput; inventory: InventoryRow[]; }
-
