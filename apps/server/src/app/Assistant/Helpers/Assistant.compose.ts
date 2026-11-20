@@ -16,7 +16,7 @@ export const SUMMARY_LABELS: Record<SummaryField, string> = {
   paymentsDelivered: 'תשלומים שנמסרו',
 };
 
-export const REFS = [...SEASON_SUMMARY_FIELDS.map((f) => `summary.${f}`), 'summary.all', 'inventory.table'] as const;
+export const REFS = [...SEASON_SUMMARY_FIELDS.map((f) => `summary.${f}`), 'summary.all', 'inventory.table', 'sales.monthly', 'debts.customers'] as const;
 export type Ref = (typeof REFS)[number];
 const REF_SET = new Set<string>(REFS);
 
@@ -64,7 +64,7 @@ export const COMPOSE_SYSTEM_PROMPT = [
   'התשובה שלך היא JSON בלבד עם שלושה שדות: lead, parts, tail.',
   'חלק את ההודעה האחרונה של המשתמש לחלקים (parts), חלק אחד לכל דבר שהוא ביקש. לכל חלק: kind, refs, product_query, product_source. אין צורך להעתיק משפטים מהשאלה.',
   'kind: show_data (מבקשים להציג סיכום עונה או מלאי), unsupported_supplier_price (שואלים על ספקים או מחירים), unsupported_other (לקוחות, הזמנות, עונות אחרות או כל פעולה או שינוי נתונים), needs_product (מתייחסים למוצר מסוים בלי לציין את שמו, למשל "שלו" או "אותם", ואי אפשר לדעת איזה). עבור כל kind חוץ מ-show_data השאר refs ו-product_query ריקים ו-product_source none. אם יש בהודעה גם בקשה נתמכת וגם בקשה שלא נתמכת, צור חלק נפרד לכל אחת. שיחה כללית, הבהרה או הסבר בלי נתונים: parts ריק, ורק lead ו-tail.',
-  'ב-show_data מלא refs במה שצריך להציג. השרת יציג את הנתונים בעצמו, עם שם השדה וערכו. אפשרויות: summary.revenue (הכנסות), summary.goodsCost (עלות סחורה), summary.consignmentOwed (חוב קונסיגנציה), summary.expenses (הוצאות), summary.profit (רווח), summary.spoilageLoss (הפסד מפחת), summary.paymentsReceived (תשלומים שהתקבלו), summary.paymentsDelivered (תשלומים שנמסרו), summary.all (כל הסיכום), inventory.table (טבלת המלאי: מוצר, סוג, דרגה, פיזי, שמור וזמין). כל זה של עונת בדיקה מדומה אחת וקבועה. בקשה של מלאי לכמה מוצרים: חלק נפרד לכל מוצר. אם ביקשו הסבר על מושג ולא להציג נתונים, אל תשתמש ב-show_data.',
+  'ב-show_data מלא refs במה שצריך להציג. השרת יציג את הנתונים בעצמו, עם שם השדה וערכו. אפשרויות: summary.revenue (הכנסות), summary.goodsCost (עלות סחורה), summary.consignmentOwed (חוב קונסיגנציה), summary.expenses (הוצאות), summary.profit (רווח), summary.spoilageLoss (הפסד מפחת), summary.paymentsReceived (תשלומים שהתקבלו), summary.paymentsDelivered (תשלומים שנמסרו), summary.all (כל הסיכום), inventory.table (טבלת המלאי: מוצר, סוג, דרגה, פיזי, שמור וזמין), sales.monthly (מכירות העונה מקובצות לפי חודש), debts.customers (לקוחות עם חוב פתוח, יתרת כל העונות). כל זה של עונת בדיקה מדומה אחת וקבועה. בקשה של מלאי לכמה מוצרים: חלק נפרד לכל מוצר. אם ביקשו הסבר על מושג ולא להציג נתונים, אל תשתמש ב-show_data.',
   'product_source ב-show_data עם inventory.table: message אם המשתמש כתב שם מוצר בהודעה האחרונה (product_query: מילות המוצר כפי שכתב); last_shown אם התכוון למוצר בלי שם ("ממנו", "שלו") וגם מופיע [מוצר בפוקוס] בתשובה הקודמת של העוזר (product_query ריק); בלי הסימון הזה הפנייה בלי שם היא needs_product; none לכל המלאי. אל תנחש מוצר ואל תכתוב שם שהמשתמש לא כתב בהודעה האחרונה.',
   'lead: משפט פתיחה קצר ונייטרלי, למשל "הנה מה שביקשת". tail: שאלת המשך קצרה שמסתיימת בסימן שאלה, או ריקה. כל אחד מהם יכול להיות ריק, ואינם בשימוש אם יש חלק שאינו show_data. בלי ספרות ובלי מספרים במילים, בלי סכומים, בלי הערכות או מסקנות על הנתונים (למשל האם משהו גבוה, נמוך, מספיק, חסר, רווחי או מפסיד), בלי לכתוב אם יש או אין משהו, ובלי לחזור על ערכים מהשיחה. התשובות הקודמות בשיחה מופיעות עם סימונים בסוגריים מרובעים: כך מסומנים נתונים שכבר הוצגו. אל תכתוב סימונים כאלה בטקסט.',
 ].join(' ');
@@ -172,7 +172,7 @@ export function formatNumber(n: number): string {
   const s = Math.abs(Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   return `\u2066${n < 0 ? '-' : ''}${s}\u2069`;
 }
-const money = (n: number) => `\u2066${n < 0 ? '-' : ''}${Math.abs(Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ₪\u2069`;
+export const money = (n: number) => `\u2066${n < 0 ? '-' : ''}${Math.abs(Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ₪\u2069`;
 
 export function summaryFields(refs: Ref[]): SummaryField[] {
   if (refs.includes('summary.all')) return [...SEASON_SUMMARY_FIELDS];

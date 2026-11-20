@@ -1,8 +1,8 @@
 import { allowedSeasons, AssistantSeason, parseSeasonChoice, qaSeasonIds, readSeason, resolveSeason, seasonMarker, stripSeason } from '../Assistant/Helpers/Assistant.season';
 
 const seasons: AssistantSeason[] = [
-  { id: 71, name: 'מצות 2025', year: 2025, categoryId: 1 },
-  { id: 72, name: 'מצות 2026', year: 2026, categoryId: 1 },
+  { id: 71, name: 'מצות 2025', year: 2025, categoryId: 1, startDate: Date.parse('2024-09-01T00:00:00Z'), endDate: Date.parse('2025-04-30T00:00:00Z') },
+  { id: 72, name: 'מצות 2026', year: 2026, categoryId: 1, startDate: Date.parse('2025-09-01T00:00:00Z'), endDate: Date.parse('2026-04-30T00:00:00Z') },
 ];
 const context = { source: 'context', query: '', ref: '' } as const;
 const explicit = (query: string, ref: string) => ({ source: 'message' as const, query, ref });
@@ -45,14 +45,14 @@ describe('server-owned fake-season resolution', () => {
   });
   it('other is automatic only when unique; >2 fixture catches real ambiguity', () => {
     expect(selected(resolveSeason(other, 'ובעונה האחרת?', seasons, 72))).toBe(71);
-    expect(selected(resolveSeason(other, 'בעונה האחרת', [...seasons, { id: 73, name: 'אתרוגים 2026', categoryId: 2, year: 2026 }], 72))).toBeNull();
+    expect(selected(resolveSeason(other, 'בעונה האחרת', [...seasons, { id: 73, name: 'אתרוגים 2026', categoryId: 2, year: 2026, startDate: Date.parse('2025-09-01T00:00:00Z'), endDate: Date.parse('2026-04-30T00:00:00Z') }], 72))).toBeNull();
   });
   it('negation, multi-season, unlisted year and forced relative selection ask without facts', () => {
     for (const text of ['לא 2025 אלא 2026', '2025 וגם 2026', 'רווח 2024', 'עונה קודמת אחרת']) expect(selected(resolveSeason(context, text, seasons, 72))).toBeNull();
     expect(selected(resolveSeason(previous, 'מה הרווח?', seasons, 72))).toBeNull();
   });
   it('same-year categories require a full name; does not fuzzy-match arbitrary category fragments', () => {
-    const more = [...seasons, { id: 73, name: 'אתרוגים 2026', categoryId: 2, year: 2026 }];
+    const more = [...seasons, { id: 73, name: 'אתרוגים 2026', categoryId: 2, year: 2026, startDate: Date.parse('2025-09-01T00:00:00Z'), endDate: Date.parse('2026-04-30T00:00:00Z') }];
     expect(selected(resolveSeason(explicit('2026', 's2'), 'רווח 2026', more))).toBeNull();
     expect(selected(resolveSeason(explicit('מצות 2026', 's2'), 'רווח מצות 2026', more))).toBe(72);
   });

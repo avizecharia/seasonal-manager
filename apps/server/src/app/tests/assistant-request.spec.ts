@@ -4,14 +4,14 @@ import { TokenLedger } from '../Assistant/Helpers/Assistant.ledger';
 import { RequestState, requestState, requestStateMarker, resolveRequest } from '../Assistant/Helpers/Assistant.request';
 import { AssistantSeason } from '../Assistant/Helpers/Assistant.season';
 const seasons: AssistantSeason[] = [
-  { id: 71, name: 'ארכיון הזמנות 2025', year: 2025, categoryId: 1 },
-  { id: 72, name: 'ארכיון הזמנות 2026', year: 2026, categoryId: 1 },
+  { id: 71, name: 'ארכיון הזמנות 2025', year: 2025, categoryId: 1, startDate: Date.parse('2024-09-01T00:00:00Z'), endDate: Date.parse('2025-04-30T00:00:00Z') },
+  { id: 72, name: 'ארכיון הזמנות 2026', year: 2026, categoryId: 1, startDate: Date.parse('2025-09-01T00:00:00Z'), endDate: Date.parse('2026-04-30T00:00:00Z') },
 ];
 const stateAuth = {secret:'local-only-state-signing-fixture-12345',owner:42,since:1000};
 const enabled = { AUTH_SECRET:stateAuth.secret, ASSISTANT_ENGINE_ENABLED:'1', GROQ_API_KEY:'local-fake-only', ASSISTANT_QA_USER_ID:'42', ASSISTANT_QA_SINCE:'1000', ASSISTANT_QA_UNTIL:'1201000', ASSISTANT_QA_SEASON_IDS:'71,72' };
 const ctx = { userId:42, conversationCreatedAt:1001, currentSeasonId:72 };
 const empty = (): RequestState => ({ version:1, success:null, pending:null });
-const success = (operation: 'inventory'|'summary' = 'summary', seasonId = 71, appId = 72): RequestState => ({version:1,success:{operation,seasonId,appId,scope:'all'},pending:null});
+const success = (operation: 'inventory'|'summary' = 'summary', seasonId = 71, appId = 72): RequestState => ({version:1,success:{operation,seasonId,appId,scope:'all',month:null},pending:null});
 const pending = (): RequestState => ({...success(),pending:{operation:'inventory',awaitingSeason:false}});
 const history = (q: string, s?: RequestState): AssistantHistoryItem[] => [...(s ? [{role:'assistant' as const,content:requestStateMarker(s,stateAuth)}] : []),{role:'user',content:q}];
 function setup(env:NodeJS.ProcessEnv=enabled, catalog=seasons, providerOutput: unknown = {decision:{kind:'chat'}}) {
@@ -32,7 +32,7 @@ describe('bounded request resolver, raw Hebrew acceptance corpus',()=>{
   const s=setup();const h:AssistantHistoryItem[]=[];
   for(const [q,op,id] of [ ['תן סיכום של ארכיון הזמנות 2025','summary',71],['מה המלאי בעונה האחרת?','inventory',72],['ומה בעונה הקודמת?','inventory',71],['תציג את המלאי שלה','inventory',71] ] as const){
    const a=await s.engine.reply([...h,{role:'user',content:q}],ctx) as AssistantAnswer;
-   expect(decoded(a).success).toEqual({operation:op,seasonId:id,appId:72,scope:'all'});expect(a.text).toContain(id===71?'2025':'2026');
+   expect(decoded(a).success).toEqual({operation:op,seasonId:id,appId:72,scope:'all',month:null});expect(a.text).toContain(id===71?'2025':'2026');
    h.push({role:'user',content:q},{role:'assistant',content:a.providerText});
   }
   expect(s.summary.mock.calls).toEqual([[42,71]]);expect(s.inventory.mock.calls).toEqual([[42,72],[42,71],[42,71]]);expect(s.transport).not.toHaveBeenCalled();
@@ -119,7 +119,7 @@ describe('resolver trust, gates and adversarial candidates',()=>{
   const s=setup();expect(decoded(await answer(s,'תציג מלאי של 2026',pending())).pending).toBeNull();
  });
  it('same-year names and nearest previous season obey catalog identity and category',()=>{
-  const three=[...seasons,{id:73,name:'קטגוריה אחרת 2026',year:2026,categoryId:2}];
+  const three=[...seasons,{id:73,name:'קטגוריה אחרת 2026',year:2026,categoryId:2,startDate:Date.parse('2025-09-01T00:00:00Z'),endDate:Date.parse('2026-04-30T00:00:00Z')}];
   expect(resolveRequest('תציג מלאי של 2026',three,72,empty()).kind).toBe('stop');
   const r=resolveRequest('תציג מלאי של ארכיון הזמנות 2026',three,72,empty());expect(r.kind==='data'&&r.frame.seasonId).toBe(72);
   expect(resolveRequest('ומה בעונה האחרת?',three,72,success('inventory',72)).kind).toBe('stop');

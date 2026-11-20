@@ -3,7 +3,7 @@ import { ComposePart, Ref, REFS } from './Assistant.compose';
 import { cleanLabel } from './Assistant.tools';
 
 /** Only local fake fixtures or explicitly allowlisted QA rows may supply this catalog. */
-export interface AssistantSeason { id: number; name: string; categoryId: number; year: number }
+export interface AssistantSeason { id: number; name: string; categoryId: number; year: number; startDate: number; endDate: number }
 export type SeasonFetcher = (userId: number, allowedIds: number[]) => Promise<AssistantSeason[]>;
 export interface SeasonChoice { source: 'message' | 'previous' | 'other' | 'context' | 'clarify'; query: string; ref: string }
 export type SeasonResolution = { ok: true; season: AssistantSeason } | { ok: false; text: string };
@@ -30,7 +30,7 @@ export function qaSeasonIds(value: string | undefined): number[] | null {
   return ids.every((id) => Number.isSafeInteger(id) && id > 0) && ids[0] !== ids[1] ? ids : [];
 }
 export function allowedSeasons(rows: AssistantSeason[], ids: number[]): AssistantSeason[] {
-  const result = rows.filter((s) => ids.includes(s.id) && Number.isSafeInteger(s.id) && s.id > 0 && Number.isInteger(s.year) && Number.isSafeInteger(s.categoryId) && !!cleanLabel(s.name));
+  const result = rows.filter((s) => ids.includes(s.id) && Number.isSafeInteger(s.id) && s.id > 0 && Number.isInteger(s.year) && Number.isSafeInteger(s.categoryId) && !!cleanLabel(s.name) && Number.isSafeInteger(s.startDate) && Number.isSafeInteger(s.endDate) && (s.endDate as number) >= (s.startDate as number));
   if (result.length !== ids.length || new Set(result.map((s) => s.id)).size !== ids.length) return [];
   return result.sort((a, b) => a.id - b.id).map((s) => ({ ...s, name: cleanLabel(s.name) }));
 }
@@ -128,7 +128,7 @@ export function resolveSeason(choice: SeasonChoice, latest: string, seasons: Ass
 export const SCOPED_COMPOSE_PROMPT = [
   'Experimental business assistant. Hebrew JSON: decision,season,parts,lead,tail. No data provided. Never write business data. decision={kind,reason}: kind=data for explicit summary/inventory reads; repeat for a bare season followup reusing last validated operation; chat for greeting/explanation; unsupported for unavailable requests; clarify for genuine uncertainty. reason=none except clarify: season or product. Decide operation before wording. Repeat: parts=[], only with server operation hint. Clarify season: parts=[],season.source=clarify. Clarify product: needs_product. Data must have show_data parts; unsupported must have unsupported parts. A season-only followup is repeat, not chat. Never invent an operation.',
   'Split latest request into <=4 parts, each {kind,refs,product_query,product_source}. kind: show_data for summary/inventory; unsupported_supplier_price for supplier/prices; unsupported_other for customers/orders/writes; needs_product for ambiguous product pronouns. Non-show_data: refs=[],product_query="",product_source=none. General chat: parts=[].',
-  'show_data refs: summary.revenue,summary.goodsCost,summary.consignmentOwed,summary.expenses,summary.profit,summary.spoilageLoss,summary.paymentsReceived,summary.paymentsDelivered,summary.all,inventory.table. Server fetches and renders facts. Several products: separate parts.',
+  'show_data refs: summary.revenue,summary.goodsCost,summary.consignmentOwed,summary.expenses,summary.profit,summary.spoilageLoss,summary.paymentsReceived,summary.paymentsDelivered,summary.all,inventory.table,sales.monthly (season sales grouped by month),debts.customers (customers with open debt, all-seasons balance). Server fetches and renders facts. Several products: separate parts.',
   'Inventory product_source: message with exact latest product words in product_query; last_shown with empty query only if previous assistant has [מוצר בפוקוס]; none with empty query for all inventory. Unclear pronoun: needs_product. Never guess product. Season switch may invalidate focus.',
   'lead/tail optional <=200 chars each: neutral framing only, tail question or empty. NO digits, number words, names, amounts, business facts, sufficient/insufficient, evaluation or comparative claims. Server refs in history are not values. Never copy bracket markers. Refusal/clarification text is server-rendered.',
 ].join(' ');

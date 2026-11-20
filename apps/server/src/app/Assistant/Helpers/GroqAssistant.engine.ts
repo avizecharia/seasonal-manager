@@ -10,7 +10,10 @@ import {
 } from './Assistant.compose';
 import { checkParts, clarifyMany, clarifyNeeds, noProduct, productNames, resolveById, resolveProduct } from './Assistant.product';
 import { CallCap, TokenLedger } from './Assistant.ledger';
-import { InventoryFetcher, SeasonSummaryFetcher, SummaryField, pickSummary, prepareInventory } from './Assistant.tools';
+import { InventoryFetcher, SCOPE_LABEL, SeasonSummaryFetcher, SummaryField, pickSummary, prepareInventory } from './Assistant.tools';
+import { MONTH_NAMES_HE, MonthlySalesFetcher, MonthlySalesRow, prepareMonthlySales, renderMonthlySalesGrouped, renderMonthlySalesMonth } from './Assistant.monthly';
+import { CustomerDebtFetcher, prepareCustomerDebts, renderCustomerDebts } from './Assistant.debt';
+import { CustomerWithBalance } from '@seasonal-manager/shared-types';
 
 const composeFormat = () => RESPONSE_FORMAT;
 
@@ -93,6 +96,8 @@ export class GroqAssistantEngine implements AssistantEngine {
     private readonly summary?: SeasonSummaryFetcher,
     private readonly inventory?: InventoryFetcher,
     private readonly seasons?: SeasonFetcher,
+    private readonly monthly?: MonthlySalesFetcher,
+    private readonly debts?: CustomerDebtFetcher,
   ) {}
 
   isEnabled(ctx?: AssistantCallContext): boolean {
@@ -147,7 +152,7 @@ export class GroqAssistantEngine implements AssistantEngine {
     if (cfg.qaSince === null) throw new AssistantRefusal('assistant_disabled', 'העוזר עדיין לא מחובר');
     const stateAuth = { secret: this.env()['AUTH_SECRET'] ?? '', owner: ctx.userId, since: cfg.qaSince };
     const state = requestState(history, catalog, stateAuth);
-    const result = resolveRequest(latest.content, catalog, ctx.currentSeasonId, state);
+    const result = resolveRequest(latest.content, catalog, ctx.currentSeasonId, state, this.now());
     if (result.kind !== 'data') return { text: result.text, providerText: requestStateMarker(result.state, stateAuth) };
     const { frame } = result;
     const row = catalog.find(c => c.id === frame.seasonId);
@@ -163,6 +168,19 @@ export class GroqAssistantEngine implements AssistantEngine {
         const rows = await inventory(ctx.userId, frame.seasonId);
         if (!rows) throw new Error('unavailable');
         rendered = renderInventory(prepareInventory(rows), undefined, label);
+      } else if (frame.operation === 'monthly_sales') {
+        if (!this.monthly || frame.month?.y === -1) throw new Error('unavailable');
+        const rows = await this.monthly(ctx.userId, frame.seasonId, frame.month ? { m: frame.month.m, y: frame.month.y } : null);
+        if (!rows) throw new Error('unavailable');
+        const view = prepareMonthlySales(rows);
+        rendered = frame.month
+          ? renderMonthlySalesMonth(view, `${MONTH_NAMES_HE[frame.month.m - 1]} ${frame.month.y}`, label)
+          : renderMonthlySalesGrouped(view, label);
+      } else if (frame.operation === 'customer_debt') {
+        if (!this.debts) throw new Error('unavailable');
+        const rows = await this.debts(ctx.userId);
+        if (!rows) throw new Error('unavailable');
+        rendered = renderCustomerDebts(prepareCustomerDebts(rows), 'נתוני דמה בלבד');
       } else {
         const values = await summary(ctx.userId, frame.seasonId);
         if (!values) throw new Error('unavailable');
@@ -172,7 +190,9 @@ export class GroqAssistantEngine implements AssistantEngine {
       return { text: FETCH_FAILED_TEXT, providerText: requestStateMarker({ ...state, pending: { operation: frame.operation, awaitingSeason: false } }, stateAuth) };
     }
     if (!stillAllowed()) throw new AssistantRefusal('assistant_disabled', 'העוזר עדיין לא מחובר');
-    return { text: `עונה: ${row.name} (נתוני דמה בלבד)\n\n${rendered}`, providerText: requestStateMarker({ version: 1, success: frame, pending: null }, stateAuth) };
+    // Debt has no season of its own; its header already carries the fake-data label.
+    const text = frame.operation === 'customer_debt' ? rendered : `עונה: ${row.name} (נתוני דמה בלבד)\n\n${rendered}`;
+    return { text, providerText: requestStateMarker({ version: 1, success: frame, pending: null }, stateAuth) };
   }
 
   /** Validates the model's parts against the user's latest message, then answers every part from the server: data, fixed explanations or a clarification. */
@@ -219,6 +239,22 @@ export class GroqAssistantEngine implements AssistantEngine {
       }
       return inventoryRows;
     };
+    let monthlyRows: MonthlySalesRow[] | null | undefined;
+    const getMonthly = async () => {
+      if (monthlyRows === undefined) {
+        if (!this.monthly) monthlyRows = null;
+        else { try { monthlyRows = await this.monthly(userId, seasonId, null); } catch { monthlyRows = null; } }
+      }
+      return monthlyRows;
+    };
+    let debtRows: CustomerWithBalance[] | null | undefined;
+    const getDebts = async () => {
+      if (debtRows === undefined) {
+        if (!this.debts) debtRows = null;
+        else { try { debtRows = await this.debts(userId); } catch { debtRows = null; } }
+      }
+      return debtRows;
+    };
     let failed = false;
     for (const p of parts) {
       if (p.kind === 'unsupported_supplier_price') { blocks.push(REFUSAL_SUPPLIER_PRICE); markers.push(REFUSAL_SUPPLIER_PRICE_PROVIDER); continue; }
@@ -236,6 +272,16 @@ export class GroqAssistantEngine implements AssistantEngine {
         if (!values) { failed = true; break; }
         const dk = `s|${[...fields].sort().join(',')}`;
         if (!done.has(dk)) { done.add(dk); blocks.push(renderSummary(values, fields, scopeLabel)); markers.push(...p.refs.filter((r) => r !== 'inventory.table').map((r) => `[${r}]`)); }
+      }
+      if (p.refs.includes('sales.monthly')) {
+        const rows = await getMonthly();
+        if (!rows) { failed = true; break; }
+        if (!done.has('m|all')) { done.add('m|all'); blocks.push(renderMonthlySalesGrouped(prepareMonthlySales(rows), scopeLabel ?? SCOPE_LABEL)); markers.push('[sales.monthly]'); }
+      }
+      if (p.refs.includes('debts.customers')) {
+        const rows = await getDebts();
+        if (!rows) { failed = true; break; }
+        if (!done.has('d|all')) { done.add('d|all'); blocks.push(renderCustomerDebts(prepareCustomerDebts(rows), scopeLabel ?? SCOPE_LABEL)); markers.push('[debts.customers]'); }
       }
       if (p.refs.includes('inventory.table')) {
         const rows = await getInventory();
