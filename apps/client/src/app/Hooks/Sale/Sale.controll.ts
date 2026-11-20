@@ -4,6 +4,7 @@ import { FormEvent, useMemo, useRef, useState } from 'react';
 import { OrderEditData, CreatedSale, OrderStatus, SaleMode, Season, validateSaleInput } from '@seasonal-manager/shared-types';
 import { fetchCustomers } from '../../Services/Customer/Customer.servise';
 import { fetchInventory } from '../../Services/Inventory/Inventory.servise';
+import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
 
 import { useAsync, useReloadable } from '@seasonal-manager/client-utils';
 import { SaleLineState, emptySaleLine, groupInventory, negativeConsignmentErrors, quantityErrors, saleFormToInput, saleTotal } from '../../Helpers/Sale/Sale.helpers';
@@ -47,6 +48,7 @@ export function useSaleForm(season: Season, onSaved: (sale: CreatedSale) => void
       const sale = edit ? await patchBody(`/api/sales/${edit.id}`, { ...checked.value, expectedRevision: edit.data.input.expectedRevision }) : await createSale(checked.value);
       setLines([emptySaleLine()]);
       setReloadKey((k) => k + 1);
+      dispatchAlertsChanged();
       onSaved(sale ?? { linesSaved: checked.value.lines.length, total: saleTotal(lines, groups) });
     } catch (err) {
       setErrors(messageOf(err));
@@ -74,8 +76,8 @@ export function useOrders(seasonId: number) {
     orders: data, error, refreshError,
     reload,
     update,
-    markPickedUp: (saleId: number) => runAndReload(() => markOrderPickedUp(saleId)),
-    activate: (saleId: number) => runAndReload(() => activateOrder(saleId)),
-    cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)),
+    markPickedUp: (saleId: number) => runAndReload(() => markOrderPickedUp(saleId)).then((r) => { dispatchAlertsChanged(); return r; }),
+    activate: (saleId: number) => runAndReload(() => activateOrder(saleId)).then((r) => { dispatchAlertsChanged(); return r; }),
+    cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)).then((r) => { dispatchAlertsChanged(); return r; }),
   };
-}
+      }
