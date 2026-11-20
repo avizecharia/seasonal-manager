@@ -362,4 +362,4 @@ export function managedPurchaseLaneInterpreter(
     (raw) => (valid(purchaseInterpretationSchema, raw) ? raw : null),
   );
   return { channel: "external_live", enabled: (ctx) => core.enabled(ctx), interpret: (input) => core.interpret(input) };
-    }
+}
