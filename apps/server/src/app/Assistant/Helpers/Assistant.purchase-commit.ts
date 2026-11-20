@@ -27,6 +27,8 @@ export interface PurchaseCommitReceipt {
   supplierId: number | null;
   purchaseId: number;
   totalCents: number | null;
+  /** The reviewed status choice, pinned into the receipt with the manifest. */
+  status: PurchasePreflightManifest["status"];
 }
 
 /** Minimal atomic store contract. `transaction` must be all-or-nothing. */
@@ -104,6 +106,7 @@ export async function commitPurchaseManifest(
       supplierId,
       purchaseId,
       totalCents: manifest.totalCents,
+      status: manifest.status,
     };
     await tx.putReceipt(receipt);
     return receipt;

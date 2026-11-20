@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PurchaseStatus } from "@seasonal-manager/shared-types";
 import {
   AssistantApiError,
   confirmPurchaseProposal,
@@ -10,13 +11,23 @@ import { PurchaseProposalReview } from "./PurchaseProposalReview";
 
 /**
  * Purchase lane container: review-only chat staging plus the separate
- * explicit final confirmation - the lane's only save path. A confirmed
- * purchase is created as a draft and activated on goods arrival.
+ * explicit final confirmation - the lane's only save path. Before saving,
+ * the reviewer explicitly picks the purchase status (טיוטה/פעילה), exactly
+ * like the regular purchase form; the chosen status stays visible and is
+ * persisted atomically with the purchase.
  */
 export function DurablePurchaseProposal({ id }: { id: number }) {
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState("");
-  const [receipt, setReceipt] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{
+    purchaseId: number;
+    status: PurchaseStatus;
+  } | null>(null);
+  // Mirrors the regular purchase form's default (emptyPurchaseForm: פעילה).
+  const [status, setStatus] = useState<"draft" | "active">("active");
+
+  const statusLabel = (s: "draft" | "active") =>
+    s === "active" ? "פעילה" : "טיוטה";
 
   return (
     <DurableLane
@@ -27,19 +38,46 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
       staleCode="purchase_proposal_stale"
       loadingLabel="טוען הצעת רכישה..."
       render={(snapshot, onSend, enabled) => {
-        const saved = snapshot.receipt !== null || receipt !== null;
+        const savedReceipt = snapshot.receipt
+          ? {
+              purchaseId: snapshot.receipt.purchaseId,
+              status: snapshot.receipt.status,
+            }
+          : receipt;
+        const saved = savedReceipt !== null;
         return (
           <>
             {saved ? (
               <p role="status" className="customer-status">
-                נשמרה טיוטת רכישה
-                {snapshot.receipt
-                  ? ` מספר ${snapshot.receipt.purchaseId}`
-                  : ""}
-                . אפשר להפעיל אותה במסך הרכישות עם קליטת הסחורה.
+                {savedReceipt.status === PurchaseStatus.Active
+                  ? `נשמרה רכישה פעילה מספר ${savedReceipt.purchaseId}.`
+                  : `נשמרה טיוטת רכישה מספר ${savedReceipt.purchaseId}. אפשר להפעיל אותה במסך הרכישות עם קליטת הסחורה.`}
               </p>
             ) : (
               <div className="lane-confirm">
+                <fieldset className="lane-confirm-status">
+                  <legend>סטטוס הרכישה</legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="purchase-status"
+                      value="active"
+                      checked={status === "active"}
+                      onChange={() => setStatus("active")}
+                    />{" "}
+                    פעילה
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="purchase-status"
+                      value="draft"
+                      checked={status === "draft"}
+                      onChange={() => setStatus("draft")}
+                    />{" "}
+                    טיוטה
+                  </label>
+                </fieldset>
                 <button
                   type="button"
                   disabled={!snapshot.preview.readyForReview || confirming}
@@ -47,8 +85,14 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
                     setConfirming(true);
                     setConfirmError("");
                     try {
-                      const { receipt: r } = await confirmPurchaseProposal(id);
-                      setReceipt(String(r.purchaseId));
+                      const { receipt: r } = await confirmPurchaseProposal(
+                        id,
+                        status,
+                      );
+                      setReceipt({
+                        purchaseId: r.purchaseId,
+                        status: r.status,
+                      });
                     } catch (e) {
                       setConfirmError(
                         e instanceof AssistantApiError
@@ -60,7 +104,9 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
                     }
                   }}
                 >
-                  {confirming ? "שומר..." : "אישור סופי ושמירת טיוטת רכישה"}
+                  {confirming
+                    ? "שומר..."
+                    : `אישור סופי ושמירת רכישה ${statusLabel(status)}`}
                 </button>
                 {confirmError && <p role="alert">{confirmError}</p>}
               </div>

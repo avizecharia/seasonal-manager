@@ -48,23 +48,26 @@ export class PurchaseProposalController {
     return this.service.send(id, body);
   }
 
-  /** The explicit final confirmation: the lane's only save path. Same
-   * header/origin CSRF guard as the other proposal-save endpoints. */
+  /** The explicit final confirmation: the lane's only save path. The body
+   * carries the reviewer's status choice (draft/active, mirroring the regular
+   * purchase form's טיוטה/פעילה); same header/origin CSRF guard as the other
+   * proposal-save endpoints. */
   @Post(":id/confirm")
   @HttpCode(201)
   confirm(
     @Param("id", ParseIntPipe) id: number,
     @Body(
       new JoiValidationPipe(
-        Joi.object({}).prefs({ stripUnknown: false, allowUnknown: false }),
+        Joi.object({
+          status: Joi.string().valid("draft", "active").required(),
+        }).prefs({ stripUnknown: false, allowUnknown: false }),
       ),
     )
-    _body: Record<string, never>,
+    body: { status: "draft" | "active" },
     @Req() req: Request,
   ) {
-    void _body;
     assertCustomerSaveRequest(req);
-    return this.service.confirm(id);
+    return this.service.confirm(id, body.status);
   }
 
   @Get(":id/recovery")

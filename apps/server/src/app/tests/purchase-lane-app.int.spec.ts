@@ -83,12 +83,22 @@ const run = process.env['PURCHASE_APP_ACCEPTANCE'] === '1';
       expect(snap.body.preview.readyForReview).toBe(true);
       expect(snap.body.preview.saved).toBe(false);
 
-      // The confirm endpoint requires the proposal-save CSRF header.
-      expect((await call(`assistant/purchase-proposals/${id}/confirm`, {})).status).toBe(403);
-      const confirmed = await call(`assistant/purchase-proposals/${id}/confirm`, {}, 11, 'POST', { 'x-proposal-request': '1' });
+      // The confirm endpoint requires the proposal-save CSRF header and the
+      // reviewer's explicit status choice (validation precedes the guard).
+      expect(
+        (await call(`assistant/purchase-proposals/${id}/confirm`, {}, 11, 'POST', { 'x-proposal-request': '1' })).status,
+      ).toBe(400);
+      expect(
+        (await call(`assistant/purchase-proposals/${id}/confirm`, { status: 'active' })).status,
+      ).toBe(403);
+      const confirmed = await call(`assistant/purchase-proposals/${id}/confirm`, { status: 'active' }, 11, 'POST', { 'x-proposal-request': '1' });
       expect(confirmed.status).toBe(201);
       const receipt = confirmed.body.receipt;
       expect(receipt.totalCents).toBe(70000);
+      expect(receipt.status).toBe('active');
+      const savedPurchase = await ds.getRepository(PurchaseEntity).findOneByOrFail({ id: receipt.purchaseId });
+      expect(savedPurchase.status).toBe('active');
+      expect(savedPurchase.activatedAt).toEqual(expect.any(Number));
 
       // Client-uncertain path: recovery returns exactly what confirm returned.
       const recovered = await call(`assistant/purchase-proposals/${id}/recovery`);
@@ -99,7 +109,7 @@ const run = process.env['PURCHASE_APP_ACCEPTANCE'] === '1';
       app = await boot();
       const afterRestart = await call(`assistant/purchase-proposals/${id}/recovery`);
       expect(afterRestart.body).toEqual({ receipt });
-      const replayed = await call(`assistant/purchase-proposals/${id}/confirm`, {}, 11, 'POST', { 'x-proposal-request': '1' });
+      const replayed = await call(`assistant/purchase-proposals/${id}/confirm`, { status: 'active' }, 11, 'POST', { 'x-proposal-request': '1' });
       expect(replayed.status).toBe(201);
       expect(replayed.body.receipt).toEqual(receipt);
       const purchases = await ds.getRepository(PurchaseEntity).count();

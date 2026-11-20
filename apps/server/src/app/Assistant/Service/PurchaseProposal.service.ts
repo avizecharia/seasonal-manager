@@ -287,10 +287,15 @@ export class PurchaseProposalService {
 
   /**
    * The ONLY save path of the lane: explicit confirmation, separate from the
-   * chat. Builds the canonical manifest from the reviewed state and commits
-   * atomically. Retries are safe: the same draft returns its original receipt.
+   * chat. Builds the canonical manifest from the reviewed state plus the
+   * reviewer's explicit status choice and commits atomically. Retries are
+   * safe: the same draft returns its original receipt. `draft`/`active`
+   * mirrors the regular purchase form's טיוטה/פעילה choice.
    */
-  async confirm(id: number): Promise<{ receipt: PurchaseLaneReceipt }> {
+  async confirm(
+    id: number,
+    status: "draft" | "active",
+  ): Promise<{ receipt: PurchaseLaneReceipt }> {
     const owner = currentUserId();
     const { state, ctx, catalog } = await this.ds.transaction(async (m) => {
       const found = await this.owned(m, id);
@@ -333,9 +338,10 @@ export class PurchaseProposalService {
       newSupplier: state.newSupplier,
       type: state.type!,
       consignmentPercent: state.consignmentPercent,
-      // Confirmed chat purchases are created as drafts and activated on goods
-      // arrival, matching the existing purchase flow.
-      status: PurchaseStatus.Draft,
+      // The reviewer's explicit choice, mirroring the regular purchase form:
+      // פעילה activates on save (server stamps the activation time), טיוטה
+      // stays a draft until activated on goods arrival.
+      status: status === "active" ? PurchaseStatus.Active : PurchaseStatus.Draft,
       lines: state.lines.map((l) => ({
         productId: l.productId,
         product: productName(l.productId),

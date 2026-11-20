@@ -12,7 +12,7 @@
  *   lineAmount = boxCount * COALESCE(boxPriceCents, round(itemsPerBox * unitCost * 100))
  * Canonical persistence-time computation stays in the money owner's module/SQL.
  */
-import type { GoodsType } from "./domain";
+import { PurchaseStatus, type GoodsType } from "./domain";
 
 export interface PurchaseProposalLine {
   productId: number;
@@ -108,6 +108,8 @@ export interface PurchaseLaneReceipt {
   supplierId: number | null;
   purchaseId: number;
   totalCents: number | null;
+  /** The status the reviewer chose at confirmation (טיוטה/פעילה). */
+  status: PurchaseStatus;
   createdAt: number;
 }
 
