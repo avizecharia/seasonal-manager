@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DeletePreview, OrderStatus, Season, SaleGroupRow, SaleMode } from '@seasonal-manager/shared-types';
 import { ConfirmDialog, EntityCreateFlow, Filterable, FilterField, optionsFromRows, showNotice, useConfirmedAction } from '@seasonal-manager/client-utils';
 import { useOrders } from '../../Hooks/Sale/Sale.controll';
+import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
 import { cancelOrder, fetchOrderGroups } from '../../Services/Sale/Sale.servise';
 import { ORDER_STATUS_LABELS, OrderGroupStatus, orderGroupStatus } from '../../Helpers/Sale/Sale.helpers';
 import { ORDER_DOC_PATH } from '../../Shared/routes.config';
@@ -50,6 +51,7 @@ export function OrdersPage({ season }: { season: Season }) {
     confirm: () => cancelOrder(toCancel!.id),
     // The confirmed cancellation is reflected locally at once - it does not depend on the background reload.
     onDone: () => {
+      dispatchAlertsChanged();
       const id = toCancel!.id;
       setToCancel(null);
       update((rows) => rows?.map((r) => (r.id === id ? { ...r, status: OrderStatus.Cancelled } : r)) ?? rows);
@@ -96,4 +98,4 @@ export function OrdersPage({ season }: { season: Season }) {
       )}
     </section>
   );
-          }
+}
