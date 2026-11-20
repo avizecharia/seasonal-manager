@@ -133,8 +133,10 @@ export function nameProposalPreview<F extends string>(
 
 /** Literal mention guard only, not a language interpreter. Never invent values
  * supplied by a fake or future untrusted interpreter. Fail closed on paraphrase.
- * One explicit Hebrew lamed prefix on a name is grammatical evidence, not an
- * arbitrary substring/stem match. Phone/email retain exact boundaries. */
+ * One explicit grammatical one-letter Hebrew prefix on a name (ל/ב/מ: to/in/from)
+ * at a word boundary is grammatical evidence, not an arbitrary substring/stem
+ * match. Other prefixes (ה/ו/כ/ש) stay rejected: they are not part of this
+ * guard's narrow contract. Phone/email retain exact boundaries. */
 export const literalMention = (
   text: string,
   value: string,
@@ -146,13 +148,13 @@ export const literalMention = (
   while (at !== -1) {
     const before = at === 0 ? "" : source[at - 1];
     const after = source[at + target.length] ?? "";
-    const lamedName =
+    const prefixedName =
       field === "name" &&
       /^[֐-׿]/u.test(target) &&
-      before === "ל" &&
+      (before === "ל" || before === "ב" || before === "מ") &&
       (at === 1 || !/[\p{L}\p{N}]/u.test(source[at - 2]));
     if (
-      (!before || !/[\p{L}\p{N}]/u.test(before) || lamedName) &&
+      (!before || !/[\p{L}\p{N}]/u.test(before) || prefixedName) &&
       (!after || !/[\p{L}\p{N}]/u.test(after))
     )
       return true;
