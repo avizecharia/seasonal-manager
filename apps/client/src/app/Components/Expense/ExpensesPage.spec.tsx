@@ -125,7 +125,7 @@ describe('AlertsBanner', () => {
   it('בלי התראות לא מציג כלום', async () => {
     globalThis.fetch = vi.fn(async () => new Response('[]')) as unknown as typeof fetch;
     const { container } = render(<AlertsBanner seasonId={2} />);
-    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(3));
     expect(container.querySelector('.alerts')).toBeNull();
   });
 });
