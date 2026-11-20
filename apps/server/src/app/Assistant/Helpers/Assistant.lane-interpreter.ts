@@ -10,6 +10,11 @@ export interface LaneInterpretInput<State> {
   text: string;
   context: ProposalContext;
   state: State;
+  /** Every resolved name/value string the payload carries (season, supplier,
+   * new supplier, products, draft fields). The managed gate refuses any
+   * model call unless each string is on the round's synthetic roster, so a
+   * draft holding real catalog values can never reach the provider. */
+  syntheticEvidence?: readonly string[];
 }
 export interface LaneInterpreter<State> {
   enabled(context: ProposalContext): boolean;

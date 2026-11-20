@@ -6,6 +6,8 @@ import { SupplierProposalController } from "./Assistant/Control/SupplierProposal
 import { SupplierProposalService } from "./Assistant/Service/SupplierProposal.service";
 import { PurchaseProposalController } from "./Assistant/Control/PurchaseProposal.controller";
 import { PurchaseProposalService } from "./Assistant/Service/PurchaseProposal.service";
+import { SUPPLIER_INTERPRETER, PURCHASE_INTERPRETER } from "./Assistant/Helpers/Assistant.lane-interpreter";
+import { managedSupplierLaneInterpreter, managedPurchaseLaneInterpreter } from "./Assistant/Helpers/Assistant.lane-interpreter-gated";
 import { CustomerProposalFixture } from "./Assistant/Service/CustomerProposal.fixture";
 import {ProposalConfirmationController} from './Assistant/Control/ProposalConfirmation.controller';
 import {ProposalConfirmationService} from './Assistant/Service/ProposalConfirmation.service';
@@ -78,6 +80,8 @@ import { SupplierService } from './Partners/Supplier/Service/Supplier.servise';
   controllers: [CustomerConfirmationController, CustomerProposalController, SupplierProposalController, PurchaseProposalController, ProposalConfirmationController,OrderProposalController, AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
   providers: [
     CustomerConfirmationService, CustomerProposalService, SupplierProposalService, PurchaseProposalService, CustomerProposalFixture,
+    { provide: SUPPLIER_INTERPRETER, useFactory: (ledger: PostgresTokenLedger) => managedSupplierLaneInterpreter(ledger), inject: [PostgresTokenLedger] },
+    { provide: PURCHASE_INTERPRETER, useFactory: (ledger: PostgresTokenLedger) => managedPurchaseLaneInterpreter(ledger), inject: [PostgresTokenLedger] },
     { provide: CUSTOMER_INTERPRETER, useFactory: (ledger: PostgresTokenLedger, fixtures: CustomerProposalFixture) => managedCustomerInterpreter(ledger, fixtures), inject: [PostgresTokenLedger, CustomerProposalFixture] },
     ProposalFixtureRegistry,ProposalConfirmationService,{provide:LOCAL_PROPOSAL_CATALOG,useFactory:(r:ProposalFixtureRegistry)=>r.configured()?r.source():undefined,inject:[ProposalFixtureRegistry]},
     { provide: PROPOSAL_INTERPRETER, useFactory: (ledger: PostgresTokenLedger, registry: ProposalFixtureRegistry) => managedProposalInterpreter(ledger, registry), inject: [PostgresTokenLedger, ProposalFixtureRegistry] },

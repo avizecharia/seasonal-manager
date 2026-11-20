@@ -23,6 +23,7 @@ const CODES = [
   "invalid_candidate",
   "invalid_interpretation",
   "interpretation_fixture_mismatch",
+  "interpretation_not_synthetic",
   "fixture_unavailable",
 ] as const;
 export type ProposalFailureCode = (typeof CODES)[number];

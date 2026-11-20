@@ -66,6 +66,10 @@ export class SupplierProposalService {
           text: input.content,
           context: { ...ctx },
           state: structuredClone(state),
+          // Synthetic-only scope evidence for the managed gate.
+          syntheticEvidence: [state.fields.name, state.fields.phone, state.fields.email].filter(
+            (s): s is string => typeof s === "string" && s.length > 0,
+          ),
         }),
         new Promise<never>((_, reject) => {
           timer = setTimeout(

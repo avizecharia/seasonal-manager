@@ -70,15 +70,25 @@ export class PurchaseProposalService {
     input: SendProposalInput,
     state: ChatPurchaseProposal,
     ctx: { ownerId: number; conversationId: number; draftId: string },
+    catalog: PurchaseProposalCatalog,
   ): Promise<unknown> {
     if (!this.interpreter?.enabled(ctx)) return fakePurchaseInterpreter(input.content);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      // Synthetic-only scope evidence: every resolved name the payload
+      // carries, so the managed gate can refuse real catalog values.
+      const names = [
+        catalog.seasons.find((s) => s.id === state.seasonId)?.name,
+        catalog.suppliers.find((s) => s.id === state.supplierId)?.name,
+        state.newSupplier?.name,
+        ...state.lines.map((l) => catalog.products.find((p) => p.id === l.productId)?.name),
+      ];
       const raw = await Promise.race([
         this.interpreter.interpret({
           text: input.content,
           context: { ...ctx },
           state: structuredClone(state),
+          syntheticEvidence: names.filter((s): s is string => typeof s === "string" && s.length > 0),
         }),
         new Promise<never>((_, reject) => {
           timer = setTimeout(
@@ -236,7 +246,7 @@ export class PurchaseProposalService {
       const catalog = await this.catalog(m);
       const result = applyPurchaseProposalInterpretation(
         state,
-        await this.candidate(input, state, ctx),
+        await this.candidate(input, state, ctx, catalog),
         input.content,
         input.expectedRevision,
         ctx,
