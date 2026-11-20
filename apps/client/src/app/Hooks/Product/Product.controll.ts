@@ -1,4 +1,5 @@
 import { useReloadable } from '@seasonal-manager/client-utils';
+import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
 import { useEntityForm } from '@seasonal-manager/client-utils';
 import { useState } from 'react';
 import { Product, Season, validateProductInput, validateProductUpdate } from '@seasonal-manager/shared-types';
@@ -18,7 +19,7 @@ export function useProductEditForm(product: Product, onSaved: () => void) {
     initial: () => productToEditForm(product),
     validate: (values) => validateProductUpdate(editFormToInput(values)),
     save: (input) => updateProduct(product.id, input),
-    onSaved,
+    onSaved: () => { dispatchAlertsChanged(); onSaved(); },
     reset: (current) => current,
   });
 }
@@ -30,7 +31,7 @@ export function useProductForm(season: Season, onCreated: () => void) {
     initial: emptyProductForm,
     validate: (values) => validateProductInput(productFormToInput(season.id, values)),
     save: createProduct,
-    onSaved: onCreated,
+    onSaved: () => { dispatchAlertsChanged(); onCreated(); },
     reset: (current) => ({ ...emptyProductForm, supplierId: current.supplierId }),
   });
 
@@ -45,4 +46,3 @@ export function useProductBuyers(seasonId: number) {
   );
   return { buyers: data, error, open: setProductId, close: () => setProductId(null), isOpen: productId !== null };
 }
-
