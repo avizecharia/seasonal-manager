@@ -74,9 +74,11 @@ d('AssistantMonthlyDal: monthly sales against PostgreSQL', () => {
       { userId: a.id, categoryId: catA.id, supplierId: supA.id, name: 'מוצר א2', basePrice: 33.33 },
     ]);
     const receipt = await ds.getRepository(GoodsReceiptEntity).save({ userId: a.id, seasonId: seasonA.id, supplierId: supA.id, type: GoodsType.Regular, unitCost: 10, receivedAt: day('2026-09-01') });
-    const [b1, b2] = await ds.getRepository(BoxEntity).save([
+    const [b1, b2, b2whole] = await ds.getRepository(BoxEntity).save([
       { userId: a.id, seasonId: seasonA.id, productId: p1.id, goodsReceiptId: receipt.id, itemCount: 10 },
       { userId: a.id, seasonId: seasonA.id, productId: p2.id, goodsReceiptId: receipt.id, itemCount: 10 },
+      // Whole-box invariant: a real sale's quantity is always its box's itemCount.
+      { userId: a.id, seasonId: seasonA.id, productId: p2.id, goodsReceiptId: receipt.id, itemCount: 5 },
     ]);
     const customer = await ds.getRepository(CustomerEntity).save({ userId: a.id, name: 'לקוח א' });
     const sale = (row: Partial<SaleEntity>) => ({ userId: a.id, seasonId: seasonA.id, customerId: customer.id, mode: SaleMode.OnSpot, status: 'active', quantity: 1, pickedUp: false, ...row });
@@ -87,8 +89,9 @@ d('AssistantMonthlyDal: monthly sales against PostgreSQL', () => {
       sale({ transactionId: TX1, boxId: b2.id, quantity: 2, createdAt: Date.parse('2026-09-15T09:00:00Z') }), // 2 * 33.33
       // tx2: overridePrice wins over basePrice; 23:30 IDT is still September.
       sale({ boxId: b1.id, overridePrice: 100, createdAt: Date.parse('2026-09-30T20:30:00Z') }), // 100
-      // tx5: per-box exact override covers the whole line (150 for 5 cartons, never 5 x 33.33).
-      sale({ boxId: b2.id, quantity: 5, overrideBoxPrice: 150, createdAt: Date.parse('2026-09-17T09:00:00Z') }), // 150
+      // tx5: per-box exact override covers the whole line (150 for the 5-carton box, never 5 x 33.33);
+      // quantity equals the box's itemCount, matching the whole-box sale invariant.
+      sale({ boxId: b2whole.id, quantity: 5, overrideBoxPrice: 150, createdAt: Date.parse('2026-09-17T09:00:00Z') }), // 150
       // tx3: 00:30 IDT on Oct 1 (21:30 UTC Sep 30) -> October wall, never September.
       sale({ boxId: b1.id, overridePrice: 200, createdAt: Date.parse('2026-09-30T21:30:00Z') }), // 200
       // tx4: plain October.

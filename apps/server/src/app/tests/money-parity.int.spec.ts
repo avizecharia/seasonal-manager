@@ -112,4 +112,35 @@ d('שוויון נוסחאות הכסף: SQL מול TS', () => {
       }),
     );
   });
+
+  it('עוגן ידני מדויק: ציפיות 100/97 מחושבות ביד, לא דרך העזרים', async () => {
+    // Independent oracle: every expectation below is a hand-computed literal, so the
+    // canonical helpers themselves are anchored, not only SQL<->TS agreement.
+    await ds.transaction((m) =>
+      runAsUser(1, async () => {
+        const customer = await m.save(CustomerEntity, { name: 'לקוח עוגן' });
+        const product = await m.save(ProductEntity, { categoryId: 1, supplierId: 1, name: 'מוצר עוגן', basePrice: 1 });
+        const receipt = await m.save(GoodsReceiptEntity, { seasonId: 1, supplierId: 1, type: GoodsType.Regular, unitCost: 1, receivedAt: Date.now() });
+        const box97 = await m.save(BoxEntity, { seasonId: 1, productId: product.id, goodsReceiptId: receipt.id, itemCount: 97 });
+        const lineQ = `SELECT ${LINE_AMOUNT_SQL} AS amount FROM "sale" sale JOIN "box" box ON box.id = sale."boxId" JOIN "product" product ON product.id = box."productId" WHERE sale.id = $1`;
+        // Hand: 97 units x 1.00 = 97.00.
+        const s1 = await m.save(SaleEntity, { seasonId: 1, customerId: customer.id, boxId: box97.id, mode: SaleMode.OnSpot, quantity: 97, createdAt: Date.now() });
+        // Hand: per-box exact 100 covers the whole 97-unit line -> 100.00, never 97 x 1.00.
+        const s2 = await m.save(SaleEntity, { seasonId: 1, customerId: customer.id, boxId: box97.id, mode: SaleMode.OnSpot, quantity: 97, overrideBoxPrice: 100, createdAt: Date.now() });
+        expect(Number(((await m.query(lineQ, [s1.id])) as { amount: string }[])[0].amount)).toBe(97);
+        expect(Number(((await m.query(lineQ, [s2.id])) as { amount: string }[])[0].amount)).toBe(100);
+        // Hand: receipt boxPrice 100 covers the whole 97-item box -> 100.00, never 97 x unitCost.
+        const boxPriceReceipt = await m.save(GoodsReceiptEntity, { seasonId: 1, supplierId: 1, type: GoodsType.Regular, boxPrice: 100, receivedAt: Date.now() });
+        const pricedBox = await m.save(BoxEntity, { seasonId: 1, productId: product.id, goodsReceiptId: boxPriceReceipt.id, itemCount: 97 });
+        const costRows = (await m.query(`SELECT ${BOX_COST_SQL} AS cost FROM "box" box JOIN "goods_receipt" receipt ON receipt.id = box."goodsReceiptId" WHERE box.id = $1`, [pricedBox.id])) as { cost: string }[];
+        expect(Number(costRows[0].cost)).toBe(100);
+        // Hand: consignment 97% of a 100.00 line = 97.00 exactly.
+        const consReceipt = await m.save(GoodsReceiptEntity, { seasonId: 1, supplierId: 1, type: GoodsType.Consignment, consignmentPercent: 97, receivedAt: Date.now() });
+        const consBox = await m.save(BoxEntity, { seasonId: 1, productId: product.id, goodsReceiptId: consReceipt.id, itemCount: 97 });
+        const s3 = await m.save(SaleEntity, { seasonId: 1, customerId: customer.id, boxId: consBox.id, mode: SaleMode.OnSpot, quantity: 97, overrideBoxPrice: 100, createdAt: Date.now() });
+        const owedRows = (await m.query(`SELECT ${consignmentOwedSql(LINE_AMOUNT_SQL)} AS owed FROM "sale" sale JOIN "box" box ON box.id = sale."boxId" JOIN "product" product ON product.id = box."productId" JOIN "goods_receipt" receipt ON receipt.id = box."goodsReceiptId" WHERE sale.id = $1`, [s3.id])) as { owed: string }[];
+        expect(Number(owedRows[0].owed)).toBe(97);
+      }),
+    );
+  });
 });
