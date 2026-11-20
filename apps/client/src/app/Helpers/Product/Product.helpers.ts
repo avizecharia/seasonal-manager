@@ -20,9 +20,10 @@ export interface ProductFormState {
   carryOver: boolean;
   basePrice: string;
   purchaseCost: string;
+  alertThreshold: string;
 }
 
-export const emptyProductForm: ProductFormState = { supplierId: '', name: '', species: '', grade: '', carryOver: true, basePrice: '', purchaseCost: '' };
+export const emptyProductForm: ProductFormState = { supplierId: '', name: '', species: '', grade: '', carryOver: true, basePrice: '', purchaseCost: '', alertThreshold: '0' };
 
 export function productFormToInput(seasonId: number, form: ProductFormState): CreateProductInput {
   return {
@@ -34,6 +35,7 @@ export function productFormToInput(seasonId: number, form: ProductFormState): Cr
     carryOver: form.carryOver,
     basePrice: form.basePrice.trim() === '' ? NaN : Number(form.basePrice),
     purchaseCost: form.purchaseCost.trim() === '' ? undefined : Number(form.purchaseCost),
+    alertThreshold: form.alertThreshold.trim() === '' ? 0 : Number(form.alertThreshold),
   };
 }
 
@@ -45,6 +47,7 @@ export interface ProductEditState {
   carryOver: boolean;
   basePrice: string;
   purchaseCost: string;
+  alertThreshold: string;
 }
 
 export const productToEditForm = (p: Product): ProductEditState => ({
@@ -54,6 +57,7 @@ export const productToEditForm = (p: Product): ProductEditState => ({
   carryOver: p.carryOver,
   basePrice: p.basePrice == null ? '' : String(p.basePrice),
   purchaseCost: p.purchaseCost == null ? '' : String(p.purchaseCost),
+  alertThreshold: String(p.alertThreshold ?? 0),
 });
 
 export function editFormToInput(form: ProductEditState): UpdateProductInput {
@@ -64,5 +68,6 @@ export function editFormToInput(form: ProductEditState): UpdateProductInput {
     carryOver: form.carryOver,
     basePrice: form.basePrice.trim() === '' ? NaN : Number(form.basePrice),
     purchaseCost: form.purchaseCost.trim() === '' ? null : Number(form.purchaseCost),
+    alertThreshold: form.alertThreshold.trim() === '' ? 0 : Number(form.alertThreshold),
   };
 }

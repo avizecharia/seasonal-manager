@@ -46,6 +46,9 @@ export function ProductForm({ season, onCreated }: { season: Season; onCreated: 
       <label>מחיר מכירה (₪)
         <input inputMode="decimal" value={values.basePrice} onChange={(e) => setField('basePrice', e.target.value)} />
       </label>
+      <label>סף התראת מלאי (קרטונים, לא חובה)
+        <input inputMode="numeric" placeholder="0" value={values.alertThreshold} onChange={(e) => setField('alertThreshold', e.target.value)} />
+      </label>
       {errors.length > 0 && <ul className="errors" role="alert">{errors.map((message) => <li key={message}>{message}</li>)}</ul>}
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'הוסף מוצר'}</button>
     </form>

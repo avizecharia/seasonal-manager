@@ -43,10 +43,16 @@ export function PurchaseForm({ season, onCreated, purchase }: { season: Season; 
           <label className="cost-field"><span className="cost-label">יחידות בקרטון</span>
           <input aria-label={`יחידות בקרטון בשורה ${i + 1}`} inputMode="numeric" placeholder="יחידות בקרטון" value={l.itemsPerBox} onChange={(e) => setLine(i, { itemsPerBox: e.target.value })} /></label>
           {values.type !== GoodsType.Consignment && (
-            <label className="cost-field">
-              <span className="cost-label">עלות יחידה (₪)</span>
-              <input aria-label={`עלות יחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="עלות יחידה (₪)" value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} />
-            </label>
+            <>
+              <label className="cost-field">
+                <span className="cost-label">עלות יחידה (₪)</span>
+                <input aria-label={`עלות יחידה בשורה ${i + 1}`} inputMode="decimal" placeholder="עלות יחידה (₪)" value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value, ...(e.target.value !== '' ? { boxPrice: '' } : {}) })} />
+              </label>
+              <label className="cost-field">
+                <span className="cost-label">או מחיר לארגז (₪)</span>
+                <input aria-label={`מחיר לארגז בשורה ${i + 1}`} inputMode="decimal" placeholder="מחיר לארגז (₪)" value={l.boxPrice} onChange={(e) => setLine(i, { boxPrice: e.target.value, ...(e.target.value !== '' ? { unitCost: '' } : {}) })} />
+              </label>
+            </>
           )}
           {values.lines.length > 1 && <button type="button" className="link icon-action" aria-label="הסר" title="הסר" onClick={() => removeLine(i)}><TrashIcon /></button>}
         </div>

@@ -42,7 +42,7 @@ describe('ProductsPage', () => {
     fireEvent.click(screen.getByLabelText(/עובר לעונה הבא/));
     fireEvent.change(screen.getByLabelText(/מחיר מכירה/), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));
-    await waitFor(() => expect(calls).toEqual([{ url: '/api/products/3', body: { name: 'לולב', species: null, grade: null, carryOver: true, basePrice: 50, purchaseCost: null } }]));
+    await waitFor(() => expect(calls).toEqual([{ url: '/api/products/3', body: { name: 'לולב', species: null, grade: null, carryOver: true, basePrice: 50, purchaseCost: null, alertThreshold: 0 } }]));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('status').textContent).toContain('המוצר עודכן בהצלחה');
   });
@@ -103,6 +103,6 @@ describe('ProductsPage', () => {
     fireEvent.change(screen.getByLabelText(/מחיר מכירה/), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText(/עלות קנייה/), { target: { value: '7' } });
     fireEvent.click(screen.getByText('הוסף מוצר'));
-    await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', carryOver: true, basePrice: 10, purchaseCost: 7 }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith({ seasonId: 1, supplierId: 7, name: 'מוצר חדש', carryOver: true, basePrice: 10, purchaseCost: 7, alertThreshold: 0 }));
   });
 });

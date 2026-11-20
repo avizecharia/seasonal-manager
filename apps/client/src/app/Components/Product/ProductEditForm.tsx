@@ -25,6 +25,9 @@ export function ProductEditForm({ product, onSaved }: { product: Product & { sup
       <label>מחיר מכירה (₪)
         <input inputMode="decimal" value={values.basePrice} onChange={(e) => setField('basePrice', e.target.value)} />
       </label>
+      <label>סף התראת מלאי (קרטונים, לא חובה)
+        <input inputMode="numeric" placeholder="0" value={values.alertThreshold} onChange={(e) => setField('alertThreshold', e.target.value)} />
+      </label>
       <p className="help-text">שינוי המחירים משפיע על מכירות ורכישות חדשות בלבד. עסקאות קיימות לא משתנות.</p>
       {errors.length > 0 && <ul className="errors" role="alert">{errors.map((message) => <li key={message}>{message}</li>)}</ul>}
       <button type="submit" className="primary" disabled={saving}>{saving ? 'שומר...' : 'שמור שינויים'}</button>
