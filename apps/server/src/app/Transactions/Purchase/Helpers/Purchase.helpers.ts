@@ -25,6 +25,7 @@ export function toPurchaseLineRecord(l: PurchaseLineEntity): PurchaseLineRecord 
     boxCount: l.boxCount,
     itemsPerBox: l.itemsPerBox,
     unitCost: l.unitCost ?? null,
+    boxPrice: l.boxPrice ?? null,
     arrivedBoxCount: l.arrivedBoxCount,
     status: l.status,
     arrivedAt: l.arrivedAt ?? null,

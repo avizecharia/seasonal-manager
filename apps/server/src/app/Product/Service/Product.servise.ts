@@ -47,6 +47,7 @@ export class ProductService {
       carryOver: input.carryOver ?? true,
       basePrice: input.basePrice,
       purchaseCost: input.purchaseCost ?? null,
+      alertThreshold: input.alertThreshold ?? 0,
     });
     return toProductRow(await this.dal.findWithSupplier(saved.id));
   }

@@ -76,6 +76,8 @@ export class ProductEntity {
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: num }) basePrice!: number;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) purchaseCost?: number | null;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
+  /** Low-stock alert threshold in cartons: alert when available cartons <= threshold. 0 alerts only when sold out. */
+  @Column({ type: 'int', default: 0 }) alertThreshold!: number;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) archivedAt?: number | null;
 }
 
@@ -109,6 +111,8 @@ export class PurchaseLineEntity {
   @Column() boxCount!: number;
   @Column() itemsPerBox!: number;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
+  /** Per-box purchase price; when set it replaces itemsPerBox x unitCost. Never both (DB CHECK). */
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) boxPrice?: number | null;
   @Column({ default: 0 }) arrivedBoxCount!: number;
   @Column({ type: 'varchar', default: PurchaseLineStatus.Pending }) status!: PurchaseLineStatus;
   @Column({ type: 'bigint', nullable: true, transformer: ms }) arrivedAt?: number | null;
@@ -127,6 +131,8 @@ export class GoodsReceiptEntity {
   @Column({ type: 'varchar' }) type!: GoodsType;
   @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true, transformer: num }) consignmentPercent?: number | null;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) unitCost?: number | null;
+  /** Per-box purchase price; when set it replaces itemCount x unitCost. Never both (DB CHECK). */
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) boxPrice?: number | null;
   @Column({ type: 'bigint', transformer: ms }) receivedAt!: number;
   @Column({ type: 'text', nullable: true }) notes?: string | null;
   @Column({ nullable: true }) purchaseId?: number | null;
@@ -175,6 +181,8 @@ export class SaleEntity {
   @Column({ type: 'varchar', default: 'active' }) status!: string;
   @Column() quantity!: number;
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) overridePrice?: number | null;
+  /** Per-box price override: covers the whole line (one row = one carton). Never both with overridePrice (DB CHECK). */
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true, transformer: num }) overrideBoxPrice?: number | null;
   @Column({ default: false }) pickedUp!: boolean;
   @Column({ type: 'bigint', transformer: ms }) createdAt!: number;
   @Column({ type: 'text', nullable: true }) notes?: string | null;

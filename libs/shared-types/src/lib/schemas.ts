@@ -9,12 +9,17 @@ const MAX_ID = 1_000_000_000;
 const id = () => Joi.number().integer().min(1).max(MAX_ID).required();
 
 
+export const MAX_MONEY = 1_000_000;
+export const MAX_BOX_PRICE = 10_000_000;
+export const MAX_ALERT_THRESHOLD = 2_147_483_647;
+
 export const purchaseLineSchema = Joi.object<PurchaseLineInput>({
   productId: id(),
   boxCount: Joi.number().integer().min(1).max(MAX_BOXES_PER_LINE).required(),
   itemsPerBox: Joi.number().integer().min(1).max(MAX_ITEMS_PER_BOX).required(),
-  unitCost: Joi.number().min(0).max(1_000_000),
-});
+  unitCost: Joi.number().min(0).max(MAX_MONEY),
+  boxPrice: Joi.number().min(0).max(MAX_BOX_PRICE),
+}).oxor('unitCost', 'boxPrice');
 
 export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
   seasonId: id(),
@@ -30,8 +35,8 @@ export const createPurchaseSchema = Joi.object<CreatePurchaseInput>({
 }).custom((value, helpers) => {
   const regular = value.type === GoodsType.Regular;
   for (let i = 0; i < value.lines.length; i++) {
-    const hasCost = value.lines[i].unitCost !== undefined;
-    if (regular && !hasCost) return helpers.message({ custom: `שורה ${i + 1}: חובה להזין מחיר קנייה ליחידה` });
+    const hasCost = value.lines[i].unitCost !== undefined || value.lines[i].boxPrice !== undefined;
+    if (regular && !hasCost) return helpers.message({ custom: `שורה ${i + 1}: חובה להזין מחיר קנייה ליחידה או לארגז` });
     if (!regular && hasCost) return helpers.message({ custom: `שורה ${i + 1}: בקונסיגנציה אין מחיר קנייה` });
   }
   return value;
@@ -96,8 +101,9 @@ export const updateExpenseSchema = Joi.object<UpdateExpenseInput>({
 }).min(1);
 
 export const updateGoodsCostSchema = Joi.object<UpdateGoodsCostInput>({
-  unitCost: Joi.number().greater(0).max(1_000_000).required(),
-});
+  unitCost: Joi.number().greater(0).max(MAX_MONEY),
+  boxPrice: Joi.number().greater(0).max(MAX_BOX_PRICE),
+}).xor('unitCost', 'boxPrice');
 
 export const approveCarryOverSchema = Joi.object<ApproveCarryOverInput>({
   seasonId: id(),
@@ -114,8 +120,9 @@ export const updateProductSchema = Joi.object<UpdateProductInput>({
   species: Joi.string().trim().max(100).allow(null),
   grade: Joi.string().trim().max(100).allow(null),
   carryOver: Joi.boolean(),
-  basePrice: Joi.number().min(0).max(1_000_000),
-  purchaseCost: Joi.number().min(0).max(1_000_000).allow(null),
+  basePrice: Joi.number().min(0).max(MAX_MONEY),
+  purchaseCost: Joi.number().min(0).max(MAX_MONEY).allow(null),
+  alertThreshold: Joi.number().integer().min(0).max(MAX_ALERT_THRESHOLD),
 }).min(1);
 
 export const createSupplierSchema = Joi.object<CreateSupplierInput>({
@@ -146,8 +153,9 @@ export const createSaleSchema = Joi.object<CreateSaleInput>({
     .items(
       Joi.object({
         boxId: id(),
-        overridePrice: Joi.number().min(-1_000_000).max(1_000_000),
-      })
+        overridePrice: Joi.number().min(-MAX_MONEY).max(MAX_MONEY),
+        overrideBoxPrice: Joi.number().min(-MAX_MONEY).max(MAX_BOX_PRICE),
+      }).oxor('overridePrice', 'overrideBoxPrice')
     )
     .min(1)
     .max(MAX_LINES)
@@ -184,8 +192,9 @@ export const createProductSchema = Joi.object<CreateProductInput>({
   species: Joi.string().trim().max(100),
   grade: Joi.string().trim().max(100),
   carryOver: Joi.boolean().default(true),
-  basePrice: Joi.number().min(0).max(1_000_000).required(),
-  purchaseCost: Joi.number().min(0).max(1_000_000),
+  basePrice: Joi.number().min(0).max(MAX_MONEY).required(),
+  purchaseCost: Joi.number().min(0).max(MAX_MONEY),
+  alertThreshold: Joi.number().integer().min(0).max(MAX_ALERT_THRESHOLD).default(0),
 });
 
 export const JOI_OPTIONS: Joi.ValidationOptions = { abortEarly: false, convert: false, stripUnknown: true };
@@ -218,6 +227,9 @@ const FIELD_MESSAGES: Record<string, string> = {
   boxCount: `מספר קרטונים חייב להיות 1-${MAX_BOXES_PER_LINE}`,
   itemsPerBox: `כמות בקרטון חייבת להיות 1-${MAX_ITEMS_PER_BOX}`,
   unitCost: 'מחיר קנייה לא תקין (0-1,000,000)',
+  boxPrice: 'מחיר לארגז לא תקין (0-10,000,000)',
+  overrideBoxPrice: 'מחיר לא תקין',
+  alertThreshold: 'סף התראת מלאי לא תקין (מספר שלם 0 ומעלה)',
   notes: 'הערה חייבת להיות עד 2000 תווים',
 };
 
@@ -227,6 +239,7 @@ function hebrewMessage(d: Joi.ValidationErrorItem): string {
   if (d.type === 'custom') return d.message;
   if (d.path.length === 0) return 'גוף הבקשה חייב להיות אובייקט';
   if (first === 'consignmentPercent') return forbidden ? 'בקנייה רגילה אין אחוז קונסיגנציה' : 'בקונסיגנציה חובה אחוז בין 0 ל-100';
+  if (d.type === 'object.xor' || d.type === 'object.oxor') return 'אי אפשר להזין גם מחיר ליחידה וגם מחיר לארגז';
   if (first === 'lines') {
     if (d.type === 'array.unique') return 'אותו מוצר לא יכול להופיע בשתי שורות באותה רכישה';
     if (typeof second === 'number') return `שורה ${second + 1}: ${FIELD_MESSAGES[String(d.path[2])] ?? 'שורה לא תקינה'}`;

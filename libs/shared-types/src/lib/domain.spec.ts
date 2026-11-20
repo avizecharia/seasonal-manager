@@ -52,7 +52,7 @@ describe('validatePurchaseInput', () => {
     const noCost = { productId: 2, boxCount: 2, itemsPerBox: 12 };
     const r = validatePurchaseInput({ ...base, lines: [base.lines[0], noCost] });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors).toContain('שורה 2: חובה להזין מחיר קנייה ליחידה');
+    if (!r.ok) expect(r.errors).toContain('שורה 2: חובה להזין מחיר קנייה ליחידה או לארגז');
   });
   it('מחיר שורה לא תקין נדחה', () => {
     for (const bad of [-1, 1000001, NaN, 'x']) {

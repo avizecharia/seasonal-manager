@@ -1,3 +1,4 @@
+import { consignmentOwedSql } from '../../../Shared/Helpers/SaleSql.helpers';
 import { Supplier, SupplierSettlement } from '@seasonal-manager/shared-types';
 import { SupplierEntity } from '../../../entities/entities';
 
@@ -52,4 +53,5 @@ export function toSupplierSettlement(
   };
 }
 
-export const owedToSupplierSql = (lineAmountSql: string) => `${lineAmountSql} * receipt.consignmentPercent / 100`;
+/** Canonical consignment debt per line (rounds to agorot, half away from zero). Alias kept for existing call sites. */
+export const owedToSupplierSql = consignmentOwedSql;

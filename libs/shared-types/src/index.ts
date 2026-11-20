@@ -12,3 +12,4 @@ export * from "./lib/proposal-confirmation";
 export * from "./lib/customer-proposal";
 
 export * from './lib/customer-confirmation';
+export * from './lib/money';

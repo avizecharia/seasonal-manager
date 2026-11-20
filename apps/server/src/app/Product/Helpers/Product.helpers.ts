@@ -12,6 +12,7 @@ export const toProductRow = (product: ProductEntity): ProductRow => ({
   carryOver: product.carryOver,
   basePrice: product.basePrice,
   purchaseCost: product.purchaseCost ?? null,
+  alertThreshold: product.alertThreshold ?? 0,
   notes: product.notes ?? null,
   archivedAt: product.archivedAt ?? null,
 });

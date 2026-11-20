@@ -523,7 +523,7 @@ d('API מול PostgreSQL', () => {
     it('רכישה רגילה בלי מחיר קנייה נדחית בהודעה ברורה', async () => {
       const res = await createPurchase({ seasonId: 1, supplierId: 1, type: 'regular', lines: [{ productId: 1, boxCount: 1, itemsPerBox: 5 }] });
       expect(res.status).toBe(400);
-      expect((await res.json()).errors).toContain('שורה 1: חובה להזין מחיר קנייה ליחידה');
+      expect((await res.json()).errors).toContain('שורה 1: חובה להזין מחיר קנייה ליחידה או לארגז');
     });
 
     it('קבלה רגילה מופיעה כשורת הוצאת סחורה במסך ההוצאות, קבלת קונסיגנציה לא', async () => {

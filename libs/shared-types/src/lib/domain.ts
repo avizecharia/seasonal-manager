@@ -1,3 +1,4 @@
+import { roundToAgorot } from './money';
 
 export enum Species {
   Etrog = 'etrog',
@@ -115,6 +116,8 @@ export interface Product {
   purchaseCost?: number | null;
   notes?: string | null;
   archivedAt?: number | null;
+  /** Low-stock alert threshold in cartons: alert when available cartons <= threshold. 0 alerts only when sold out. */
+  alertThreshold: number;
 }
 
 export interface ProductRow extends Product {
@@ -130,6 +133,8 @@ export interface CreateProductInput {
   carryOver?: boolean;
   basePrice: number;
   purchaseCost?: number | null;
+  /** Low-stock alert threshold in cartons. Defaults to 0. */
+  alertThreshold?: number;
 }
 
 export interface Box {
@@ -148,6 +153,8 @@ export interface GoodsReceipt {
   consignmentPercent?: number;
   receivedAt: number;
   unitCost?: number;
+  /** Per-box purchase price; when set it replaces itemCount x unitCost. Never both. */
+  boxPrice?: number;
 }
 
 export enum CustomerType {
@@ -282,7 +289,10 @@ export interface PaymentRow {
 
 export interface SaleLineInput {
   boxId: number;
+  /** Per-unit price override. Never together with overrideBoxPrice. */
   overridePrice?: number;
+  /** Per-box price override: covers the whole line (one row = one carton). Never together with overridePrice. */
+  overrideBoxPrice?: number;
 }
 
 export interface CreateSaleInput {
@@ -306,7 +316,10 @@ export interface SaleRow {
   status: OrderStatus;
   pickedUp: boolean;
   quantity: number;
+  /** Effective per-unit price (overridePrice ?? basePrice); null when the line is priced per box. */
   unitPrice: number;
+  /** Per-box price override; when set, lineTotal equals it. */
+  overrideBoxPrice?: number | null;
   lineTotal: number;
   notes?: string | null;
 }
@@ -369,6 +382,7 @@ export interface Sale {
   boxId: number;
   quantity: number;
   overridePrice?: number;
+  overrideBoxPrice?: number;
   pickedUp?: boolean;
   createdAt: number;
 }
@@ -459,6 +473,8 @@ export interface PurchaseLineRecord {
   boxCount: number;
   itemsPerBox: number;
   unitCost: number | null;
+  /** Per-box purchase price; when set it replaces itemsPerBox x unitCost. Never both. */
+  boxPrice: number | null;
   arrivedBoxCount: number;
   status: PurchaseLineStatus;
   arrivedAt: number | null;
@@ -481,7 +497,10 @@ export interface PurchaseLineInput {
   productId: number;
   boxCount: number;
   itemsPerBox: number;
+  /** Per-unit purchase cost. Never together with boxPrice. */
   unitCost?: number;
+  /** Per-box purchase price (e.g. supplier quotes 100 for a 97-item box). Never together with unitCost. */
+  boxPrice?: number;
 }
 
 export interface ArriveLineInput {
@@ -540,12 +559,17 @@ export interface ExpenseRow {
   kind?: 'goods';
   purchaseId?: number;
   unitCost?: number;
+  /** Per-box price basis of a goods expense; set instead of unitCost when the receipt is priced per box. */
+  boxPrice?: number | null;
   itemCount?: number;
   notes?: string | null;
 }
 
 export interface UpdateGoodsCostInput {
-  unitCost: number;
+  /** New per-unit cost; only for receipts on the unit-cost basis. */
+  unitCost?: number;
+  /** New per-box price; only for receipts on the per-box basis. */
+  boxPrice?: number;
 }
 
 export interface UpdateExpenseInput {
@@ -647,6 +671,8 @@ export interface UpdateProductInput {
   carryOver?: boolean;
   basePrice?: number;
   purchaseCost?: number | null;
+  /** Low-stock alert threshold in cartons. */
+  alertThreshold?: number;
 }
 
 export interface ClosingItem {
@@ -742,8 +768,6 @@ export interface BusinessBackup {
   exportedAt: string;
   data: BusinessBackupData;
 }
-
-const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 
 export function groupSaleRows(rows: SaleRow[]): SaleGroupRow[] {
   const groups = new Map<string, SaleGroupRow>();

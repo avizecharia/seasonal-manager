@@ -77,7 +77,7 @@ export class PurchaseService {
       const p = ensureOwned(await tx.lockPurchase(id), 'הרכישה לא נמצאה');
       if (p.status === PurchaseStatus.Fulfilled || p.lines?.some((l) => l.arrivedBoxCount > 0)) throw new BadRequestException('אפשר לערוך רק לפני קליטת סחורה');
       if (p.lines?.some((l) => l.productId === input.productId)) throw new BadRequestException('המוצר כבר נמצא בשורה אחרת ברכישה');
-      if (p.type === GoodsType.Regular && input.unitCost == null) throw new BadRequestException('חובה להזין מחיר קנייה ליחידה');
+      if (p.type === GoodsType.Regular && input.unitCost == null && input.boxPrice == null) throw new BadRequestException('חובה להזין מחיר קנייה ליחידה או לארגז');
       if (p.type === GoodsType.Consignment && input.unitCost != null) throw new BadRequestException('בקונסיגנציה אין מחיר קנייה');
       const season = ensureOwned(await this.seasons.findOneBy({ id: p.seasonId, userId: currentUserId() }), 'העונה לא נמצאה');
       await this.ensureProducts(season.categoryId, p.supplierId, [input.productId]);
