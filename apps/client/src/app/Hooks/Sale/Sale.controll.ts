@@ -80,4 +80,4 @@ export function useOrders(seasonId: number) {
     activate: (saleId: number) => runAndReload(() => activateOrder(saleId)).then((r) => { dispatchAlertsChanged(); return r; }),
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)).then((r) => { dispatchAlertsChanged(); return r; }),
   };
-      }
+}
