@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { Client } from 'pg';
 import { spawnSync } from 'child_process';
+import { join } from 'path';
 import { buildDataSourceOptions } from '../database/data-source';
 import { buildSecurityDataSourceOptions } from '@seasonal-manager/security/app/database/data-source';
 const url=process.env['DATABASE_URL'];
@@ -19,7 +20,7 @@ const url=process.env['DATABASE_URL'];
  });
  it('explicit forward and reverse preserve real names, no live databases involved',async()=>{
   await sec.query('DELETE FROM app_user');await app.query('UPDATE app_user SET name=$1 WHERE id=71',['שם מקומי']);
-  const run=(flags:string[]=[])=>{const out=spawnSync(process.execPath,['tools/migrate-auth-to-security.mjs',...flags],{cwd:process.cwd(),env:{...process.env,APP_DATABASE_URL:url,SECURITY_DATABASE_URL:url,APP_DB_SCHEMA:a,SECURITY_DB_SCHEMA:b},encoding:'utf8'});expect({status:out.status,error:out.stderr}).toEqual({status:0,error:''});};
+  const run=(flags:string[]=[])=>{const out=spawnSync(process.execPath,[join(__dirname,'..','..','..','..','..','tools','migrate-auth-to-security.mjs'),...flags],{cwd:process.cwd(),env:{...process.env,APP_DATABASE_URL:url,SECURITY_DATABASE_URL:url,APP_DB_SCHEMA:a,SECURITY_DB_SCHEMA:b},encoding:'utf8'});expect({status:out.status,error:out.stderr}).toEqual({status:0,error:''});};
   run();expect((await sec.query('SELECT name FROM app_user WHERE id=71'))[0].name).toBe('שם מקומי');await sec.query('UPDATE app_user SET name=$1 WHERE id=71',['שם מאובטח']);run(['--reverse']);expect((await app.query('SELECT name,"passwordHash" FROM app_user WHERE id=71'))[0]).toEqual({name:'שם מאובטח',passwordHash:'unchanged-hash'});
  });
 });
