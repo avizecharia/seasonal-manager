@@ -3,7 +3,8 @@
  * Proves with SQL, never mocks:
  * - month grouping is Asia/Jerusalem wall time (a UTC-late-September sale lands in October),
  * - single-month filtering compares the truncated wall month, not a raw createdAt range,
- * - the amount is the shared LINE_AMOUNT_SQL semantics (quantity * COALESCE(overridePrice, basePrice)),
+ * - the amount is the shared LINE_AMOUNT_SQL semantics (per-box exact override wins, otherwise
+ *   quantity x the effective unit price), with expectations computed by the canonical TS lineAmount,
  * - one multi-product transaction counts once, drafts are excluded,
  * - tenant scoping is the actual runtime user (currentUserId inside runAsUser), not a passed id,
  * - a read outside a request context throws instead of leaking rows.
@@ -20,7 +21,7 @@ import {
   ALL_ENTITIES, BoxEntity, CustomerEntity, GoodsReceiptEntity, ProductCategoryEntity, ProductEntity,
   SaleEntity, SeasonEntity, SupplierEntity, UserEntity,
 } from '../entities/entities';
-import { GoodsType, SaleMode } from '@seasonal-manager/shared-types';
+import { GoodsType, SaleMode, lineAmount } from '@seasonal-manager/shared-types';
 import { runAsUser } from '../Shared/Tenant/Tenant.helpers';
 import { AssistantMonthlyDal } from '../Assistant/Dal/AssistantMonthly.dal';
 import { monthAnchorOf } from '../Assistant/Helpers/Assistant.monthly';
@@ -36,9 +37,18 @@ d('AssistantMonthlyDal: monthly sales against PostgreSQL', () => {
   const seasons: Record<string, number> = {};
   const day = (isoDay: string) => Date.parse(`${isoDay}T00:00:00Z`);
 
-  // Hand-computed expectations from the fixture below (LINE_AMOUNT_SQL semantics per row).
-  const SEPTEMBER_REVENUE = 70.5 + 2 * 33.33 + 100; // 237.16
-  const OCTOBER_REVENUE = 200 + 33.33; // 233.33
+  // Expectations are computed by the canonical TS money function, never re-derived: the SQL
+  // under test is the twin of lineAmount (locked by money-parity.int.spec), so this suite only
+  // proves grouping, filtering, counting and tenancy.
+  const SEPTEMBER_LINES = [
+    lineAmount({ quantity: 1, basePrice: 70.5 }),
+    lineAmount({ quantity: 2, basePrice: 33.33 }),
+    lineAmount({ quantity: 1, basePrice: 70.5, overridePrice: 100 }),
+    lineAmount({ quantity: 5, basePrice: 33.33, overrideBoxPrice: 150 }), // per-box exact: 150, never 5 x 33.33
+  ];
+  const OCTOBER_LINES = [lineAmount({ quantity: 1, basePrice: 70.5, overridePrice: 200 }), lineAmount({ quantity: 1, basePrice: 33.33 })];
+  const SEPTEMBER_REVENUE = SEPTEMBER_LINES.reduce((sum, v) => sum + v, 0);
+  const OCTOBER_REVENUE = OCTOBER_LINES.reduce((sum, v) => sum + v, 0);
 
   beforeAll(async () => {
     const c = new Client({ connectionString: url });
@@ -77,6 +87,8 @@ d('AssistantMonthlyDal: monthly sales against PostgreSQL', () => {
       sale({ transactionId: TX1, boxId: b2.id, quantity: 2, createdAt: Date.parse('2026-09-15T09:00:00Z') }), // 2 * 33.33
       // tx2: overridePrice wins over basePrice; 23:30 IDT is still September.
       sale({ boxId: b1.id, overridePrice: 100, createdAt: Date.parse('2026-09-30T20:30:00Z') }), // 100
+      // tx5: per-box exact override covers the whole line (150 for 5 cartons, never 5 x 33.33).
+      sale({ boxId: b2.id, quantity: 5, overrideBoxPrice: 150, createdAt: Date.parse('2026-09-17T09:00:00Z') }), // 150
       // tx3: 00:30 IDT on Oct 1 (21:30 UTC Sep 30) -> October wall, never September.
       sale({ boxId: b1.id, overridePrice: 200, createdAt: Date.parse('2026-09-30T21:30:00Z') }), // 200
       // tx4: plain October.
@@ -110,7 +122,7 @@ d('AssistantMonthlyDal: monthly sales against PostgreSQL', () => {
     const rows = await runAsUser(users.a, () => dal.monthlySales(seasons.a1, null));
     expect(rows.map((r) => r.monthAnchor)).toEqual([monthAnchorOf(2026, 9), monthAnchorOf(2026, 10)]);
     expect(rows[0].revenue).toBeCloseTo(SEPTEMBER_REVENUE, 8);
-    expect(rows[0].transactions).toBe(2); // tx1 (two lines) + tx2
+    expect(rows[0].transactions).toBe(3); // tx1 (two lines) + tx2 + tx5
     expect(rows[1].revenue).toBeCloseTo(OCTOBER_REVENUE, 8);
     expect(rows[1].transactions).toBe(2); // tx3 + tx4
   });
@@ -120,7 +132,7 @@ d('AssistantMonthlyDal: monthly sales against PostgreSQL', () => {
     expect(sep).toHaveLength(1);
     expect(sep[0].monthAnchor).toBe(monthAnchorOf(2026, 9));
     expect(sep[0].revenue).toBeCloseTo(SEPTEMBER_REVENUE, 8);
-    expect(sep[0].transactions).toBe(2);
+    expect(sep[0].transactions).toBe(3);
     const oct = await runAsUser(users.a, () => dal.monthlySales(seasons.a1, { m: 10, y: 2026 }));
     expect(oct).toHaveLength(1);
     expect(oct[0].revenue).toBeCloseTo(OCTOBER_REVENUE, 8);

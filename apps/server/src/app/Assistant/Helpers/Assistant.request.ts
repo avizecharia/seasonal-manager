@@ -3,7 +3,7 @@ import { AssistantHistoryItem } from './Assistant.engine';
 import { AssistantSeason } from './Assistant.season';
 import { MONTH_NAMES_HE, RequestMonth, parseMonthReference, yearsForMonth } from './Assistant.monthly';
 
-export type RequestOperation = 'inventory' | 'summary' | 'monthly_sales' | 'customer_debt';
+export type RequestOperation = 'inventory' | 'summary' | 'monthly_sales' | 'customer_debt' | 'low_stock';
 export interface RequestFrame { operation: RequestOperation; seasonId: number; appId: number | null; scope: 'all'; month: RequestMonth | null }
 export interface RequestState { version: 1; success: RequestFrame | null; pending: { operation: RequestOperation | null; awaitingSeason: boolean; month?: RequestMonth | null } | null }
 export type RequestResolution = { kind: 'data'; frame: RequestFrame; state: RequestState } | { kind: 'stop' | 'chat'; text: string; state: RequestState };
@@ -14,7 +14,7 @@ const signState = (payload: string, auth: RequestStateAuth) => {
   if (auth.secret.length < 32 || !Number.isSafeInteger(auth.owner) || !Number.isSafeInteger(auth.since)) throw new Error('state signing unavailable');
   return createHmac('sha256', auth.secret).update(`assistant-request-v1:${auth.owner}:${auth.since}:${payload}`).digest('base64url');
 };
-const operation = (v: unknown): v is RequestOperation => v === 'inventory' || v === 'summary' || v === 'monthly_sales' || v === 'customer_debt';
+const operation = (v: unknown): v is RequestOperation => v === 'inventory' || v === 'summary' || v === 'monthly_sales' || v === 'customer_debt' || v === 'low_stock';
 const id = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
 /** A stored month is exactly {m 1-12, y real-year-or-(-1 unresolved), explicitYear boolean}; the
  * unresolved sentinel is never an explicit year. */
@@ -59,11 +59,11 @@ export function requestState(history: AssistantHistoryItem[], catalog: Assistant
     return s;
   } catch { return invalid(); }
 }
-export const BOUNDED_REQUEST_TEXT = 'הניסוח הזה עדיין לא נתמך במסלול הבדיקה. אפשר לבקש "תציג מלאי של 2026", "תן סיכום של 2025", "כמה מכרתי החודש" או "מי חייב לי כסף". לא נקראו נתונים.';
+export const BOUNDED_REQUEST_TEXT = 'הניסוח הזה עדיין לא נתמך במסלול הבדיקה. אפשר לבקש "תציג מלאי של 2026", "תן סיכום של 2025", "כמה מכרתי החודש", "מי חייב לי כסף" או "מה חסר במלאי". לא נקראו נתונים.';
 /** Debt is always the all-seasons balance (same as the customers screen). A season-flavored debt
  * request gets this fixed explanation, never an invented per-season number. */
 export const DEBT_ALL_SEASONS_TEXT = 'חובות מוצגים תמיד לפי יתרת כל העונות של הלקוח, לא לפי עונה בודדת. אפשר לשאול "מי חייב לי כסף" בלי לציין עונה.';
-const OP_LABEL: Record<RequestOperation, string> = { inventory: 'מלאי', summary: 'סיכום', monthly_sales: 'מכירות חודשיות', customer_debt: 'חובות' };
+const OP_LABEL: Record<RequestOperation, string> = { inventory: 'מלאי', summary: 'סיכום', monthly_sales: 'מכירות חודשיות', customer_debt: 'חובות', low_stock: 'מלאי נמוך' };
 const RELATIVE_SEASON = /^בעונה (?:האחרת|הקודמת|הנוכחית|הפתוחה)$/u;
 export function resolveRequest(latest: string, catalog: AssistantSeason[], currentId: number | undefined, state: RequestState, nowMs: number = Date.now()): RequestResolution {
   const n = normalizeRequest(latest);
@@ -72,7 +72,7 @@ export function resolveRequest(latest: string, catalog: AssistantSeason[], curre
     ({ kind: 'stop', text, state: { ...state, pending: { operation: op, awaitingSeason, ...(month ? { month } : {}) } } });
   const ask = (op: RequestOperation | null, reason = '', month: RequestMonth | null = null) =>
     stop(`${reason}${op ? `לאיזו עונה להציג ${OP_LABEL[op]}?` : 'איזו פעולה ועונה להציג?'} ${catalog.map(c => c.name).join(' / ')}`, op, op !== null, month);
-  if (/^(?:תודה|תודה רבה|שלום|היי|אהלן)$/u.test(n)) return { kind: 'chat', text: 'בשמחה. אפשר לבקש סיכום עונה, מכירות חודשיות, חובות או מלאי.', state: { ...state, pending: state.pending ? { ...state.pending, awaitingSeason: false } : null } };
+  if (/^(?:תודה|תודה רבה|שלום|היי|אהלן)$/u.test(n)) return { kind: 'chat', text: 'בשמחה. אפשר לבקש סיכום עונה, מכירות חודשיות, חובות, מלאי נמוך או מלאי.', state: { ...state, pending: state.pending ? { ...state.pending, awaitingSeason: false } : null } };
   // Match whole requests. Never delete an unknown clause, an embedded marker, or negation to make a request fit.
   const hasControls = [...latest].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
   if (!n || latest.length > 800 || hasControls || [...latest].some(char => '[]{}'.includes(char)) || /(?:^|\s)(?:לא|אל|בלי|אלא)(?:\s|$)/u.test(n)) return stop(BOUNDED_REQUEST_TEXT);
@@ -97,6 +97,7 @@ export function resolveRequest(latest: string, catalog: AssistantSeason[], curre
   } else {
     // Longer prefixes first: "תציג מכירות לפי חודש" before "תציג מכירות", "תן סיכום חודשי" before "תן סיכום".
     const forms: [string, RequestOperation | 'monthly_single'][] = [
+      ['מה חסר במלאי', 'low_stock'], ['מלאי נמוך', 'low_stock'], ['תציג מלאי נמוך', 'low_stock'], ['מוצרים במלאי נמוך', 'low_stock'], ['מה עומד להיגמר', 'low_stock'],
       ['תציג את המלאי', 'inventory'], ['תציג מלאי', 'inventory'], ['מה המלאי', 'inventory'],
       ['תציג מכירות לפי חודש', 'monthly_sales'], ['מכירות לפי חודש', 'monthly_sales'],
       ['סיכום מכירות חודשי', 'monthly_sales'], ['תציג סיכום חודשי', 'monthly_sales'], ['תציג מכירות חודשיות', 'monthly_sales'], ['תן סיכום חודשי', 'monthly_sales'],

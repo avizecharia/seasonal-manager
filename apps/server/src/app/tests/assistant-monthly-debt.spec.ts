@@ -11,6 +11,7 @@ import { RequestState, requestState, requestStateMarker } from '../Assistant/Hel
 import { AssistantSeason } from '../Assistant/Helpers/Assistant.season';
 import { prepareMonthlySales, renderMonthlySalesGrouped, renderMonthlySalesMonth, monthAnchorOf, monthLabel } from '../Assistant/Helpers/Assistant.monthly';
 import { prepareCustomerDebts, renderCustomerDebts, DEBT_MAX_ROWS } from '../Assistant/Helpers/Assistant.debt';
+import { prepareLowStock, renderLowStock, LOW_STOCK_MAX_ROWS } from '../Assistant/Helpers/Assistant.lowstock';
 
 const seasons: AssistantSeason[] = [
   { id: 71, name: 'ארכיון הזמנות 2025', year: 2025, categoryId: 1, startDate: Date.parse('2024-09-01T00:00:00Z'), endDate: Date.parse('2025-04-30T00:00:00Z') },
@@ -28,6 +29,11 @@ function setup(env: NodeJS.ProcessEnv = enabled, now = 2000) {
   const monthly = jest.fn(async (_u: number, seasonId: number, month: { m: number; y: number } | null) =>
     month ? [{ monthAnchor: monthAnchorOf(month.y, month.m), revenue: 250.5, transactions: 3 }]
           : [{ monthAnchor: monthAnchorOf(2026, 1), revenue: 100, transactions: 1 }, { monthAnchor: monthAnchorOf(2026, 2), revenue: 250.5, transactions: 3 }]);
+  const lowStock = jest.fn(async (_u: number, seasonId: number) => [
+    { productName: 'אתרוג', speciesLabel: '', gradeLabel: 'מהודר', availableBoxes: 0, threshold: 0 },
+    { productName: 'לולב', speciesLabel: '', gradeLabel: '', availableBoxes: 2, threshold: seasonId === 71 ? 1 : 3 },
+    { productName: 'הדס', speciesLabel: '', gradeLabel: '', availableBoxes: 9, threshold: 1 }, // not low: dropped by prepare
+  ]);
   const debts = jest.fn(async () => [
     { id: 9, name: 'דני', balance: 1250, pendingChecks: 500 },
     { id: 10, name: 'משה', balance: 0, pendingChecks: 0 },
@@ -35,13 +41,13 @@ function setup(env: NodeJS.ProcessEnv = enabled, now = 2000) {
   ]);
   const ledger: TokenLedger = { reserve: jest.fn(async () => ({ ok: true as const, id: 1 })), settle: jest.fn(async () => undefined), fail: jest.fn(async () => undefined), block: jest.fn(async () => undefined) };
   const catalogRead = jest.fn(async () => seasons);
-  const engine = new GroqAssistantEngine(ledger, () => env, transport, () => now, summary, inventory, catalogRead, monthly, debts);
-  return { engine, transport, monthly, debts, summary, inventory };
+  const engine = new GroqAssistantEngine(ledger, () => env, transport, () => now, summary, inventory, catalogRead, monthly, debts, lowStock);
+  return { engine, transport, monthly, debts, lowStock, summary, inventory };
 }
 const answer = async (s: ReturnType<typeof setup>, q: string, state?: RequestState) => s.engine.reply(history(q, state), ctx) as Promise<AssistantAnswer>;
 const decoded = (a: AssistantAnswer) => requestState([{ role: 'assistant', content: a.providerText }, { role: 'user', content: 'next' }], seasons, stateAuth);
 const nothingFetched = (s: ReturnType<typeof setup>) => {
-  for (const f of [s.monthly, s.debts, s.summary, s.inventory]) expect(f).not.toHaveBeenCalled();
+  for (const f of [s.monthly, s.debts, s.lowStock, s.summary, s.inventory]) expect(f).not.toHaveBeenCalled();
   expect(s.transport).not.toHaveBeenCalled();
 };
 
@@ -163,6 +169,41 @@ describe('monthly_sales + customer_debt resolver corpus', () => {
   });
 });
 
+describe('low_stock resolver corpus', () => {
+  it.each([
+    ['מה חסר במלאי?', 72],
+    ['מלאי נמוך', 72],
+    ['תציג מלאי נמוך של 2025', 71],
+    ['מוצרים במלאי נמוך בעונה האחרת', 71],
+  ] as const)('accepted low stock: %s', async (q, seasonId) => {
+    const s = setup();
+    const a = await answer(s, q);
+    expect(decoded(a).success?.operation).toBe('low_stock');
+    expect(decoded(a).success?.month).toBeNull();
+    expect(s.lowStock).toHaveBeenCalledWith(42, seasonId);
+    expect(s.transport).not.toHaveBeenCalled();
+    expect(a.text).toContain('אתרוג');
+    expect(a.text).not.toContain('הדס'); // above threshold: never listed as low
+  });
+  it('low stock follows a season continuation like inventory does', async () => {
+    const s = setup();
+    const first = await answer(s, 'מלאי נמוך');
+    const again = await s.engine.reply(
+      [{ role: 'user', content: 'מלאי נמוך' }, { role: 'assistant', content: first.providerText }, { role: 'user', content: 'ומה בעונה הקודמת?' }],
+      ctx,
+    ) as AssistantAnswer;
+    expect(decoded(again).success?.operation).toBe('low_stock');
+    expect(decoded(again).success?.seasonId).toBe(71);
+    expect(s.lowStock).toHaveBeenLastCalledWith(42, 71);
+    expect(s.transport).not.toHaveBeenCalled();
+  });
+  it.each(['מלאי נמוך של 2024', 'מה חסר במלאי של ארכיון הזמנות', 'תמחק מלאי נמוך', 'אל תציג מלאי נמוך'] as const)('must not fetch: %s', async (q) => {
+    const s = setup();
+    await answer(s, q);
+    nothingFetched(s);
+  });
+});
+
 describe('prepare/render units', () => {
   it('prepareMonthlySales drops non-numeric rows and counts them', () => {
     const v = prepareMonthlySales([{ monthAnchor: monthAnchorOf(2026, 9), revenue: 10.007, transactions: 2 }, { monthAnchor: Number.NaN, revenue: 5, transactions: 1 }]);
@@ -208,6 +249,32 @@ describe('prepare/render units', () => {
   });
   it('renderCustomerDebts empty state names the all-seasons scope', () => {
     expect(renderCustomerDebts(prepareCustomerDebts([]), 'בדיקה')).toContain('יתרת כל העונות');
+  });
+  it('prepareLowStock keeps only rows at/below threshold, threshold 0 means sold out only', () => {
+    const v = prepareLowStock([
+      { productName: 'א', availableBoxes: 0, threshold: 0 },
+      { productName: 'ב', availableBoxes: 1, threshold: 0 }, // not low: above threshold 0
+      { productName: 'ג', availableBoxes: 2, threshold: 3 },
+      { productName: 'ד', availableBoxes: Number.NaN, threshold: 1 },
+      { productName: 'ה', availableBoxes: -1, threshold: 1 },
+    ]);
+    expect(v.items.map((i) => i.product)).toEqual(['א', 'ג']); // emptiest first
+    expect(v.invalidRows).toBe(3);
+  });
+  it('prepareLowStock caps rows and renderLowStock shows cartons and threshold, never ids or prices', () => {
+    const rows = Array.from({ length: LOW_STOCK_MAX_ROWS + 3 }, (_, i) => ({ productName: `מ${i}`, availableBoxes: 0, threshold: 2, productId: i, price: 999 } as never));
+    const v = prepareLowStock(rows);
+    expect(v.returnedRows).toBe(LOW_STOCK_MAX_ROWS);
+    expect(v.truncated).toBe(true);
+    const text = renderLowStock(prepareLowStock([{ productName: 'אתרוג', gradeLabel: 'מהודר', availableBoxes: 1, threshold: 2 }]), 'בדיקה');
+    expect(text).toContain('זמין');
+    expect(text).toContain('ארגזים');
+    expect(text).toContain('סף התראה');
+    expect(text).toContain('מהודר');
+    expect(text).not.toContain('999');
+  });
+  it('renderLowStock empty state is explicit', () => {
+    expect(renderLowStock(prepareLowStock([]), 'בדיקה')).toContain('אין מוצרים במלאי נמוך');
   });
 });
 

@@ -13,6 +13,7 @@ import { CallCap, TokenLedger } from './Assistant.ledger';
 import { InventoryFetcher, SCOPE_LABEL, SeasonSummaryFetcher, SummaryField, pickSummary, prepareInventory } from './Assistant.tools';
 import { MONTH_NAMES_HE, MonthlySalesFetcher, MonthlySalesRow, prepareMonthlySales, renderMonthlySalesGrouped, renderMonthlySalesMonth } from './Assistant.monthly';
 import { CustomerDebtFetcher, prepareCustomerDebts, renderCustomerDebts } from './Assistant.debt';
+import { LowStockFetcher, LowStockRow, prepareLowStock, renderLowStock } from './Assistant.lowstock';
 import { CustomerWithBalance } from '@seasonal-manager/shared-types';
 
 const composeFormat = () => RESPONSE_FORMAT;
@@ -98,6 +99,7 @@ export class GroqAssistantEngine implements AssistantEngine {
     private readonly seasons?: SeasonFetcher,
     private readonly monthly?: MonthlySalesFetcher,
     private readonly debts?: CustomerDebtFetcher,
+    private readonly lowStock?: LowStockFetcher,
   ) {}
 
   isEnabled(ctx?: AssistantCallContext): boolean {
@@ -176,6 +178,11 @@ export class GroqAssistantEngine implements AssistantEngine {
         rendered = frame.month
           ? renderMonthlySalesMonth(view, `${MONTH_NAMES_HE[frame.month.m - 1]} ${frame.month.y}`, label)
           : renderMonthlySalesGrouped(view, label);
+      } else if (frame.operation === 'low_stock') {
+        if (!this.lowStock) throw new Error('unavailable');
+        const rows = await this.lowStock(ctx.userId, frame.seasonId);
+        if (!rows) throw new Error('unavailable');
+        rendered = renderLowStock(prepareLowStock(rows), label);
       } else if (frame.operation === 'customer_debt') {
         if (!this.debts) throw new Error('unavailable');
         const rows = await this.debts(ctx.userId);
@@ -255,6 +262,14 @@ export class GroqAssistantEngine implements AssistantEngine {
       }
       return debtRows;
     };
+    let lowStockRows: LowStockRow[] | null | undefined;
+    const getLowStock = async () => {
+      if (lowStockRows === undefined) {
+        if (!this.lowStock) lowStockRows = null;
+        else { try { lowStockRows = await this.lowStock(userId, seasonId); } catch { lowStockRows = null; } }
+      }
+      return lowStockRows;
+    };
     let failed = false;
     for (const p of parts) {
       if (p.kind === 'unsupported_supplier_price') { blocks.push(REFUSAL_SUPPLIER_PRICE); markers.push(REFUSAL_SUPPLIER_PRICE_PROVIDER); continue; }
@@ -282,6 +297,11 @@ export class GroqAssistantEngine implements AssistantEngine {
         const rows = await getDebts();
         if (!rows) { failed = true; break; }
         if (!done.has('d|all')) { done.add('d|all'); blocks.push(renderCustomerDebts(prepareCustomerDebts(rows), scopeLabel ?? SCOPE_LABEL)); markers.push('[debts.customers]'); }
+      }
+      if (p.refs.includes('inventory.low-stock')) {
+        const rows = await getLowStock();
+        if (!rows) { failed = true; break; }
+        if (!done.has('l|all')) { done.add('l|all'); blocks.push(renderLowStock(prepareLowStock(rows), scopeLabel ?? SCOPE_LABEL)); markers.push('[inventory.low-stock]'); }
       }
       if (p.refs.includes('inventory.table')) {
         const rows = await getInventory();

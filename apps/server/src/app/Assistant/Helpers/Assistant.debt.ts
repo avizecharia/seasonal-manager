@@ -1,4 +1,4 @@
-import { CustomerWithBalance } from '@seasonal-manager/shared-types';
+import { CustomerWithBalance, roundToAgorot } from '@seasonal-manager/shared-types';
 import { cleanLabel } from './Assistant.tools';
 import { money } from './Assistant.compose';
 
@@ -25,7 +25,6 @@ export interface CustomerDebtView {
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 
 /** Allowlisted fields only: name, balance, pendingChecks. Phone, email, notes, type and ids are
  * never copied. Only positive balances are debts; rows with a non-numeric balance are left out

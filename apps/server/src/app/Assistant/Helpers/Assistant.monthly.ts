@@ -1,4 +1,5 @@
 import { money } from './Assistant.compose';
+import { roundToAgorot } from '@seasonal-manager/shared-types';
 
 /** Month descriptor carried on a resolved request frame. explicitYear=false means the year was
  * derived from the selected season's range and must be re-derived when the season changes
@@ -96,7 +97,6 @@ export const monthLabel = (anchor: number) => {
 };
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const roundToAgorot = (amount: number) => Math.round(amount * 100) / 100;
 
 export interface MonthlySalesView {
   totalRows: number;
