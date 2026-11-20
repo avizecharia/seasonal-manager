@@ -13,3 +13,7 @@ export * from "./lib/customer-proposal";
 
 export * from './lib/customer-confirmation';
 export * from './lib/money';
+
+export * from './lib/proposal-core';
+export * from './lib/supplier-proposal';
+export * from './lib/purchase-proposal';

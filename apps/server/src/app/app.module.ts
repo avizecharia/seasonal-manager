@@ -2,6 +2,10 @@ import { CustomerConfirmationController } from './Assistant/Control/CustomerConf
 import { CustomerConfirmationService } from './Assistant/Service/CustomerConfirmation.service';
 import { CustomerProposalController } from "./Assistant/Control/CustomerProposal.controller";
 import { CustomerProposalService } from "./Assistant/Service/CustomerProposal.service";
+import { SupplierProposalController } from "./Assistant/Control/SupplierProposal.controller";
+import { SupplierProposalService } from "./Assistant/Service/SupplierProposal.service";
+import { PurchaseProposalController } from "./Assistant/Control/PurchaseProposal.controller";
+import { PurchaseProposalService } from "./Assistant/Service/PurchaseProposal.service";
 import { CustomerProposalFixture } from "./Assistant/Service/CustomerProposal.fixture";
 import {ProposalConfirmationController} from './Assistant/Control/ProposalConfirmation.controller';
 import {ProposalConfirmationService} from './Assistant/Service/ProposalConfirmation.service';
@@ -71,9 +75,9 @@ import { SupplierService } from './Partners/Supplier/Service/Supplier.servise';
 
 @Module({
   imports: [TypeOrmModule.forRoot(buildDataSourceOptions()), TypeOrmModule.forFeature(ALL_ENTITIES)],
-  controllers: [CustomerConfirmationController, CustomerProposalController, ProposalConfirmationController,OrderProposalController, AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
+  controllers: [CustomerConfirmationController, CustomerProposalController, SupplierProposalController, PurchaseProposalController, ProposalConfirmationController,OrderProposalController, AssistantController, AuthController, CategoryController, ClosingController, SummaryController, ExpenseController, PaymentController, SaleController, CustomerController, SeasonController, SupplierController, ProductController, InventoryController, PurchaseController, ExportController],
   providers: [
-    CustomerConfirmationService, CustomerProposalService, CustomerProposalFixture,
+    CustomerConfirmationService, CustomerProposalService, SupplierProposalService, PurchaseProposalService, CustomerProposalFixture,
     { provide: CUSTOMER_INTERPRETER, useFactory: (ledger: PostgresTokenLedger, fixtures: CustomerProposalFixture) => managedCustomerInterpreter(ledger, fixtures), inject: [PostgresTokenLedger, CustomerProposalFixture] },
     ProposalFixtureRegistry,ProposalConfirmationService,{provide:LOCAL_PROPOSAL_CATALOG,useFactory:(r:ProposalFixtureRegistry)=>r.configured()?r.source():undefined,inject:[ProposalFixtureRegistry]},
     { provide: PROPOSAL_INTERPRETER, useFactory: (ledger: PostgresTokenLedger, registry: ProposalFixtureRegistry) => managedProposalInterpreter(ledger, registry), inject: [PostgresTokenLedger, ProposalFixtureRegistry] },

@@ -1,0 +1,8 @@
+.lane-review .lane-empty { color: #666; list-style: none; }
+.lane-review .lane-examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.5rem; }
+.lane-review .lane-lines { width: 100%; border-collapse: collapse; margin-block: 0.5rem; }
+.lane-review .lane-lines th, .lane-review .lane-lines td { text-align: start; padding: 0.25rem 0.5rem; border-bottom: 1px solid #ddd; }
+.lane-review .lane-total { font-weight: 600; }
+@media (max-width: 640px) {
+  .lane-review .lane-lines th:nth-child(3), .lane-review .lane-lines td:nth-child(3) { display: none; }
+}

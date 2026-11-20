@@ -1,5 +1,7 @@
 import { DurableCustomerProposal } from './DurableCustomerProposal';
-import { customerProposalStatus, createCustomerProposal } from '../../Services/Assistant/Assistant.dal';
+import { DurableSupplierProposal } from './DurableSupplierProposal';
+import { DurablePurchaseProposal } from './DurablePurchaseProposal';
+import { customerProposalStatus, createCustomerProposal, createSupplierProposal, createPurchaseProposal } from '../../Services/Assistant/Assistant.dal';
 import type {
   ProposalSaveTarget,
   Season,
@@ -79,6 +81,11 @@ export function AssistantLauncher({
   const customerLock=useRef(false);
   const [proposalEnabled, setProposalEnabled] = useState(false);
   const [proposalId, setProposalId] = useState<number | null>(null);
+  const [supplierId, setSupplierId] = useState<number | null>(null);
+  const [purchaseId, setPurchaseId] = useState<number | null>(null);
+  const [laneCreating, setLaneCreating] = useState(false);
+  const laneLock = useRef(false);
+  const laneOpen = supplierId !== null || purchaseId !== null;
   const [proposalError, setProposalError] = useState("");
   const creating = useRef(false);
   const [creatingProposal, setCreatingProposal] = useState(false);
@@ -124,6 +131,21 @@ export function AssistantLauncher({
     } finally {
       creating.current = false;
       setCreatingProposal(false);
+    }
+  };
+  const startLane = async (lane: 'supplier' | 'purchase') => {
+    if (laneLock.current) return;
+    laneLock.current = true;
+    setLaneCreating(true);
+    setProposalError('');
+    try {
+      const c = lane === 'supplier' ? await createSupplierProposal() : await createPurchaseProposal();
+      if (lane === 'supplier') setSupplierId(c.id); else setPurchaseId(c.id);
+    } catch {
+      setProposalError(lane === 'supplier' ? 'לא הצלחנו לפתוח הצעת ספק בשיחה.' : 'לא הצלחנו לפתוח הצעת רכישה בשיחה.');
+    } finally {
+      laneLock.current = false;
+      setLaneCreating(false);
     }
   };
   const disabled = chat.status !== null && !chat.status.enabled;
@@ -172,13 +194,15 @@ export function AssistantLauncher({
           data-testid="assistant-panel"
         >
           <header className="assistant-head">
-            {proposalId !== null || customerId !== null ? (
+            {proposalId !== null || customerId !== null || laneOpen ? (
               <button
                 type="button"
                 className="assistant-link"
                 onClick={() => {
                   setProposalId(null);
                   setCustomerId(null);
+                  setSupplierId(null);
+                  setPurchaseId(null);
                   void chat.reloadList();
                 }}
               >
@@ -196,7 +220,7 @@ export function AssistantLauncher({
               <strong>העוזר</strong>
             )}
             <span className="assistant-head-actions">
-              {proposalId === null && customerId === null && chat.view === "list" && (
+              {proposalId === null && customerId === null && !laneOpen && chat.view === "list" && (
                 <button
                   type="button"
                   className="assistant-link"
@@ -215,7 +239,7 @@ export function AssistantLauncher({
               </button>
             </span>
           </header>
-          {proposalId === null && customerId === null && disabled && (
+          {proposalId === null && customerId === null && !laneOpen && disabled && (
             <p className="assistant-banner" role="status">
               {DISABLED_NOTICE}
             </p>
@@ -239,6 +263,10 @@ export function AssistantLauncher({
               {proposalError && <p role="alert">{proposalError}</p>}
               {customerId !== null ? (
                 <div className="assistant-body"><DurableCustomerProposal key={customerId} id={customerId} enabled={customerEnabled} mode={customerMode} transport={customerTransport}/></div>
+              ) : supplierId !== null ? (
+                <div className="assistant-body"><DurableSupplierProposal key={supplierId} id={supplierId} /></div>
+              ) : purchaseId !== null ? (
+                <div className="assistant-body"><DurablePurchaseProposal key={purchaseId} id={purchaseId} /></div>
               ) : proposalId !== null ? (
                 <div className="assistant-body">
                   <DurableOrderProposal
@@ -254,6 +282,8 @@ export function AssistantLauncher({
               ) : chat.view === "list" ? (
                 <div className="assistant-body">
                   {customerEnabled && <button type="button" disabled={customerCreating} onClick={()=>void startCustomer()}>{customerCreating?'פותח הצעת לקוח...':'הצעת לקוח מדומה'}</button>}
+                  <button type="button" disabled={laneCreating} onClick={()=>void startLane('supplier')}>{laneCreating?'פותח הצעה...':'הצעת ספק בשיחה'}</button>
+                  <button type="button" disabled={laneCreating} onClick={()=>void startLane('purchase')}>{laneCreating?'פותח הצעה...':'הצעת רכישה בשיחה'}</button>
                   {proposalEnabled && (
                     <button
                       type="button"
@@ -295,6 +325,8 @@ export function AssistantLauncher({
                             if (c.kind === "order_proposal")
                               setProposalId(c.id);
                             else if (c.kind === 'customer_proposal') setCustomerId(c.id);
+                            else if (c.kind === 'supplier_proposal') setSupplierId(c.id);
+                            else if (c.kind === 'purchase_proposal') setPurchaseId(c.id);
                             else if (c.kind === 'assistant') void chat.openConversation(c.id);
                             else setProposalError('סוג השיחה אינו נתמך. לא נפתח מסלול שליחה.');
                           }}

@@ -41,3 +41,14 @@ const customerSaveJson = (body: unknown): RequestInit => ({ ...json('POST', body
 export const recoverCustomerSave = (id:number) => request<import('@seasonal-manager/shared-types').CustomerSaveRecovery>(`/customer-save/${id}`);
 export const reviewCustomerSave = (id:number, revision:number) => request<import('@seasonal-manager/shared-types').CustomerSaveReview>(`/customer-save/${id}/review`, customerSaveJson({revision}));
 export const commitCustomerSave = (id:number, confirmationId:string, fingerprint:string) => request<import('@seasonal-manager/shared-types').CustomerSaveReceipt>(`/customer-save/${id}/commit`, customerSaveJson({confirmationId,fingerprint}));
+
+export const createSupplierProposal = () => request<AssistantConversation>('/supplier-proposals', json('POST', {}));
+export const fetchSupplierProposal = (id: number) => request<import('@seasonal-manager/shared-types').SupplierProposalSnapshot>(`/supplier-proposals/${id}`);
+export const sendSupplierProposal = (id: number, content: string, clientMessageId: string, expectedRevision: number) => request<import('@seasonal-manager/shared-types').SupplierProposalSnapshot>(`/supplier-proposals/${id}/messages`, json('POST', { content, clientMessageId, expectedRevision }));
+
+export const createPurchaseProposal = () => request<AssistantConversation>('/purchase-proposals', json('POST', {}));
+export const fetchPurchaseProposal = (id: number) => request<import('@seasonal-manager/shared-types').PurchaseProposalSnapshot>(`/purchase-proposals/${id}`);
+export const sendPurchaseProposal = (id: number, content: string, clientMessageId: string, expectedRevision: number) => request<import('@seasonal-manager/shared-types').PurchaseProposalSnapshot>(`/purchase-proposals/${id}/messages`, json('POST', { content, clientMessageId, expectedRevision }));
+/** Explicit final confirmation - the purchase lane's only save path. Sends the same CSRF header as the other proposal-save calls. */
+export const confirmPurchaseProposal = (id: number) => request<{ receipt: import('@seasonal-manager/shared-types').PurchaseLaneReceipt }>(`/purchase-proposals/${id}/confirm`, customerSaveJson({}));
+export const recoverPurchaseProposal = (id: number) => request<{ receipt: import('@seasonal-manager/shared-types').PurchaseLaneReceipt } | { pending: unknown }>(`/purchase-proposals/${id}/recovery`);

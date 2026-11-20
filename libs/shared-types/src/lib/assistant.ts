@@ -1,8 +1,8 @@
 import * as Joi from 'joi';
 
-export type AssistantConversationKind = 'assistant' | 'order_proposal' | 'customer_proposal';
+export type AssistantConversationKind = 'assistant' | 'order_proposal' | 'customer_proposal' | 'supplier_proposal' | 'purchase_proposal';
 export const isAssistantConversationKind = (kind: unknown): kind is AssistantConversationKind =>
-  kind === 'assistant' || kind === 'order_proposal' || kind === 'customer_proposal';
+  kind === 'assistant' || kind === 'order_proposal' || kind === 'customer_proposal' || kind === 'supplier_proposal' || kind === 'purchase_proposal';
 
 export type AssistantRole = 'user' | 'assistant';
 
