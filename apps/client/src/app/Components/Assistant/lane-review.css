@@ -14,3 +14,11 @@
 .assistant-panel .lane-review header, .assistant-panel .lane-review .customer-demo-note, .assistant-panel .lane-review .proposal-grid, .assistant-panel .lane-review dl, .assistant-panel .lane-review .lane-confirm { min-width: 0; max-width: 100%; }
 .assistant-panel .lane-review .proposal-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .assistant-panel .lane-review header { margin-bottom: 16px; padding-bottom: 12px; }
+
+/* Panel-scoped narrow-table adaptation: the panel is ~420px even on a wide
+   viewport, so the viewport media rule above never fires there. In the panel,
+   drop the densest column and never break money values or words
+   mid-character; the product name column keeps normal word wrapping. */
+.assistant-panel .lane-review .lane-lines th:nth-child(3), .assistant-panel .lane-review .lane-lines td:nth-child(3) { display: none; }
+.assistant-panel .lane-review .lane-lines th, .assistant-panel .lane-review .lane-lines td { overflow-wrap: normal; word-break: keep-all; padding: 0.25rem 0.35rem; }
+.assistant-panel .lane-review .lane-lines td:nth-child(2), .assistant-panel .lane-review .lane-lines td:nth-child(4), .assistant-panel .lane-review .lane-lines td:nth-child(5), .assistant-panel .lane-review .lane-total { white-space: nowrap; }
