@@ -45,6 +45,20 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
             }
           : receipt;
         const saved = savedReceipt !== null;
+        // Post-commit copy derives from the receipt itself: nothing in the
+        // card may claim "not saved" once the confirmation committed.
+        const savedHe =
+          savedReceipt &&
+          (savedReceipt.status === PurchaseStatus.Active
+            ? "פעילה"
+            : "טיוטה");
+        const savedCard = savedReceipt
+          ? {
+              eyebrow: `רכישה ${savedHe} · נשמרה באישור הסופי`,
+              status: `נשמרה רכישה ${savedHe} מספר ${savedReceipt.purchaseId}`,
+              note: "הרכישה נשמרה באישור הסופי. ההצעה והשיחה נשארות לקריאה בלבד.",
+            }
+          : undefined;
         return (
           <>
             {saved ? (
@@ -55,29 +69,32 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
               </p>
             ) : (
               <div className="lane-confirm">
-                <fieldset className="lane-confirm-status">
-                  <legend>סטטוס הרכישה</legend>
-                  <label>
-                    <input
-                      type="radio"
-                      name="purchase-status"
-                      value="active"
-                      checked={status === "active"}
-                      onChange={() => setStatus("active")}
-                    />{" "}
-                    פעילה
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="purchase-status"
-                      value="draft"
-                      checked={status === "draft"}
-                      onChange={() => setStatus("draft")}
-                    />{" "}
+                {/* Same styled control as the regular purchase form. */}
+                <span className="field-label">סטטוס רכישה</span>
+                <div
+                  className="type-picker"
+                  role="radiogroup"
+                  aria-label="סטטוס רכישה"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={status === "draft"}
+                    className={status === "draft" ? "active" : ""}
+                    onClick={() => setStatus("draft")}
+                  >
                     טיוטה
-                  </label>
-                </fieldset>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={status === "active"}
+                    className={status === "active" ? "active" : ""}
+                    onClick={() => setStatus("active")}
+                  >
+                    פעילה
+                  </button>
+                </div>
                 <button
                   type="button"
                   disabled={!snapshot.preview.readyForReview || confirming}
@@ -113,6 +130,7 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
             )}
             <PurchaseProposalReview
               preview={snapshot.preview}
+              saved={savedCard}
               messages={snapshot.messages.map((m) => ({
                 role: m.role,
                 text: m.content,

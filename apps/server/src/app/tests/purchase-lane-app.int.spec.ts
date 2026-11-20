@@ -104,6 +104,15 @@ const run = process.env['PURCHASE_APP_ACCEPTANCE'] === '1';
       const recovered = await call(`assistant/purchase-proposals/${id}/recovery`);
       expect(recovered.body).toEqual({ receipt });
 
+      // The saved lane is listed (owner-scoped) so it can be reopened after a
+      // reload, and the reopened snapshot reports saved with its receipt.
+      const list = await call('assistant/conversations');
+      expect(list.status).toBe(200);
+      expect(list.body.some((c: { id: number; kind: string }) => c.id === id && c.kind === 'purchase_proposal')).toBe(true);
+      const reopened = await call(`assistant/purchase-proposals/${id}`);
+      expect(reopened.body.preview.saved).toBe(true);
+      expect(reopened.body.receipt).toEqual(receipt);
+
       // Simulate crash: close the app entirely, boot again on the same schema.
       await app.close();
       app = await boot();

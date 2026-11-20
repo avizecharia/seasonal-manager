@@ -3,6 +3,7 @@ import {
   LaneChatShell,
   formatAgorot,
   type LaneMessage,
+  type LaneSavedState,
 } from "./LaneReview";
 
 const examples = [
@@ -40,11 +41,13 @@ export function PurchaseProposalReview({
   messages,
   onSend,
   enabled,
+  saved,
 }: {
   preview: PurchaseProposalPreview;
   messages: LaneMessage[];
   onSend: (text: string, revision: number) => Promise<void>;
   enabled: boolean;
+  saved?: LaneSavedState;
 }) {
   return (
     <LaneChatShell
@@ -58,6 +61,7 @@ export function PurchaseProposalReview({
         </>
       }
       status={statusOf(preview)}
+      saved={saved}
       question={preview.question}
       issues={preview.issues}
       revision={preview.revision}

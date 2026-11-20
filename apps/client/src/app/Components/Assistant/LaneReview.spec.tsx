@@ -130,6 +130,28 @@ describe("PurchaseProposalReview", () => {
     expect(screen.getByText("המסלול כבוי. אפשר לקרוא טיוטה קיימת, אך לא לשלוח תיקונים.")).toBeTruthy();
     expect((screen.getByLabelText("תיקון ההצעה") as HTMLTextAreaElement).disabled).toBe(true);
   });
+  it("נשמר: המצב נגזר מהקבלה, בלי ״לא נשמרה״ ובלי אזהרת מסלול כבוי", () => {
+    render(
+      <PurchaseProposalReview
+        preview={{ ...purchasePreview, saved: true }}
+        messages={[]}
+        onSend={async () => {}}
+        enabled={false}
+        saved={{
+          eyebrow: "רכישה פעילה · נשמרה באישור הסופי",
+          status: "נשמרה רכישה פעילה מספר 2",
+          note: "הרכישה נשמרה באישור הסופי. ההצעה והשיחה נשארות לקריאה בלבד.",
+        }}
+      />,
+    );
+    expect(screen.getByText("רכישה פעילה · נשמרה באישור הסופי")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("נשמרה רכישה פעילה מספר 2");
+    expect(screen.queryByText(/לא נשמרה רכישה/)).toBeNull();
+    expect(screen.queryByText(/המסלול כבוי/)).toBeNull();
+    expect(screen.queryByText(/שום דבר לא נשמר מהצ׳אט/)).toBeNull();
+    expect(screen.queryByLabelText("דוגמאות")).toBeNull();
+    expect(screen.getByLabelText("תיקון ההצעה")).toHaveProperty("disabled", true);
+  });
 });
 
 const supplierPreview: SupplierProposalPreview = {

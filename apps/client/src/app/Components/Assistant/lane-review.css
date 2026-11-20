@@ -6,3 +6,11 @@
 @media (max-width: 640px) {
   .lane-review .lane-lines th:nth-child(3), .lane-review .lane-lines td:nth-child(3) { display: none; }
 }
+
+/* The launcher panel is narrow even on desktop: shrink the lane review to the
+   panel width instead of clipping (mirrors the customer-local panel scoping),
+   with the review sections stacked in one column. */
+.assistant-panel .lane-review { min-width: 0; max-width: 100%; padding: 16px 12px; overflow-wrap: anywhere; }
+.assistant-panel .lane-review header, .assistant-panel .lane-review .customer-demo-note, .assistant-panel .lane-review .proposal-grid, .assistant-panel .lane-review dl, .assistant-panel .lane-review .lane-confirm { min-width: 0; max-width: 100%; }
+.assistant-panel .lane-review .proposal-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.assistant-panel .lane-review header { margin-bottom: 16px; padding-bottom: 12px; }

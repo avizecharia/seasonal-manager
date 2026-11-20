@@ -16,12 +16,14 @@ export class AssistantDal {
     private readonly ds: DataSource,
   ) {}
 
-  /** Only conversations that have at least one message, newest first. */
+  /** Only conversations that have at least one message, newest first. The
+   * supplier/purchase lanes are included so a saved (or staged) lane can be
+   * reopened from the list after a reload; opening dispatches by kind. */
   listConversations() {
     return this.conversations
       .createQueryBuilder('c')
       .where('c."userId" = :userId', { userId: currentUserId() })
-      .andWhere("c.kind IN ('assistant','order_proposal','customer_proposal')")
+      .andWhere("c.kind IN ('assistant','order_proposal','customer_proposal','supplier_proposal','purchase_proposal')")
       .andWhere('EXISTS (SELECT 1 FROM assistant_message m WHERE m."conversationId" = c.id)')
       .orderBy('c."updatedAt"', 'DESC')
       .addOrderBy('c.id', 'DESC')

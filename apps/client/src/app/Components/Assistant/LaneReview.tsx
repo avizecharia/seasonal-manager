@@ -21,11 +21,21 @@ export const formatAgorot = (agorot: number): string =>
  * purchase). One shell, per-lane details injected - no per-lane copy of the
  * chat mechanics. Nothing here saves: final creation happens only from the
  * separate explicit confirmation control. */
+export interface LaneSavedState {
+  /** Post-commit read-only state, derived from the stored receipt: replaces
+   * the review-only eyebrow/note/status so nothing claims "not saved" after
+   * the final confirmation committed. */
+  eyebrow: string;
+  note: ReactNode;
+  status: string;
+}
+
 export function LaneChatShell({
   title,
   eyebrow,
   note,
   status,
+  saved,
   question,
   issues,
   revision,
@@ -40,6 +50,7 @@ export function LaneChatShell({
   eyebrow: string;
   note: ReactNode;
   status: string;
+  saved?: LaneSavedState;
   question: string | null;
   issues: string[];
   revision: number;
@@ -87,11 +98,11 @@ export function LaneChatShell({
   return (
     <main className="order-proposal lane-review" dir="rtl">
       <header>
-        <p className="proposal-eyebrow">{eyebrow}</p>
+        <p className="proposal-eyebrow">{saved ? saved.eyebrow : eyebrow}</p>
         <h1>{title}</h1>
-        <aside className="customer-demo-note">{note}</aside>
+        <aside className="customer-demo-note">{saved ? saved.note : note}</aside>
       </header>
-      {!enabled && (
+      {!enabled && !saved && (
         <p role="status" className="proposal-issues">
           המסלול כבוי. אפשר לקרוא טיוטה קיימת, אך לא לשלוח תיקונים.
         </p>
@@ -107,7 +118,7 @@ export function LaneChatShell({
             פרטי ההצעה <small>גרסה {revision}</small>
           </h2>
           <p className="customer-status" role="status">
-            {status}
+            {saved ? saved.status : status}
           </p>
           {details}
           {question && (
@@ -132,13 +143,15 @@ export function LaneChatShell({
               </li>
             ))}
           </ol>
-          <div className="lane-examples" aria-label="דוגמאות">
-            {examples.map((ex) => (
-              <button key={ex.label} type="button" onClick={() => setText(ex.text)}>
-                {ex.label}
-              </button>
-            ))}
-          </div>
+          {!saved && (
+            <div className="lane-examples" aria-label="דוגמאות">
+              {examples.map((ex) => (
+                <button key={ex.label} type="button" onClick={() => setText(ex.text)}>
+                  {ex.label}
+                </button>
+              ))}
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
