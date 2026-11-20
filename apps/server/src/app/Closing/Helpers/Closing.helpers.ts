@@ -1,4 +1,4 @@
-import { ClosingAction, ClosingItem, GoodsType, gradeLabel } from '@seasonal-manager/shared-types';
+import { ClosingAction, ClosingItem, GoodsType, gradeLabel, boxCost } from '@seasonal-manager/shared-types';
 import { BoxEntity } from '../../entities/entities';
 import { addOneYearMs } from '../../Expense/Helpers/Expense.helpers';
 
@@ -20,7 +20,7 @@ export const toClosingItem = (box: BoxEntity): ClosingItem => {
     goodsType: box.goodsReceipt.type,
     carryOver: box.product.carryOver,
     action,
-    lossAmount: action === ClosingAction.Spoil ? roundToAgorot(box.itemCount * (box.goodsReceipt.unitCost ?? 0)) : 0,
+    lossAmount: action === ClosingAction.Spoil ? roundToAgorot(boxCost({ itemCount: box.itemCount, unitCost: box.goodsReceipt.unitCost, boxPrice: box.goodsReceipt.boxPrice })) : 0,
   };
 };
 

@@ -1,6 +1,6 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ApproveCarryOverInput, CreateExpenseInput, DeletePreview, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput } from '@seasonal-manager/shared-types';
+import { ApproveCarryOverInput, CreateExpenseInput, DeletePreview, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput, boxCost } from '@seasonal-manager/shared-types';
 import { ExpenseDal } from '../Dal/Expense.dal';
 import { addOneYearMs, toExpenseRow, toReminders, todayIsraelAnchor } from '../Helpers/Expense.helpers';
 import { israelDayAnchor } from '../../Shared/Helpers/BusinessDate.helpers';
@@ -15,7 +15,7 @@ export class ExpenseService {
       id: -receipt.id,
       seasonId,
       description: `סחורה מספק ${receipt.supplier.name}`,
-      amount: Math.round((receipt.unitCost ?? 0) * itemCount * 100) / 100,
+      amount: boxCost({ itemCount, unitCost: receipt.unitCost, boxPrice: receipt.boxPrice }),
       spentAt: receipt.receivedAt,
       kind: 'goods',
       purchaseId: receipt.purchaseId ?? undefined,

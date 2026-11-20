@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { CreateSaleInput, CreatedSale, GoodsType, gradeLabel, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
+import { CreateSaleInput, CreatedSale, GoodsType, gradeLabel, lineAmount, OrderStatus, SaleRow } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity } from '../../../entities/entities';
 
 export const unitPriceOf = (box: BoxEntity, overridePrice?: number) => overridePrice ?? box.product.basePrice;
@@ -27,7 +27,7 @@ export function negativeConsignmentProduct(input: CreateSaleInput, boxesById: Ma
   for (const line of input.lines) {
     const box = boxesById.get(line.boxId);
     if (!box) continue;
-    if (unitPriceOf(box, line.overridePrice) < 0 && box.goodsReceipt?.type !== GoodsType.Regular) return box.product.name;
+    if (lineAmount({ quantity: box.itemCount, basePrice: box.product.basePrice, overridePrice: line.overridePrice, overrideBoxPrice: line.overrideBoxPrice }) < 0 && box.goodsReceipt?.type !== GoodsType.Regular) return box.product.name;
   }
   return null;
 }
@@ -42,6 +42,7 @@ export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, Box
     boxId: line.boxId,
     quantity: (boxesById.get(line.boxId) as BoxEntity).itemCount,
     overridePrice: line.overridePrice ?? null,
+    overrideBoxPrice: line.overrideBoxPrice ?? null,
     status: input.status ?? OrderStatus.Active,
     createdAt: now,
   }));
@@ -50,7 +51,7 @@ export function toSaleRecords(input: CreateSaleInput, boxesById: Map<number, Box
 export function toCreatedSale(input: CreateSaleInput, boxesById: Map<number, BoxEntity>): CreatedSale {
   const total = input.lines.reduce((sum, line) => {
     const box = boxesById.get(line.boxId) as BoxEntity;
-    return sum + box.itemCount * unitPriceOf(box, line.overridePrice);
+    return sum + lineAmount({ quantity: box.itemCount, basePrice: box.product.basePrice, overridePrice: line.overridePrice, overrideBoxPrice: line.overrideBoxPrice });
   }, 0);
   return { linesSaved: input.lines.length, total: roundToAgorot(total) };
 }
@@ -70,7 +71,8 @@ export function toSaleRow(sale: SaleEntity): SaleRow {
     pickedUp: sale.pickedUp,
     quantity: sale.quantity,
     unitPrice,
-    lineTotal: roundToAgorot(sale.quantity * unitPrice),
+    overrideBoxPrice: sale.overrideBoxPrice ?? null,
+    lineTotal: roundToAgorot(lineAmount({ quantity: sale.quantity, basePrice: sale.box.product.basePrice, overridePrice: sale.overridePrice, overrideBoxPrice: sale.overrideBoxPrice })),
     notes: sale.notes ?? null,
   };
 }

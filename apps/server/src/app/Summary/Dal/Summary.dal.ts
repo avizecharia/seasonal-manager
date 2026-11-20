@@ -1,4 +1,4 @@
-import { LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
+import { BOX_COST_SQL, LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -44,13 +44,13 @@ export class SummaryDal {
     const bought = await this.boxes
       .createQueryBuilder('box')
       .innerJoin('box.goodsReceipt', 'receipt')
-      .select('COALESCE(SUM(box.itemCount * receipt.unitCost), 0)', 'goodsCost')
+      .select(`COALESCE(SUM(${BOX_COST_SQL}), 0)`, 'goodsCost')
       .where('box.seasonId = :seasonId AND box.userId = :uid AND receipt.type = :regular', { seasonId, uid: currentUserId(), regular: GoodsType.Regular })
       .getRawOne();
     const spoiled = await this.boxes
       .createQueryBuilder('box')
       .innerJoin('box.goodsReceipt', 'receipt')
-      .select('COALESCE(SUM(box.itemCount * receipt.unitCost), 0)', 'loss')
+      .select(`COALESCE(SUM(${BOX_COST_SQL}), 0)`, 'loss')
       .where('box.seasonId = :seasonId AND box.userId = :uid AND box.closedAs = :closed AND receipt.type = :regular', { seasonId, uid: currentUserId(), closed: BoxClosure.Spoiled, regular: GoodsType.Regular })
       .getRawOne();
     const spent = await this.expenses.createQueryBuilder('expense').select('COALESCE(SUM(expense.amount), 0)', 'total').where('expense.seasonId = :seasonId AND expense.userId = :uid', { seasonId, uid: currentUserId() }).getRawOne();
@@ -80,7 +80,7 @@ export class SummaryDal {
       .addSelect('product.grade', 'grade')
       .addSelect('receipt.unitCost', 'unitCost')
       .addSelect('SUM(box.itemCount)', 'itemCount')
-      .addSelect('SUM(box.itemCount * receipt.unitCost)', 'amount')
+      .addSelect(`SUM(${BOX_COST_SQL})`, 'amount')
       .where('box.seasonId = :seasonId AND box.userId = :uid AND receipt.type = :regular', { seasonId, uid: currentUserId(), regular: GoodsType.Regular })
       .groupBy('receipt.id')
       .addGroupBy('receipt.receivedAt')

@@ -1,4 +1,4 @@
-import { LINE_AMOUNT_SQL } from '../../../Shared/Helpers/SaleSql.helpers';
+import { BOX_COST_SQL, LINE_AMOUNT_SQL } from '../../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
@@ -104,7 +104,7 @@ export class SupplierDal {
     const rows = await this.boxes.createQueryBuilder('box')
       .innerJoin('box.goodsReceipt', 'receipt')
       .select('receipt.supplierId', 'supplierId')
-      .addSelect('SUM(box.itemCount * receipt.unitCost)', 'total')
+      .addSelect(`SUM(${BOX_COST_SQL})`, 'total')
       .where('box.userId = :uid AND receipt.type = :type', { uid: currentUserId(), type: GoodsType.Regular })
       .groupBy('receipt.supplierId').getRawMany();
     return rows.map((r) => ({ supplierId: Number(r.supplierId), total: Number(r.total) }));

@@ -40,6 +40,7 @@ export class PurchaseService {
         await tx.saveLine({
           purchaseId: purchase.id, productId: line.productId, boxCount: line.boxCount, itemsPerBox: line.itemsPerBox,
           unitCost: input.type === GoodsType.Regular ? line.unitCost ?? null : null,
+          boxPrice: input.type === GoodsType.Regular ? line.boxPrice ?? null : null,
         });
       return purchase;
     });
@@ -58,7 +59,7 @@ export class PurchaseService {
       p.consignmentPercent = input.type === GoodsType.Consignment ? input.consignmentPercent ?? null : null;
       p.status = input.status === PurchaseStatus.Draft ? PurchaseStatus.Draft : PurchaseStatus.Active;
       p.activatedAt = p.status === PurchaseStatus.Active ? p.activatedAt ?? nowMs() : null;
-      await tx.replaceLines(p.id, input.lines.map((l) => ({ ...l, unitCost: p.type === GoodsType.Regular ? l.unitCost ?? null : null })));
+      await tx.replaceLines(p.id, input.lines.map((l) => ({ ...l, unitCost: p.type === GoodsType.Regular ? l.unitCost ?? null : null, boxPrice: p.type === GoodsType.Regular ? l.boxPrice ?? null : null })));
       p.lines = undefined; // Do not resave the removed relation objects.
       await tx.savePurchase(p);
     });
@@ -78,7 +79,7 @@ export class PurchaseService {
       if (p.status === PurchaseStatus.Fulfilled || p.lines?.some((l) => l.arrivedBoxCount > 0)) throw new BadRequestException('אפשר לערוך רק לפני קליטת סחורה');
       if (p.lines?.some((l) => l.productId === input.productId)) throw new BadRequestException('המוצר כבר נמצא בשורה אחרת ברכישה');
       if (p.type === GoodsType.Regular && input.unitCost == null && input.boxPrice == null) throw new BadRequestException('חובה להזין מחיר קנייה ליחידה או לארגז');
-      if (p.type === GoodsType.Consignment && input.unitCost != null) throw new BadRequestException('בקונסיגנציה אין מחיר קנייה');
+      if (p.type === GoodsType.Consignment && (input.unitCost != null || input.boxPrice != null)) throw new BadRequestException('בקונסיגנציה אין מחיר קנייה');
       const season = ensureOwned(await this.seasons.findOneBy({ id: p.seasonId, userId: currentUserId() }), 'העונה לא נמצאה');
       await this.ensureProducts(season.categoryId, p.supplierId, [input.productId]);
       await tx.saveLine({ ...input, purchaseId: p.id }); await tx.savePurchase(p);
@@ -110,6 +111,7 @@ export class PurchaseService {
         type: purchase.type,
         consignmentPercent: purchase.type === GoodsType.Consignment ? purchase.consignmentPercent ?? null : null,
         unitCost: purchase.type === GoodsType.Regular ? line.unitCost ?? null : null,
+        boxPrice: purchase.type === GoodsType.Regular ? line.boxPrice ?? null : null,
         receivedAt: arrivalMs,
         purchaseId: purchase.id,
       });

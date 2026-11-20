@@ -1,6 +1,6 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ApproveClosingInput, ClosingAction, ClosingProposal, ClosingResult } from '@seasonal-manager/shared-types';
+import { ApproveClosingInput, ClosingAction, ClosingProposal, ClosingResult, boxCost } from '@seasonal-manager/shared-types';
 import { BoxClosure } from '@seasonal-manager/shared-types';
 import { ClosingDal } from '../Dal/Closing.dal';
 import { nextSeasonDates, roundToAgorot, toClosingItem } from '../Helpers/Closing.helpers';
@@ -35,7 +35,7 @@ export class ClosingService {
       kept,
       spoiled: spoiled.length,
       discarded: closed.length - spoiled.length,
-      spoilageLoss: roundToAgorot(spoiled.reduce((sum, b) => sum + b.itemCount * (b.goodsReceipt.unitCost ?? 0), 0)),
+      spoilageLoss: roundToAgorot(spoiled.reduce((sum, b) => sum + boxCost({ itemCount: b.itemCount, unitCost: b.goodsReceipt.unitCost, boxPrice: b.goodsReceipt.boxPrice }), 0)),
     };
   }
 

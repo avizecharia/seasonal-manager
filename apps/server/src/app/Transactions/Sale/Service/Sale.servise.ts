@@ -79,7 +79,7 @@ export class SaleService {
   async editData(id: number): Promise<OrderEditData> {
     const rows = await this.dal.editRows(id); const first = ensureOwned(rows[0], 'ההזמנה לא נמצאה');
     if (rows.some((r) => r.mode !== SaleMode.PreOrder || r.pickedUp)) throw new BadRequestException('אפשר לערוך רק לפני מסירה');
-    return { input: { seasonId: first.seasonId, customerId: first.customerId, mode: SaleMode.PreOrder, status: first.status as OrderStatus, expectedRevision: first.revision, lines: rows.map((r) => ({ boxId: r.boxId, overridePrice: r.overridePrice ?? undefined })) }, inventory: toInventoryRows(rows.map((r) => r.box), new Set()) };
+    return { input: { seasonId: first.seasonId, customerId: first.customerId, mode: SaleMode.PreOrder, status: first.status as OrderStatus, expectedRevision: first.revision, lines: rows.map((r) => ({ boxId: r.boxId, overridePrice: r.overridePrice ?? undefined, overrideBoxPrice: r.overrideBoxPrice ?? undefined })) }, inventory: toInventoryRows(rows.map((r) => r.box), new Set()) };
   }
 
   async update(id: number, input: UpdateOrderInput): Promise<CreatedSale> {
