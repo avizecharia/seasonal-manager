@@ -1,5 +1,5 @@
 import { ExpenseEntity } from '../entities/entities';
-import { addOneYearMs, daysBetween, toReminders } from '../Expense/Helpers/Expense.helpers';
+import { addOneYearMs, daysBetween, goodsReceiptCost, toReminders } from '../Expense/Helpers/Expense.helpers';
 
 const anchor = (isoDay: string) => Date.parse(`${isoDay}T00:00:00Z`);
 const expense = (id: number, spentAt: number) => ({ id, seasonId: 1, description: `הוצאה ${id}`, amount: 100, spentAt }) as ExpenseEntity;
@@ -28,5 +28,24 @@ describe('עזרי הוצאות', () => {
     expect(reminders).toHaveLength(1);
     expect(reminders[0].expectedDate).toBe(anchor('2026-09-20'));
     expect(reminders[0].daysLeft).toBe(1);
+  });
+});
+
+describe('goodsReceiptCost: עלות סחורה בשורת הוצאה', () => {
+  it('מחיר לארגז מוכפל במספר הארגזים שהגיעו (5 ארגזים x 100 = 500)', () => {
+    expect(goodsReceiptCost([20, 20, 20, 20, 20], { boxPrice: 100, unitCost: null })).toBe(500);
+  });
+  it('ארגזים בגדלים שונים עדיין עולים מחיר ארגז לכל אחד', () => {
+    expect(goodsReceiptCost([97, 90], { boxPrice: 100 })).toBe(200);
+  });
+  it('מחיר ליחידה: כמות יחידות כוללת x מחיר יחידה (ללא שינוי)', () => {
+    expect(goodsReceiptCost([20, 20, 20, 20, 20], { unitCost: 12.5, boxPrice: null })).toBe(1250);
+    expect(goodsReceiptCost([12], { unitCost: 12.34 })).toBe(148.08);
+  });
+  it('קליטה חלקית: רק ארגזים שהגיעו נספרים', () => {
+    expect(goodsReceiptCost([20, 20, 20], { boxPrice: 100 })).toBe(300);
+  });
+  it('בלי ארגזים שהגיעו העלות אפס', () => {
+    expect(goodsReceiptCost([], { boxPrice: 100 })).toBe(0);
   });
 });
