@@ -17,21 +17,29 @@ export class ExpenseDal {
   async regularReceiptsWithBoxes(seasonId: number) {
     const receipts = await this.receipts.find({ where: { seasonId, userId: currentUserId(), type: GoodsType.Regular }, relations: { supplier: true } });
     const boxes = await this.boxes.find({ where: { seasonId, userId: currentUserId() }, select: { goodsReceiptId: true, itemCount: true } });
-    return receipts.map((receipt) => ({ receipt, itemCount: boxes.filter((box) => box.goodsReceiptId === receipt.id).reduce((sum, box) => sum + box.itemCount, 0) }));
+    return receipts.map((receipt) => {
+      const boxItemCounts = boxes.filter((box) => box.goodsReceiptId === receipt.id).map((box) => box.itemCount);
+      return { receipt, boxItemCounts, itemCount: boxItemCounts.reduce((sum, n) => sum + n, 0) };
+    });
   }
 
   goodsReceipt(id: number) {
     return this.receipts.findOneBy({ id, userId: currentUserId(), type: GoodsType.Regular });
   }
 
-  /** Updates the receipt cost (read by expenses, summary, supplier debt, closing) and the source purchase line (read by inventory) together. */
-  setGoodsUnitCost(receipt: GoodsReceiptEntity, unitCost: number) {
+  /**
+   * Updates the receipt cost (read by expenses, summary, supplier debt, closing) and the source purchase line (read by inventory) together.
+   * The price basis is preserved: exactly one of unitCost / boxPrice is set, the other column stays or becomes NULL.
+   */
+  setGoodsCost(receipt: GoodsReceiptEntity, cost: { unitCost: number } | { boxPrice: number }) {
+    const byBox = 'boxPrice' in cost;
+    const amount = byBox ? cost.boxPrice : cost.unitCost;
     return this.receipts.manager.transaction(async (m) => {
-      await m.update(GoodsReceiptEntity, { id: receipt.id, userId: currentUserId() }, { unitCost, boxPrice: null });
+      await m.update(GoodsReceiptEntity, { id: receipt.id, userId: currentUserId() }, byBox ? { boxPrice: amount, unitCost: null } : { unitCost: amount, boxPrice: null });
       if (receipt.purchaseId != null)
         await m.query(
-          `UPDATE "purchase_line" SET "unitCost" = $1, "boxPrice" = NULL WHERE "purchaseId" = $2 AND "productId" IN (SELECT "productId" FROM "box" WHERE "goodsReceiptId" = $3)`,
-          [unitCost, receipt.purchaseId, receipt.id],
+          `UPDATE "purchase_line" SET "unitCost" = ${byBox ? 'NULL' : '$1'}, "boxPrice" = ${byBox ? '$1' : 'NULL'} WHERE "purchaseId" = $2 AND "productId" IN (SELECT "productId" FROM "box" WHERE "goodsReceiptId" = $3)`,
+          [amount, receipt.purchaseId, receipt.id],
         );
     });
   }
