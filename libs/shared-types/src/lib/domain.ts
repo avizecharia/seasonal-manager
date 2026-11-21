@@ -572,6 +572,8 @@ export interface ExpenseRow {
   /** Per-box price basis of a goods expense; set instead of unitCost when the receipt is priced per box. */
   boxPrice?: number | null;
   itemCount?: number;
+  /** Arrived boxes behind a goods expense (a per-box price multiplies by this). */
+  boxCount?: number;
   notes?: string | null;
 }
 
