@@ -1,3 +1,4 @@
+import { AssistantLowStockDal } from '../Assistant/Dal/AssistantLowStock.dal';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -73,6 +74,13 @@ d('עריכת עלות הוצאת סחורה מול PostgreSQL', () => {
     const arriveRes = await arrive(purchase.id, purchase.lines[0].id, line.boxCount);
     return { purchase, arriveRes, result: await arriveRes.json() };
   };
+  /** Regular purchase priced per box (no unit cost), fully arrived. */
+  const mkBoxPriced = async (seasonId: number, supplierId: number, boxPrice: number, line: LineInput) => {
+    const purchase = await (await createPurchase({ seasonId, supplierId, type: 'regular', lines: [{ ...line, boxPrice }] })).json();
+    await activate(purchase.id);
+    await arrive(purchase.id, purchase.lines[0].id, line.boxCount);
+    return { purchase };
+  };
   const inventory = async (seasonId: number) => (await fetch(`${base}/inventory?seasonId=${seasonId}`)).json();
 
   const realFetch = globalThis.fetch;
@@ -92,7 +100,7 @@ d('עריכת עלות הוצאת סחורה מול PostgreSQL', () => {
       providers: [
         AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
-        InventoryService, InventoryDal, PurchaseService, PurchaseDal,
+        InventoryService, InventoryDal, AssistantLowStockDal, PurchaseService, PurchaseDal,
       ],
     }).compile();
     app = mod.createNestApplication();
@@ -189,6 +197,43 @@ d('עריכת עלות הוצאת סחורה מול PostgreSQL', () => {
     const res = await patchCost(receiptId, { unitCost: 99 }, { cookie: `sid=${signSession(2)}` });
     expect([401, 403, 404]).toContain(res.status);
     expect(await costs(receiptId, purchase.id)).toEqual({ receipt: 10, lines: [10] });
+  });
+
+  it('רשימת ההוצאות: רכישה במחיר לארגז מוצגת כמחיר x ארגזים, כמו הסיכום וחוב הספק', async () => {
+    const before = await (await fetch(`${base}/summary?seasonId=1`)).json();
+    const { purchase } = await mkBoxPriced(1, 2, 100, { productId: 3, boxCount: 5, itemsPerBox: 20 });
+    const [receiptId] = await receiptOf(purchase.id);
+    const row = (await expenses(1)).find((e: { id: number }) => e.id === -receiptId);
+    expect(row).toMatchObject({ amount: 500, itemCount: 100, boxCount: 5, boxPrice: 100, kind: 'goods' });
+    const after = await (await fetch(`${base}/summary?seasonId=1`)).json();
+    expect(after.goodsCost - before.goodsCost).toBeCloseTo(500, 2);
+  });
+
+  it('עריכת מחיר לארגז שומרת על בסיס המחיר ומעדכנת קבלה, שורה והוצאה', async () => {
+    const { purchase } = await mkBoxPriced(1, 2, 100, { productId: 3, boxCount: 3, itemsPerBox: 10 });
+    const [receiptId] = await receiptOf(purchase.id);
+    const res = await patchCost(receiptId, { boxPrice: 120 });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: -receiptId, amount: 360, boxPrice: 120, boxCount: 3 });
+    const ds = app.get(DataSource);
+    const [r] = await ds.query(`SELECT "unitCost", "boxPrice" FROM goods_receipt WHERE id = $1`, [receiptId]);
+    expect([r.unitCost, Number(r.boxPrice)]).toEqual([null, 120]);
+    const [l] = await ds.query(`SELECT "unitCost", "boxPrice" FROM purchase_line WHERE "purchaseId" = $1`, [purchase.id]);
+    expect([l.unitCost, Number(l.boxPrice)]).toEqual([null, 120]);
+  });
+
+  it('בסיס מחיר לא מתחלף בעריכה: עלות ליחידה על קבלה במחיר ארגז נדחית, ולהפך', async () => {
+    const box = await mkBoxPriced(1, 2, 100, { productId: 3, boxCount: 2, itemsPerBox: 10 });
+    const [boxReceipt] = await receiptOf(box.purchase.id);
+    expect((await patchCost(boxReceipt, { unitCost: 5 })).status).toBe(400);
+    const unit = await mkArrived(1, 2, 'regular', { unitCost: 10 }, { productId: 3, boxCount: 2, itemsPerBox: 10 });
+    const [unitReceipt] = await receiptOf(unit.purchase.id);
+    expect((await patchCost(unitReceipt, { boxPrice: 50 })).status).toBe(400);
+    const ds = app.get(DataSource);
+    const [r] = await ds.query(`SELECT "unitCost", "boxPrice" FROM goods_receipt WHERE id = $1`, [boxReceipt]);
+    expect([r.unitCost, Number(r.boxPrice)]).toEqual([null, 100]);
+    const [u] = await ds.query(`SELECT "unitCost", "boxPrice" FROM goods_receipt WHERE id = $1`, [unitReceipt]);
+    expect([Number(u.unitCost), u.boxPrice]).toEqual([10, null]);
   });
 
   it('קבלה שלא קיימת מחזירה 404', async () => {
