@@ -1,4 +1,4 @@
-import { ExpenseReminder, ExpenseRow } from '@seasonal-manager/shared-types';
+import { ExpenseReminder, ExpenseRow, boxCost, roundToAgorot } from '@seasonal-manager/shared-types';
 import { ExpenseEntity } from '../../entities/entities';
 import { DAY_MS, israelDayAnchor, todayIsraelAnchor } from '../../Shared/Helpers/BusinessDate.helpers';
 
@@ -34,3 +34,10 @@ export function toReminders(previous: ExpenseEntity[], todayAnchor: number): Exp
     .filter((reminder) => reminder.daysLeft >= 0 && reminder.daysLeft <= REMINDER_DAYS)
     .sort((a, b) => a.daysLeft - b.daysLeft);
 }
+
+/**
+ * Cost of the arrived goods of one receipt: the canonical per-box cost summed over each arrived box,
+ * so a per-box price multiplies by the box count. Same rule as the summary (BOX_COST_SQL per box).
+ */
+export const goodsReceiptCost = (boxItemCounts: number[], receipt: { unitCost?: number | null; boxPrice?: number | null }): number =>
+  roundToAgorot(boxItemCounts.reduce((sum, itemCount) => sum + boxCost({ itemCount, unitCost: receipt.unitCost, boxPrice: receipt.boxPrice }), 0));
