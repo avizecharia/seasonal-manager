@@ -1,8 +1,8 @@
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ApproveCarryOverInput, CreateExpenseInput, DeletePreview, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput, boxCost } from '@seasonal-manager/shared-types';
+import { ApproveCarryOverInput, CreateExpenseInput, DeletePreview, ExpenseCarryOverProposal, ExpenseReminder, ExpenseRow, UpdateExpenseInput, UpdateGoodsCostInput } from '@seasonal-manager/shared-types';
 import { ExpenseDal } from '../Dal/Expense.dal';
-import { addOneYearMs, toExpenseRow, toReminders, todayIsraelAnchor } from '../Helpers/Expense.helpers';
+import { addOneYearMs, goodsReceiptCost, toExpenseRow, toReminders, todayIsraelAnchor } from '../Helpers/Expense.helpers';
 import { israelDayAnchor } from '../../Shared/Helpers/BusinessDate.helpers';
 
 @Injectable()
@@ -11,16 +11,18 @@ export class ExpenseService {
 
   async list(seasonId: number): Promise<ExpenseRow[]> {
     const [expenses, goods] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.regularReceiptsWithBoxes(seasonId)]);
-    const goodsRows: ExpenseRow[] = goods.map(({ receipt, itemCount }) => ({
+    const goodsRows: ExpenseRow[] = goods.map(({ receipt, itemCount, boxItemCounts }) => ({
       id: -receipt.id,
       seasonId,
       description: `סחורה מספק ${receipt.supplier.name}`,
-      amount: boxCost({ itemCount, unitCost: receipt.unitCost, boxPrice: receipt.boxPrice }),
+      amount: goodsReceiptCost(boxItemCounts, receipt),
       spentAt: receipt.receivedAt,
       kind: 'goods',
       purchaseId: receipt.purchaseId ?? undefined,
       unitCost: receipt.unitCost ?? 0,
+      boxPrice: receipt.boxPrice ?? null,
       itemCount,
+      boxCount: boxItemCounts.length,
       notes: receipt.notes ?? null,
     }));
     return [...goodsRows, ...expenses.map(toExpenseRow)];
@@ -38,10 +40,13 @@ export class ExpenseService {
     return toExpenseRow(await this.dal.findById(id));
   }
 
-  /** Goods expenses are derived (items x unit cost), so they are edited through the unit cost of their source purchase line. */
-  async updateGoodsCost(receiptId: number, { unitCost }: UpdateGoodsCostInput): Promise<ExpenseRow> {
+  /** Goods expenses are derived from the receipt price (per unit or per box, as bought), so they are edited through that same price basis of their source purchase line. */
+  async updateGoodsCost(receiptId: number, input: UpdateGoodsCostInput): Promise<ExpenseRow> {
     const receipt = ensureOwned(await this.dal.goodsReceipt(receiptId), 'ההוצאה לא נמצאה');
-    await this.dal.setGoodsUnitCost(receipt, Math.round(unitCost * 100) / 100);
+    const perBox = receipt.boxPrice != null;
+    if (perBox && input.boxPrice == null) throw new BadRequestException('הרכישה נקבעה במחיר לארגז. יש לעדכן מחיר לארגז');
+    if (!perBox && input.unitCost == null) throw new BadRequestException('הרכישה נקבעה במחיר ליחידה. יש לעדכן עלות ליחידה');
+    await this.dal.setGoodsCost(receipt, perBox ? { boxPrice: Math.round(input.boxPrice! * 100) / 100 } : { unitCost: Math.round(input.unitCost! * 100) / 100 });
     const row = (await this.list(receipt.seasonId)).find((r) => r.id === -receiptId);
     return ensureOwned(row, 'ההוצאה לא נמצאה');
   }
