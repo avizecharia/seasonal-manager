@@ -112,6 +112,28 @@ describe('ExpensesPage - עריכה', () => {
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/expenses/goods/3') && c.method === 'PATCH')).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === 'PATCH')!.body!)).toEqual({ unitCost: 25 });
   });
+
+  it('הוצאת סחורה במחיר לארגז נערכת במחיר לארגז ושומרת על הבסיס', async () => {
+    const calls: { url: string; method?: string; body?: string }[] = [];
+    const row = { id: -3, seasonId: 2, description: 'סחורה מספק Test', amount: 500, spentAt: Date.parse('2026-11-12T00:00:00Z'), kind: 'goods', purchaseId: 9, unitCost: 0, boxPrice: 100, itemCount: 100, boxCount: 5 };
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(url);
+      calls.push({ url: u, method: init?.method, body: init?.body as string | undefined });
+      if (u.includes('carry-over')) return new Response(JSON.stringify({ items: [] }));
+      if (u.includes('reminders')) return new Response('[]');
+      if (u.includes('/goods/')) return new Response(JSON.stringify({ ...row, amount: 600, boxPrice: 120 }));
+      return new Response(JSON.stringify([row]));
+    }) as unknown as typeof fetch;
+    render(<MemoryRouter><ExpensesPage season={season} /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByText('סחורה מספק Test'))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'עריכה' }));
+    const input = (await screen.findByLabelText('מחיר לארגז (₪)')) as HTMLInputElement;
+    expect(input.value).toBe('100');
+    fireEvent.change(input, { target: { value: '120' } });
+    fireEvent.click(screen.getByRole('button', { name: 'שמור שינויים' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === 'PATCH')!.body!)).toEqual({ boxPrice: 120 });
+  });
 });
 
 describe('AlertsBanner', () => {

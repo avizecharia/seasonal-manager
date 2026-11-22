@@ -35,9 +35,13 @@ export function useExpenseEditForm(expense: ExpenseRow, onSaved: () => void) {
 }
 
 export function useGoodsCostForm(expense: ExpenseRow, onSaved: () => void) {
+  const perBox = expense.boxPrice != null;
   return useEntityForm({
-    initial: () => ({ unitCost: String(expense.unitCost ?? '') }),
-    validate: (values) => validateGoodsCostUpdate({ unitCost: values.unitCost.trim() === '' ? NaN : Number(values.unitCost) }),
+    initial: () => ({ unitCost: String((perBox ? expense.boxPrice : expense.unitCost) ?? '') }),
+    validate: (values) => {
+      const value = values.unitCost.trim() === '' ? NaN : Number(values.unitCost);
+      return validateGoodsCostUpdate(perBox ? { boxPrice: value } : { unitCost: value });
+    },
     save: (input) => updateGoodsCost(-expense.id, input),
     onSaved,
     reset: (current) => current,
