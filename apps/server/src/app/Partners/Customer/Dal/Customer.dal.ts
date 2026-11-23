@@ -6,6 +6,7 @@ import { CreateCustomerInput, DeletePreview, DeleteResult } from '@seasonal-mana
 import { CustomerEntity, PaymentEntity, SaleEntity, SeasonEntity } from '../../../entities/entities';
 import { CustomerTotals } from '../Helpers/Customer.helpers';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
+import { buildDeletePreview, deleteOrArchiveEntity } from '../../../Shared/Helpers/Archive.helpers';
 
 @Injectable()
 export class CustomerDal {
@@ -62,29 +63,19 @@ export class CustomerDal {
       this.sales.countBy({ customerId: id, userId: currentUserId() }),
       this.payments.countBy({ customerId: id, userId: currentUserId() }),
     ]);
-    const info: string[] = [];
-    if (sales > 0) info.push(`מקושרות ${sales} מכירות`);
-    if (payments > 0) info.push(`מקושרים ${payments} תשלומים`);
-    return info.length
-      ? { action: 'archive', info: [...info, 'ההיסטוריה תישמר והלקוח יוסתר מרשימות ובחירות חדשות'] }
-      : { action: 'delete', info: ['אין מכירות או תשלומים מקושרים - הלקוח יימחק לצמיתות'] };
+    return buildDeletePreview([
+      { count: sales, info: 'מקושרות {count} מכירות' },
+      { count: payments, info: 'מקושרים {count} תשלומים' },
+    ], 'אין מכירות או תשלומים מקושרים - הלקוח יימחק לצמיתות', 'ההיסטוריה תישמר והלקוח יוסתר מרשימות ובחירות חדשות');
   }
 
   /** Re-evaluates the preview under a row lock so a concurrent new sale/payment switches the outcome to archive. */
   async deleteOrArchive(id: number): Promise<DeleteResult | null> {
     return this.customers.manager.transaction(async (m) => {
-      const customer = await m.findOne(CustomerEntity, { where: { id, userId: currentUserId() }, lock: { mode: 'pessimistic_write' } });
-      if (!customer) return null;
-      const [sales, payments] = await Promise.all([
-        m.count(SaleEntity, { where: { customerId: id, userId: currentUserId() } }),
-        m.count(PaymentEntity, { where: { customerId: id, userId: currentUserId() } }),
+      return deleteOrArchiveEntity(m, CustomerEntity, id, currentUserId(), [
+        { entity: SaleEntity, where: { customerId: id } },
+        { entity: PaymentEntity, where: { customerId: id } },
       ]);
-      if (sales > 0 || payments > 0) {
-        await m.update(CustomerEntity, { id, userId: currentUserId() }, { archivedAt: Date.now() });
-        return { archived: true };
-      }
-      await m.delete(CustomerEntity, { id, userId: currentUserId() });
-      return { archived: false };
     });
   }
 

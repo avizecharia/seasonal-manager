@@ -6,6 +6,7 @@ import { CreateSupplierInput, DeletePreview, DeleteResult, GoodsType, PaymentDir
 import { BoxEntity, GoodsReceiptEntity, PaymentEntity, ProductEntity, PurchaseEntity, SaleEntity, SupplierEntity } from '../../../entities/entities';
 import { ConsignmentTotals, SupplierTotals, owedToSupplierSql } from '../Helpers/Supplier.helpers';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
+import { buildDeletePreview, deleteOrArchiveEntity } from '../../../Shared/Helpers/Archive.helpers';
 
 @Injectable()
 export class SupplierDal {
@@ -51,33 +52,23 @@ export class SupplierDal {
       this.purchases.countBy({ supplierId: id, userId: currentUserId() }),
       this.payments.countBy({ supplierId: id, userId: currentUserId() }),
     ]);
-    const info: string[] = [];
-    if (products > 0) info.push(`מקושרים ${products} מוצרים`);
-    if (purchases > 0) info.push(`מקושרות ${purchases} רכישות`);
-    if (receipts > 0) info.push(`מקושרות ${receipts} קבלות סחורה`);
-    if (payments > 0) info.push(`מקושרים ${payments} תשלומים`);
-    return info.length
-      ? { action: 'archive', info: [...info, 'ההיסטוריה תישמר והספק יוסתר מרשימות ובחירות חדשות'] }
-      : { action: 'delete', info: ['אין מוצרים, רכישות או תשלומים מקושרים - הספק יימחק לצמיתות'] };
+    return buildDeletePreview([
+      { count: products, info: 'מקושרים {count} מוצרים' },
+      { count: purchases, info: 'מקושרות {count} רכישות' },
+      { count: receipts, info: 'מקושרות {count} קבלות סחורה' },
+      { count: payments, info: 'מקושרים {count} תשלומים' },
+    ], 'אין מוצרים, רכישות או תשלומים מקושרים - הספק יימחק לצמיתות', 'ההיסטוריה תישמר והספק יוסתר מרשימות ובחירות חדשות');
   }
 
   /** Re-evaluates the preview under a row lock so a concurrent new link switches the outcome to archive. */
   async deleteOrArchive(id: number): Promise<DeleteResult | null> {
     return this.suppliers.manager.transaction(async (m) => {
-      const supplier = await m.findOne(SupplierEntity, { where: { id, userId: currentUserId() }, lock: { mode: 'pessimistic_write' } });
-      if (!supplier) return null;
-      const [products, receipts, purchases, payments] = await Promise.all([
-        m.count(ProductEntity, { where: { supplierId: id, userId: currentUserId() } }),
-        m.count(GoodsReceiptEntity, { where: { supplierId: id, userId: currentUserId() } }),
-        m.count(PurchaseEntity, { where: { supplierId: id, userId: currentUserId() } }),
-        m.count(PaymentEntity, { where: { supplierId: id, userId: currentUserId() } }),
+      return deleteOrArchiveEntity(m, SupplierEntity, id, currentUserId(), [
+        { entity: ProductEntity, where: { supplierId: id } },
+        { entity: GoodsReceiptEntity, where: { supplierId: id } },
+        { entity: PurchaseEntity, where: { supplierId: id } },
+        { entity: PaymentEntity, where: { supplierId: id } },
       ]);
-      if (products + receipts + purchases + payments > 0) {
-        await m.update(SupplierEntity, { id, userId: currentUserId() }, { archivedAt: Date.now() });
-        return { archived: true };
-      }
-      await m.delete(SupplierEntity, { id, userId: currentUserId() });
-      return { archived: false };
     });
   }
 

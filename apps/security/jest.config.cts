@@ -1,4 +1,4 @@
-module.exports = {
+export default {
   displayName: 'security',
   preset: '../../jest.preset.js',
   testEnvironment: 'node',

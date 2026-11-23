@@ -5,6 +5,7 @@ import { IsNull, Not, Repository } from 'typeorm';
 import { DeletePreview, DeleteResult } from '@seasonal-manager/shared-types';
 import { BoxEntity, ProductEntity, PurchaseLineEntity, SaleEntity, SupplierEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
+import { buildDeletePreview, deleteOrArchiveEntity } from '../../Shared/Helpers/Archive.helpers';
 
 export interface ProductIdentity {
   categoryId: number;
@@ -69,29 +70,19 @@ export class ProductDal {
       this.boxes.countBy({ productId: id, userId: currentUserId() }),
       this.purchaseLines.countBy({ productId: id, userId: currentUserId() }),
     ]);
-    const info: string[] = [];
-    if (boxes > 0) info.push(`מקושרים ${boxes} קרטונים במלאי ובמכירות`);
-    if (lines > 0) info.push(`מקושרות ${lines} שורות רכישה`);
-    return info.length
-      ? { action: 'archive', info: [...info, 'ההיסטוריה תישמר והמוצר יוסתר מרשימות ובחירות חדשות'] }
-      : { action: 'delete', info: ['אין מלאי, מכירות או רכישות מקושרות - המוצר יימחק לצמיתות'] };
+    return buildDeletePreview([
+      { count: boxes, info: 'מקושרים {count} קרטונים במלאי ובמכירות' },
+      { count: lines, info: 'מקושרות {count} שורות רכישה' },
+    ], 'אין מלאי, מכירות או רכישות מקושרות - המוצר יימחק לצמיתות', 'ההיסטוריה תישמר והמוצר יוסתר מרשימות ובחירות חדשות');
   }
 
   /** Re-evaluates the preview under a row lock so a concurrent new box/line switches the outcome to archive. */
   async deleteOrArchive(id: number): Promise<DeleteResult | null> {
     return this.products.manager.transaction(async (m) => {
-      const product = await m.findOne(ProductEntity, { where: { id, userId: currentUserId() }, lock: { mode: 'pessimistic_write' } });
-      if (!product) return null;
-      const [boxes, lines] = await Promise.all([
-        m.count(BoxEntity, { where: { productId: id, userId: currentUserId() } }),
-        m.count(PurchaseLineEntity, { where: { productId: id, userId: currentUserId() } }),
+      return deleteOrArchiveEntity(m, ProductEntity, id, currentUserId(), [
+        { entity: BoxEntity, where: { productId: id } },
+        { entity: PurchaseLineEntity, where: { productId: id } },
       ]);
-      if (boxes + lines > 0) {
-        await m.update(ProductEntity, { id, userId: currentUserId() }, { archivedAt: Date.now() });
-        return { archived: true };
-      }
-      await m.delete(ProductEntity, { id, userId: currentUserId() });
-      return { archived: false };
     });
   }
 
