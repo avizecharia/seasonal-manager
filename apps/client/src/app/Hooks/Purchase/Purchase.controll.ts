@@ -5,6 +5,7 @@ import { PurchaseRecord, PurchaseStatus, Season, validatePurchaseInput } from '@
 
 import { useAsync, useReloadable } from '@seasonal-manager/client-utils';
 import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
+import { useBusinessDataRefresh } from '../../Helpers/Shared/BusinessData.helpers';
 import { fetchSuppliers } from '../../Services/Supplier/Supplier.servise';
 import { fetchProducts } from '../../Services/Product/Product.servise';
 import {
@@ -17,6 +18,7 @@ export { DUPLICATE_LINE_MESSAGE } from '@seasonal-manager/client-utils';
 
 export function usePurchases(seasonId: number) {
   const { data, error, refreshError, reload, update, runAndReload } = useReloadable(() => fetchPurchaseRecords(seasonId), [seasonId]);
+  useBusinessDataRefresh('purchase', reload, seasonId);
   return {
     purchases: data,
     error,
