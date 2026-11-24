@@ -22,6 +22,9 @@ export interface ProposalSaveReceipt {
   id: string;
   action: ProposalSaveAction;
   total: number;
+  /** The season the save committed into, pinned by the server at commit time.
+   * Optional: receipts stored before this field existed have no season. */
+  seasonId?: number;
 }
 export interface ProposalSaveTarget {
   receipt: ProposalSaveReceipt;
