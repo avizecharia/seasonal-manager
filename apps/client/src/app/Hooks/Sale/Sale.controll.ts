@@ -5,6 +5,7 @@ import { OrderEditData, CreatedSale, OrderStatus, SaleMode, Season, validateSale
 import { fetchCustomers } from '../../Services/Customer/Customer.servise';
 import { fetchInventory } from '../../Services/Inventory/Inventory.servise';
 import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
+import { useBusinessDataRefresh } from '../../Helpers/Shared/BusinessData.helpers';
 
 import { useAsync, useReloadable } from '@seasonal-manager/client-utils';
 import { SaleLineState, emptySaleLine, groupInventory, negativeConsignmentErrors, quantityErrors, saleFormToInput, saleTotal } from '../../Helpers/Sale/Sale.helpers';
@@ -70,6 +71,9 @@ export const useSaleGroups = (seasonId: number) => useAsync(() => fetchSaleGroup
 
 export function useOrders(seasonId: number) {
   const { data, error, refreshError, reload, update, runAndReload } = useReloadable(() => fetchOrderGroups(seasonId), [seasonId]);
+  // Rows join the customer name live, so a customer rename also repaints this list;
+  // customer events are unpinned and always apply, order events stay season-scoped.
+  useBusinessDataRefresh(['order', 'customer'], reload, seasonId);
 
   // Errors propagate to the shared action lifecycle (ActionButton), which shows them and never reports false success.
   return {
@@ -81,3 +85,4 @@ export function useOrders(seasonId: number) {
     cancel: (saleId: number) => runAndReload(() => cancelOrder(saleId)).then((r) => { dispatchAlertsChanged(); return r; }),
   };
 }
+

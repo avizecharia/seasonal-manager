@@ -43,11 +43,17 @@ vi.mock("../../Helpers/Shared/Alerts.helpers", async () => {
   return { ...real, dispatchAlertsChanged: vi.fn() };
 });
 
-let changeEvents = 0;
-const countChange = () => changeEvents++;
+interface ChangeDetail {
+  domain?: unknown;
+  seasonId?: unknown;
+}
+let changeEvents: ChangeDetail[] = [];
+const countChange = (event: Event) =>
+  changeEvents.push(((event as CustomEvent).detail ?? {}) as ChangeDetail);
 beforeEach(() => {
   vi.clearAllMocks();
-  changeEvents = 0;
+  changeEvents = [];
+  localStorage.clear();
   window.addEventListener("business-data-changed", countChange);
 });
 afterEach(( ) => {
@@ -94,7 +100,8 @@ describe("chat save change notification", () => {
     expect(screen.queryByText(/לא ניתן לאשר/)).toBeNull();
     expect(commitCustomerSave).toHaveBeenCalledTimes(1);
     expect(recoverCustomerSave).toHaveBeenCalledTimes(1);
-    expect(changeEvents).toBe(1);
+    expect(changeEvents).toHaveLength(1);
+    expect(changeEvents[0]).toEqual({ domain: "customer", seasonId: null });
   });
 
   it("notifies once when mount recovery discovers a customer receipt, stays silent without one, and dedupes on remount", async () => {
@@ -102,16 +109,17 @@ describe("chat save change notification", () => {
     vi.mocked(recoverCustomerSave).mockResolvedValue({ available: true });
     const silent = render(<CustomerSavePanel id={905} revision={1} ready enabled onState={onState} />);
     await act(async () => {});
-    expect(changeEvents).toBe(0);
+    expect(changeEvents).toHaveLength(0);
     silent.unmount();
     vi.mocked(recoverCustomerSave).mockResolvedValue({ available: true, receipt: { customerId: 906, name: "לקוח דמה" } });
     const first = render(<CustomerSavePanel id={906} revision={1} ready enabled onState={onState} />);
     expect(await screen.findByText("הלקוח נוצר")).toBeTruthy();
-    expect(changeEvents).toBe(1);
+    expect(changeEvents).toHaveLength(1);
+    expect(changeEvents[0].domain).toBe("customer");
     first.unmount();
     render(<CustomerSavePanel id={906} revision={1} ready enabled onState={onState} />);
     expect(await screen.findByText("הלקוח נוצר")).toBeTruthy();
-    expect(changeEvents).toBe(1);
+    expect(changeEvents).toHaveLength(1);
   });
 
   it("notifies once when a lost customer commit response is recovered with a receipt", async () => {
@@ -125,14 +133,15 @@ describe("chat save change notification", () => {
     fireEvent.click(await screen.findByText("בדוק פרטים לפני יצירה"));
     fireEvent.click(await screen.findByText("מאשר יצירת הלקוח"));
     expect(await screen.findByText("הלקוח נוצר")).toBeTruthy();
-    expect(changeEvents).toBe(1);
+    expect(changeEvents).toHaveLength(1);
+    expect(changeEvents[0].domain).toBe("customer");
   });
 
   it("notifies once for a mounted order receipt discovery, not again on remount", async () => {
     vi.mocked(dispatchAlertsChanged).mockImplementation(() => undefined);
     vi.mocked(fetchProposal).mockResolvedValue(orderSnapshot);
     vi.mocked(sendProposal).mockResolvedValue(orderSnapshot);
-    const receipt = { id: "r-once-903", action: "draft" as const, total: 180 };
+    const receipt = { id: "r-once-903", action: "draft" as const, total: 180, seasonId: 9 };
     const adapter = () => ({
       review: vi.fn(),
       commit: vi.fn(),
@@ -143,11 +152,36 @@ describe("chat save change notification", () => {
       <DurableOrderProposal id={903} enabled localReviewAdapter={adapter} />,
     );
     expect(await screen.findByText("נשמרה הזמנה כטיוטה")).toBeTruthy();
-    expect(changeEvents).toBe(1);
+    expect(changeEvents).toHaveLength(1);
+    expect(changeEvents[0]).toEqual({ domain: "order", seasonId: 9, status: "draft" });
     first.unmount();
     render(<DurableOrderProposal id={903} enabled localReviewAdapter={adapter} />);
     expect(await screen.findByText("נשמרה הזמנה כטיוטה")).toBeTruthy();
-    expect(changeEvents).toBe(1);
+    expect(changeEvents).toHaveLength(1);
+  });
+
+  it("pins the order event to the receipt's committed season, not the current selection", async () => {
+    vi.mocked(dispatchAlertsChanged).mockImplementation(() => undefined);
+    // The user switched to season 42 after the save committed in season 9: the
+    // event must carry the season the server pinned into the receipt, never the
+    // selection shown at notify time.
+    localStorage.setItem(
+      "seasonal-manager.season",
+      JSON.stringify({ id: 42, category: "דמה", year: "2026" }),
+    );
+    vi.mocked(fetchProposal).mockResolvedValue(orderSnapshot);
+    vi.mocked(sendProposal).mockResolvedValue(orderSnapshot);
+    const receipt = { id: "r-season-907", action: "draft" as const, total: 180, seasonId: 9 };
+    const adapter = () => ({
+      review: vi.fn(),
+      commit: vi.fn(),
+      openOrder: vi.fn(),
+      recover: vi.fn().mockResolvedValue({ receipt }),
+    });
+    render(<DurableOrderProposal id={907} enabled localReviewAdapter={adapter} />);
+    expect(await screen.findByText("נשמרה הזמנה כטיוטה")).toBeTruthy();
+    expect(changeEvents).toHaveLength(1);
+    expect(changeEvents[0]).toEqual({ domain: "order", seasonId: 9, status: "draft" });
   });
 
   it("notifies exactly once on the purchase final confirmation", async () => {
@@ -171,12 +205,13 @@ describe("chat save change notification", () => {
     vi.mocked(fetchPurchaseProposal).mockResolvedValue(snapshot);
     vi.mocked(sendPurchaseProposal).mockResolvedValue(snapshot);
     vi.mocked(confirmPurchaseProposal).mockResolvedValue({
-      receipt: { purchaseId: 904, status: "active" },
+      receipt: { purchaseId: 904, status: "active", seasonId: 7 },
     });
     render(<DurablePurchaseProposal id={904} />);
     const confirm = await screen.findByText(/אישור סופי ושמירת רכישה/);
     await act(async () => fireEvent.click(confirm));
     expect((await screen.findAllByText(/נשמרה רכישה פעילה מספר 904/)).length).toBeGreaterThan(0);
-    expect(changeEvents).toBe(1);
+    expect(changeEvents).toHaveLength(1);
+    expect(changeEvents[0]).toEqual({ domain: "purchase", seasonId: 7, status: "active" });
   });
 });

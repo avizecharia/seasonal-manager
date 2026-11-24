@@ -6,9 +6,12 @@ import { Customer, validateCustomerInput, validateCustomerUpdate } from '@season
 
 import { customerEditToInput, customerFormToInput, emptyCustomerForm } from '../../Helpers/Customer/Customer.helpers';
 import { createCustomer, fetchCustomerAccount, fetchCustomers, fetchLastSeasonReport, fetchSeasonPurchases, updateCustomer } from '../../Services/Customer/Customer.servise';
+import { useBusinessDataRefresh } from '../../Helpers/Shared/BusinessData.helpers';
 
 export function useCustomers(includeArchived = false) {
   const { data, error, refreshError, reload, update } = useReloadable(() => fetchCustomers(includeArchived), [includeArchived]);
+  // The list shows each customer's balance, which aggregates ALL seasons, so any order save invalidates it.
+  useBusinessDataRefresh(['customer', 'order'], reload);
   return { customers: data, error, refreshError, reload, update };
 }
 
@@ -39,5 +42,11 @@ export const useCustomerReport = (seasonId: number) => useSelectedReport(fetchLa
 
 export const useCustomerPurchases = (seasonId: number) => useSelectedReport(fetchSeasonPurchases, seasonId);
 
-export const useCustomerAccount = (customerId: number, seasonId: number) =>
-  useReloadable(() => fetchCustomerAccount(customerId, seasonId), [customerId, seasonId]);
+export function useCustomerAccount(customerId: number, seasonId: number) {
+  const state = useReloadable(() => fetchCustomerAccount(customerId, seasonId), [customerId, seasonId]);
+  // The account's ordersTotal/paid/balance aggregate ALL seasons (see CustomerAccount), so any
+  // order save invalidates them regardless of the season being viewed; a customer save can rename the party shown.
+  useBusinessDataRefresh(['customer', 'order'], state.reload);
+  return state;
+}
+
