@@ -65,6 +65,17 @@ export const BOUNDED_REQUEST_TEXT = 'הניסוח הזה עדיין לא נתמ�
 export const DEBT_ALL_SEASONS_TEXT = 'חובות מוצגים תמיד לפי יתרת כל העונות של הלקוח, לא לפי עונה בודדת. אפשר לשאול "מי חייב לי כסף" בלי לציין עונה.';
 const OP_LABEL: Record<RequestOperation, string> = { inventory: 'מלאי', summary: 'סיכום', monthly_sales: 'מכירות חודשיות', customer_debt: 'חובות', low_stock: 'מלאי נמוך' };
 const RELATIVE_SEASON = /^בעונה (?:האחרת|הקודמת|הנוכחית|הפתוחה)$/u;
+export const READ_SEASON_CONTINUATION=/^(?:ומה בעונה|ובעונה) (?:הקודמת|האחרת)$/u;
+export const READ_REQUEST_FORMS: readonly (readonly [string, RequestOperation | 'monthly_single'])[] = [
+      ['מה חסר במלאי', 'low_stock'], ['מלאי נמוך', 'low_stock'], ['תציג מלאי נמוך', 'low_stock'], ['מוצרים במלאי נמוך', 'low_stock'], ['מה עומד להיגמר', 'low_stock'],
+      ['תציג את המלאי', 'inventory'], ['תציג מלאי', 'inventory'], ['מה המלאי', 'inventory'],
+      ['תציג מכירות לפי חודש', 'monthly_sales'], ['מכירות לפי חודש', 'monthly_sales'],
+      ['סיכום מכירות חודשי', 'monthly_sales'], ['תציג סיכום חודשי', 'monthly_sales'], ['תציג מכירות חודשיות', 'monthly_sales'], ['תן סיכום חודשי', 'monthly_sales'],
+      ['כמה מכרתי', 'monthly_single'], ['תציג מכירות', 'monthly_single'],
+      ['מי חייב לי כסף', 'customer_debt'], ['כמה חייבים לי', 'customer_debt'], ['תציג חובות לקוחות', 'customer_debt'], ['תציג חובות', 'customer_debt'], ['סיכום חובות', 'customer_debt'], ['תן חובות', 'customer_debt'], ['מה החובות', 'customer_debt'],
+      ['תן את הסיכום', 'summary'], ['תן סיכום', 'summary'], ['תציג סיכום', 'summary'],
+      ['התכוונתי למלאי', 'inventory'], ['התכוונתי לסיכום', 'summary'],
+    ];
 export function resolveRequest(latest: string, catalog: AssistantSeason[], currentId: number | undefined, state: RequestState, nowMs: number = Date.now()): RequestResolution {
   const n = normalizeRequest(latest);
   const current = currentId ?? null;
@@ -82,11 +93,13 @@ export function resolveRequest(latest: string, catalog: AssistantSeason[], curre
   let month: RequestMonth | null = null;
   let pronoun = false;
   let continuation = false;
-  if (/^\d{4}$/u.test(n) && state.pending?.awaitingSeason && state.pending.operation) {
+  if (state.pending?.awaitingSeason && state.pending.operation && catalog.some(s=>normalizeRequest(s.name)===n)) {
+    op=state.pending.operation;reference=n;month=state.pending.month??null;
+  } else if (/^\d{4}$/u.test(n) && state.pending?.awaitingSeason && state.pending.operation) {
     op = state.pending.operation; reference = n; month = state.pending.month ?? null;
   } else if (n === 'תציג את המלאי שלה') {
     op = 'inventory'; pronoun = true;
-  } else if (/^(?:ומה בעונה|ובעונה) (?:הקודמת|האחרת)$/u.test(n)) {
+  } else if (READ_SEASON_CONTINUATION.test(n)) {
     continuation = true; reference = n.slice(n.indexOf('בעונה'));
     if (state.pending) return ask(state.pending.operation, 'הבקשה הקודמת עוד לא נפתרה. ', state.pending.month ?? null);
     op = state.success?.operation ?? null;
@@ -96,18 +109,9 @@ export function resolveRequest(latest: string, catalog: AssistantSeason[], curre
     month = state.success?.month ?? null;
   } else {
     // Longer prefixes first: "תציג מכירות לפי חודש" before "תציג מכירות", "תן סיכום חודשי" before "תן סיכום".
-    const forms: [string, RequestOperation | 'monthly_single'][] = [
-      ['מה חסר במלאי', 'low_stock'], ['מלאי נמוך', 'low_stock'], ['תציג מלאי נמוך', 'low_stock'], ['מוצרים במלאי נמוך', 'low_stock'], ['מה עומד להיגמר', 'low_stock'],
-      ['תציג את המלאי', 'inventory'], ['תציג מלאי', 'inventory'], ['מה המלאי', 'inventory'],
-      ['תציג מכירות לפי חודש', 'monthly_sales'], ['מכירות לפי חודש', 'monthly_sales'],
-      ['סיכום מכירות חודשי', 'monthly_sales'], ['תציג סיכום חודשי', 'monthly_sales'], ['תציג מכירות חודשיות', 'monthly_sales'], ['תן סיכום חודשי', 'monthly_sales'],
-      ['כמה מכרתי', 'monthly_single'], ['תציג מכירות', 'monthly_single'],
-      ['מי חייב לי כסף', 'customer_debt'], ['כמה חייבים לי', 'customer_debt'], ['תציג חובות לקוחות', 'customer_debt'], ['תציג חובות', 'customer_debt'], ['סיכום חובות', 'customer_debt'], ['תן חובות', 'customer_debt'], ['מה החובות', 'customer_debt'],
-      ['תן את הסיכום', 'summary'], ['תן סיכום', 'summary'], ['תציג סיכום', 'summary'],
-      ['התכוונתי למלאי', 'inventory'], ['התכוונתי לסיכום', 'summary'],
-    ];
+
     const text = n.startsWith('ו') ? n.slice(1) : n;
-    const form = forms.find(([prefix]) => text === prefix || text.startsWith(`${prefix} `));
+    const form = READ_REQUEST_FORMS.find(([prefix]) => text === prefix || text.startsWith(`${prefix} `));
     if (!form) return stop(BOUNDED_REQUEST_TEXT);
     let rest = text.slice(form[0].length).trim();
     let introduced = false;

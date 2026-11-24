@@ -1,3 +1,4 @@
+import { useBusinessDataRefresh } from '../../Helpers/Shared/BusinessData.helpers';
 import { useRef, useState } from 'react';
 import { ClosingResult } from '@seasonal-manager/shared-types';
 import { ApiError } from '@seasonal-manager/client-utils';
@@ -7,6 +8,7 @@ import { approveClosing, fetchClosingProposal } from '../../Services/Closing/Clo
 
 export function useClosing(seasonId: number) {
   const [reloadKey, setReloadKey] = useState(0);
+  useBusinessDataRefresh('action',()=>setReloadKey(k=>k+1),seasonId);
   const proposal = useAsync(() => fetchClosingProposal(seasonId), [seasonId, reloadKey]);
   const [selected, setSelected] = useState<number[]>([]);
   const [errors, setErrors] = useState<string[]>([]);

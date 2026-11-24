@@ -18,7 +18,7 @@ import {
 } from "@seasonal-manager/shared-types";
 import { ProposalFixtureRegistry } from "./Proposal.fixture";
 import { ProposalPreflight, PreflightManifest } from "./Proposal.preflight";
-import { proposalScopeLock } from "./Proposal.lock";
+import { proposalSaveLock, proposalSaveFence, assertNoActionReceipt } from "./ProposalSave.guard";
 @Injectable()
 export class ProposalConfirmationService {
   constructor(
@@ -30,7 +30,7 @@ export class ProposalConfirmationService {
     work: (m: EntityManager) => Promise<T>,
   ) {
     return this.ds.transaction(async (m) => {
-      await proposalScopeLock(m, currentUserId(), conversation);
+      await proposalSaveLock(m, currentUserId(), conversation);
       return work(m);
     });
   }
@@ -74,6 +74,7 @@ export class ProposalConfirmationService {
     action: "draft" | "active",
   ): Promise<ProposalSaveReview> {
     return this.tx(conversation, async (m) => {
+      await assertNoActionReceipt(m, currentUserId(), conversation);
       const fixture = await this.fixtures.required(m);
       const row = await this.proposal(m, conversation);
       if (await this.saved(m, conversation))
@@ -183,6 +184,8 @@ export class ProposalConfirmationService {
         throw new ConflictException("invalid_confirmation");
       const existing = await this.saved(m, conversation);
       if (c.receipt && existing && c.receipt === existing.id) return existing;
+      await assertNoActionReceipt(m, owner, conversation);
+      await proposalSaveFence(m, owner);
       await this.fixtures.required(m);
       await this.proposal(m, conversation);
       if (existing || Number(c.expires) <= Date.now())

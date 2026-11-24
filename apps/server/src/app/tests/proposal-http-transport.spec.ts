@@ -42,6 +42,7 @@ const response = (
   status,
   headers: { get: (k: string) => headers[k] ?? null },
   text: jest.fn().mockResolvedValue(JSON.stringify(raw)),
+  body: new ReadableStream<Uint8Array>({start(c){c.enqueue(Buffer.from(JSON.stringify(raw)));c.close();}}),
 });
 function env(): NodeJS.ProcessEnv {
   const now = Date.now();

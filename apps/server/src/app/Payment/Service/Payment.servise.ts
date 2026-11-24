@@ -1,3 +1,4 @@
+import { EntityManager } from 'typeorm';
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { CreatePaymentInput, PaymentMethod, CreateSupplierPaymentInput, DueCheck, PaymentRow, PartnerSeasonAccount } from '@seasonal-manager/shared-types';
@@ -7,6 +8,10 @@ import { nowMs, toDueChecks, toPaymentRow, todayIsraelAnchor } from '../Helpers/
 @Injectable()
 export class PaymentService {
   constructor(private readonly dal: PaymentDal) {}
+
+  static inTransaction(m: EntityManager): PaymentService {
+    return new PaymentService(PaymentDal.inTransaction(m));
+  }
 
   async list(customerId?: number): Promise<PaymentRow[]> {
     const today = todayIsraelAnchor();

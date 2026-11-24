@@ -5,7 +5,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { CustomerProposal, CustomerSaveReview, CustomerSaveReceipt, createCustomerSchema } from '@seasonal-manager/shared-types';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
 import { CustomerProposalFixture } from './CustomerProposal.fixture';
-import { proposalScopeLock } from './Proposal.lock';
+import { proposalSaveLock, proposalSaveFence, assertNoActionReceipt } from './ProposalSave.guard';
 import { customerProposalPreview } from '../Helpers/Assistant.customer-proposal';
 import { CustomerDal } from '../../Partners/Customer/Dal/Customer.dal';
 
@@ -16,7 +16,7 @@ export class CustomerConfirmationService {
   constructor(private readonly ds: DataSource, private readonly fixtures: CustomerProposalFixture) {}
   private readonly saves = new CustomerSaveScope();
   private tx<T>(id: number, work: (m: EntityManager) => Promise<T>) {
-    return this.ds.transaction(async m => { await proposalScopeLock(m, currentUserId(), id); await m.query('SELECT pg_advisory_xact_lock($1,-2147483647)',[currentUserId()]); return work(m); });
+    return this.ds.transaction(async m => { await proposalSaveLock(m, currentUserId(), id); await m.query('SELECT pg_advisory_xact_lock($1,-2147483647)',[currentUserId()]); return work(m); });
   }
   private async load(m: EntityManager, id: number) {
     const owner = currentUserId();
@@ -55,6 +55,7 @@ export class CustomerConfirmationService {
   async review(id: number, revision: number): Promise<CustomerSaveReview> {
     return this.tx(id, async m => {
       if (await this.receipt(m, id)) throw new ConflictException('customer_already_saved');
+      await assertNoActionReceipt(m, currentUserId(), id);
       const {p:bound}=await this.load(m,id);
       await this.saves.required(m,bound.fixture);
       const { p, fields } = await this.fields(m, id, revision);
@@ -75,6 +76,8 @@ export class CustomerConfirmationService {
         if(saved.confirmation===confirmationId&&saved.fingerprint===fingerprint)return saved.result as CustomerSaveReceipt;
         throw new ConflictException('invalid_customer_confirmation');
       }
+      await assertNoActionReceipt(m, currentUserId(), id);
+      await proposalSaveFence(m, currentUserId());
       const {p:bound}=await this.load(m,id);
       await this.saves.required(m,bound.fixture);
       const [c] = await m.query('SELECT * FROM assistant_customer_confirmation WHERE id=$1 AND owner=$2 AND conversation=$3 FOR UPDATE', [confirmationId,currentUserId(),id]);

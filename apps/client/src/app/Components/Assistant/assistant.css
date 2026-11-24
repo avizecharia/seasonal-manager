@@ -24,3 +24,15 @@
 @media (max-width: 600px) { .assistant-panel { width: 100vw; border-inline-start: 0; } .assistant-form { padding-bottom: max(64px, calc(env(safe-area-inset-bottom) + 10px)); } }
 .assistant-panel .muted { color: #666; margin: 0; font-size: .9rem; }
 .assistant-error { margin: 0; padding: 8px 12px; color: #b00020; font-size: .9rem; }
+
+.action-chat .action-review {border:1px solid var(--line);border-radius:10px;background:#f7faf7;padding:12px;margin-block:12px;}
+.action-chat .action-review article {border-top:1px solid var(--line);padding-block:8px;}
+.action-chat .action-review h4 {margin:8px 0;}
+.action-chat dl {margin:8px 0;}
+.action-chat dl>div {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:8px;padding-block:4px;align-items:start;}
+.action-chat dl>div.action-value-group {grid-template-columns:minmax(0,1fr);}
+.action-chat dt {min-width:0;overflow-wrap:anywhere;font-weight:600;color:#47564b;}
+.action-chat dd {min-width:0;margin:0;overflow-wrap:anywhere;}
+.action-chat dd>ul {margin:0;padding-inline-start:20px;}
+.action-chat .action-review button {min-height:44px;margin-block:5px;}
+.action-chat .action-review>.secondary {width:100%;}

@@ -4,7 +4,7 @@ import { UpdatePurchaseInput, ArriveLineInput, CreatePurchaseInput, GoodsType, P
 import { PurchaseDal, PurchaseTx } from '../Dal/Purchase.dal';
 import { allLinesResolved, buildArrivalBoxes, toPurchaseRecord } from '../Helpers/Purchase.helpers';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { ProductEntity, PurchaseEntity, PurchaseLineEntity, SeasonEntity, SupplierEntity } from '../../../entities/entities';
 import { currentUserId } from '../../../Shared/Tenant/Tenant.helpers';
 
@@ -17,6 +17,10 @@ export class PurchaseService {
     @InjectRepository(SeasonEntity) private readonly seasons: Repository<SeasonEntity>,
     @InjectRepository(SupplierEntity) private readonly suppliers: Repository<SupplierEntity>,
   ) {}
+
+  static inTransaction(m: EntityManager): PurchaseService {
+    return new PurchaseService(PurchaseDal.inTransaction(m), m.getRepository(SeasonEntity), m.getRepository(SupplierEntity));
+  }
 
   async list(seasonId: number): Promise<PurchaseRecord[]> {
     return (await this.dal.findBySeason(seasonId)).map(toPurchaseRecord);

@@ -1,3 +1,4 @@
+import { EntityManager } from 'typeorm';
 import { ensureOwned } from '../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ApproveClosingInput, ClosingAction, ClosingProposal, ClosingResult, boxCost } from '@seasonal-manager/shared-types';
@@ -8,6 +9,10 @@ import { nextSeasonDates, roundToAgorot, toClosingItem } from '../Helpers/Closin
 @Injectable()
 export class ClosingService {
   constructor(private readonly dal: ClosingDal) {}
+
+  static inTransaction(m: EntityManager): ClosingService {
+    return new ClosingService(ClosingDal.inTransaction(m));
+  }
 
   private async load(seasonId: number) {
     const season = ensureOwned(await this.dal.findSeason(seasonId), 'העונה לא נמצאה');

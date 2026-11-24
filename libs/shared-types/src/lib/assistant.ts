@@ -14,6 +14,8 @@ export interface AssistantStatus {
 export interface AssistantConversation {
   /** Server emits an explicit supported kind. Missing values must never enable generic chat. */
   kind?: AssistantConversationKind;
+  /** Server-derived: this generic conversation uses reviewed actions, not read-only chat. */
+  actionMode?: boolean;
   id: number;
   title: string;
   /** Epoch milliseconds. */

@@ -1,0 +1,9 @@
+import {REAL_ACTION_PERMISSION_DDL} from '../Assistant/Actions/AssistantAction.real-policy';
+import {SCOPED_READ_DDL} from '../Assistant/Helpers/Assistant.scoped-read';
+import {ACTION_MODEL_SCOPE_DDL} from '../Assistant/Actions/AssistantAction.registration';
+import { ASSISTANT_ACTION_SYNTHETIC_SCOPE_DDL } from '../Assistant/Actions/AssistantActionScope.policy';
+import { MigrationInterface, QueryRunner } from 'typeorm';
+export class AddAssistantActions1764100000000 implements MigrationInterface {
+    async up(q: QueryRunner) { await q.query(ASSISTANT_ACTION_SYNTHETIC_SCOPE_DDL);await q.query(ACTION_MODEL_SCOPE_DDL);await q.query(SCOPED_READ_DDL);await q.query(REAL_ACTION_PERMISSION_DDL); await q.query(`ALTER TABLE assistant_token_ledger ADD COLUMN IF NOT EXISTS campaign_id varchar(100);CREATE INDEX IF NOT EXISTS assistant_token_ledger_campaign_id_idx ON assistant_token_ledger(campaign_id);CREATE TABLE assistant_action_review(id uuid PRIMARY KEY,owner integer NOT NULL,request_id uuid NOT NULL,conversation integer NOT NULL,actions jsonb NOT NULL,snapshot varchar(64) NOT NULL,fingerprint varchar(64) NOT NULL,preview jsonb NOT NULL,expires bigint NOT NULL,receipt jsonb,source_permission jsonb,created_at bigint NOT NULL,UNIQUE(owner,request_id));CREATE INDEX ON assistant_action_review(owner,conversation);CREATE TABLE assistant_action_context(owner integer NOT NULL,conversation integer NOT NULL,actions jsonb NOT NULL DEFAULT '[]',pending text,updated_at bigint NOT NULL,PRIMARY KEY(owner,conversation),FOREIGN KEY(owner,conversation) REFERENCES assistant_conversation("userId",id) ON DELETE CASCADE)`); }
+    async down(q: QueryRunner) { await q.query('DROP TABLE assistant_real_action_permission;DROP TABLE assistant_scoped_read_scope;DROP TABLE assistant_action_model_scope;DROP TABLE assistant_action_synthetic_scope;DROP TABLE assistant_action_context;DROP TABLE assistant_action_review;ALTER TABLE assistant_token_ledger DROP COLUMN campaign_id'); }
+}

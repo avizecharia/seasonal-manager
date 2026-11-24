@@ -1,0 +1,15 @@
+import {ActionCandidate,resolveActionCandidates} from './AssistantAction.candidate';
+const payment=(amount=50):ActionCandidate=>({kind:'payment.customer',fields:[{path:'customer',value:'לקוח דמה',evidence:'לקוח דמה'},{path:'amount',value:amount,evidence:String(amount)},{path:'method',value:'check',evidence:'בשיק'},{path:'paidAt',value:'2026-11-21',evidence:'2026-11-21'}]});
+const text=(amount=50)=>'רשום תשלום מלקוח בשם "לקוח דמה" של '+amount+' שקלים בשיק בתאריך 2026-11-21';
+const run=async(candidates:ActionCandidate[],message:string)=>{const seen:string[]=[];const result=await resolveActionCandidates({outcome:'propose',candidates},message,async(c,t)=>{seen.push(t);return [{kind:c.kind,input:{}}];});return {result,seen};};
+describe('exclusive source operation occurrence ownership',()=>{
+ it.each([2,3,6])('one payment predicate cannot authorize %s candidates',async n=>{const r=await run(Array.from({length:n},()=>payment()),text());expect(r.result.actions).toBeUndefined();expect(r.seen).toHaveLength(0);});
+ it('same count cannot balance uncovered clause with duplicate payment',async()=>{const r=await run([payment(),payment()],text()+'. '+text(60));expect(r.result.actions).toBeUndefined();expect(r.seen).toHaveLength(0);});
+ it('valid first plus duplicate last rejects before any resolver',async()=>{const r=await run([payment(),payment(60),payment(60)],text()+'. '+text(60));expect(r.result.actions).toBeUndefined();expect(r.seen).toHaveLength(0);});
+ it('two explicit different amount payments preserve source and candidate order',async()=>{const r=await run([payment(),payment(60)],text()+'. '+text(60));expect(r.result.actions).toHaveLength(2);expect(r.seen).toEqual([text(),text(60)]);});
+ it('reverse candidate order remains supported, no monotonic mapping imposed',async()=>{const r=await run([payment(60),payment()],text()+'. '+text(60));expect(r.result.actions).toHaveLength(2);expect(r.seen).toEqual([text(60),text()]);});
+ it('identical repeated full clauses retain existing ambiguity refusal, no expansion',async()=>{const r=await run([payment(),payment()],text()+'. '+text());expect(r.result.actions).toBeUndefined();expect(r.seen).toHaveLength(0);});
+ it('repeat shorthand is not expanded',async()=>{const r=await run([payment(),payment()],text()+' פעמיים');expect(r.result.actions).toBeUndefined();expect(r.seen).toHaveLength(0);});
+ it('quoted predicate in party name creates no extra operation occurrence',async()=>{const name='רשום תשלום';const c=payment();c.fields[0]={path:'customer',value:name,evidence:name};const r=await run([c,c],text().replace('לקוח דמה',name));expect(r.result.actions).toBeUndefined();expect(r.seen).toHaveLength(0);});
+ it('a narrow explicit null clear still has one source occurrence without ordinary update verb',async()=>{const c:ActionCandidate={kind:'product.update',target:{label:'לולב',evidence:'לולב'},fields:[{path:'grade',value:null,evidence:'נקה דרגה'}]};const r=await run([c],'מוצר "לולב" נקה דרגה');expect(r.result.actions).toHaveLength(1);});
+});

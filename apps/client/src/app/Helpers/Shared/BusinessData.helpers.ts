@@ -1,9 +1,13 @@
+import { useAsync } from '@seasonal-manager/client-utils';
 import { useEffect, useRef } from 'react';
 
 export const BUSINESS_DATA_CHANGED = 'business-data-changed';
 
+/** The action domain conservatively invalidates all subscribed business queries after a general-action receipt.
+ * Null season/status means the receipt does not pin that dimension.
+ */
 /** Business areas whose mounted queries refresh when a chat save commits. */
-export type BusinessDataDomain = 'customer' | 'purchase' | 'order';
+export type BusinessDataDomain = 'customer' | 'purchase' | 'order' | 'action';
 
 export interface BusinessDataChange {
   domain: BusinessDataDomain;
@@ -56,7 +60,7 @@ export const useBusinessDataRefresh = (
     const statuses = statusKey ? statusKey.split(',') : null;
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<BusinessDataChange>).detail;
-      if (!detail || !wanted.includes(detail.domain)) return;
+      if (!detail || (detail.domain !== 'action' && !wanted.includes(detail.domain))) return;
       if (seasonId !== undefined && detail.seasonId !== null && detail.seasonId !== seasonId) return;
       if (statuses && typeof detail.status === 'string' && !statuses.includes(detail.status)) return;
       callback.current();
@@ -65,3 +69,10 @@ export const useBusinessDataRefresh = (
     return () => window.removeEventListener(BUSINESS_DATA_CHANGED, handler);
   }, [key, seasonId, statusKey]);
 };
+
+/** General-action catalog and business changes can invalidate mounted picker options too. */
+export function useActionAsync<T>(load: () => Promise<T>, deps: unknown[]) {
+  const state = useAsync(load, deps);
+  useBusinessDataRefresh('action', state.reload);
+  return state;
+}

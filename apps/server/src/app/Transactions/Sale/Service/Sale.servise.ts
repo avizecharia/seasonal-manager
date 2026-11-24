@@ -1,3 +1,4 @@
+import { EntityManager } from 'typeorm';
 import { toInventoryRows } from '../../../Inventory/Helpers/Inventory.helpers';
 import { ensureOwned } from '../../../Shared/Helpers/Ownership.helpers';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
@@ -8,6 +9,10 @@ import { hasConflictingProductPrices, hasDuplicateBoxes, negativeConsignmentProd
 @Injectable()
 export class SaleService {
   constructor(private readonly dal: SaleDal) {}
+
+  static inTransaction(m: EntityManager): SaleService {
+    return new SaleService(SaleDal.inTransaction(m));
+  }
 
   async list(seasonId: number): Promise<SaleRow[]> {
     const [active, cancelled] = await Promise.all([this.dal.findBySeason(seasonId), this.dal.cancelledRows(seasonId)]);

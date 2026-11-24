@@ -1,0 +1,223 @@
+import {ambiguousPaymentCustomerSpan} from './AssistantAction.payment-party-ambiguity';
+import {mutationVerbPattern} from './AssistantAction.consumption';
+import {alignedLineEvidence} from './AssistantAction.line-evidence';
+import {literalEnumValue} from './AssistantAction.enum-evidence';
+import {literalMask,affirmativeActionText} from './AssistantAction.literals';
+import {paymentAmountCurrencyEvidence} from './AssistantAction.payment-currency';
+import {wholeNumericEvidence} from './AssistantAction.numeric-evidence';
+import {fullExplicitNames} from './AssistantAction.name-bounds';
+import { DataSource, EntityManager, In, IsNull, Not } from 'typeorm';
+import {
+  GoodsType, OrderStatus, PaymentMethod, PurchaseStatus, SaleMode,
+  approveClosingSchema, createPaymentSchema, createPurchaseSchema, createSaleSchema,
+  createSupplierPaymentSchema, updateOrderSchema, updatePurchaseSchema,
+} from '@seasonal-manager/shared-types';
+import type { Schema } from 'joi';
+import type { AssistantAction, AssistantActionKind } from './AssistantAction.contract';
+import { parseActionCandidates, type ActionCandidate, type ActionCandidateField } from './AssistantAction.candidate';
+import type { ActionChatContext, ServerActionCandidateResolver } from './AssistantAction.interpreter';
+import { BoxEntity, CustomerEntity, PaymentEntity, ProductEntity, PurchaseEntity, SaleEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
+
+const KINDS: readonly AssistantActionKind[] = ['sale.create','order.create', 'order.update', 'order.cancel', 'order.activate', 'order.pickup', 'purchase.create', 'purchase.update', 'purchase.remove', 'purchase.activate', 'payment.customer', 'payment.supplier', 'check.redeem', 'season.close'];
+const norm = (s: string) => s.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
+const unique = <T>(rows: T[]) => rows.length === 1 ? rows[0] : null;
+const field = (c: Readonly<ActionCandidate>, path: string) => c.fields.find(f => f.path === path);
+const string = (c: Readonly<ActionCandidate>, path: string) => { const f = field(c, path); return typeof f?.value === 'string' ? f.value : undefined; };
+const numeric = (c: Readonly<ActionCandidate>, path: string) => { const f = field(c, path); return typeof f?.value === 'number' && Number.isFinite(f.value) ? f.value : undefined; };
+const valid = (schema: Schema, input: unknown) => { const r = schema.validate(input, { convert: false, allowUnknown: false, stripUnknown: false }); return r.error ? null : r.value as Record<string, unknown>; };
+const named = <T extends { name: string }>(rows: T[], name?: string) => name ? unique(rows.filter(r => norm(r.name) === norm(name))) : null;
+
+const METHODS = { cash: ['cash', 'מזומן'], check: ['check', 'צק', "צ'ק", 'צ׳ק', 'שיק'], bank_transfer: ['bank_transfer', 'העברה'], bit: ['bit', 'ביט'], card: ['card', 'אשראי'] };
+const STATUS = { draft: ['draft', 'טיוטה'], active: ['active', 'פעילה', 'פעיל'] };
+const MODES={on_spot:['on_spot','במקום'],on_credit:['on_credit','בהקפה','על חשבון','בחוב']};
+const TYPES = { regular: ['regular', 'רגילה', 'רגיל'], consignment: ['consignment', 'קונסיגנציה'] };
+/** Explicit calendar dates only, no timezone/year/today guesses or model epoch math. */
+function date(c: Readonly<ActionCandidate>, path: string): number | undefined {
+  const f = field(c, path);
+  if (!f || typeof f.value !== 'string' || !f.evidence.includes(f.value)) return undefined;
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f.value), b = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/.exec(f.value);
+  if (!a && !b) return undefined;
+  const [y, mo, d] = a ? [Number(a[1]), Number(a[2]), Number(a[3])] : [Number(b![3]), Number(b![2]), Number(b![1])];
+  const ms = Date.UTC(y, mo - 1, d), check = new Date(ms);
+  return check.getUTCFullYear() === y && check.getUTCMonth() === mo - 1 && check.getUTCDate() === d ? ms : undefined;
+}
+function evidence(c: Readonly<ActionCandidate>, text: string): boolean {
+  if (c.target && (!text.includes(c.target.evidence) || !c.target.evidence.includes(c.target.label))) return false;
+  return c.fields.every(f => text.includes(f.evidence) &&
+    (typeof f.value !== 'string' || ['type', 'status', 'method','mode'].includes(f.path) || f.evidence.includes(f.value)) &&
+    (typeof f.value !== 'number' || wholeNumericEvidence(f.value,f.evidence,text)));
+}
+/** Read-only owner-scoped resolver. No allocation from a larger box pool. A
+ * requested product+carton count resolves only if it identifies the ENTIRE
+ * unique eligible box set; otherwise a clarification is required. Existing
+ * server-selected preflight/previous action box IDs can be reused exactly.
+ * Core must revalidate all selections with locks in review/commit. */
+export type BusinessResolutionRejectionCode='preconditions'|'typed_field'|'season_not_unique'|'intent'|'payment_currency'|'payment_party'|'payment_method'|'payment_amount'|'payment_paid_date'|'payment_due_date'|'payment_schema';
+export class BusinessActionCandidateResolver {
+  private readonly m: EntityManager;
+  constructor(source: DataSource | EntityManager, private readonly rejectionDiagnostic?: (code:BusinessResolutionRejectionCode)=>void) { this.m = source instanceof DataSource ? source.manager : source; }
+
+  private reject(code:BusinessResolutionRejectionCode):null {try{this.rejectionDiagnostic?.(code);}catch{/* Observers cannot change safe rejection. */}return null;}
+
+  readonly resolve: ServerActionCandidateResolver = async (c, text, ctx) => {
+    if (!parseActionCandidates({ outcome: 'propose', candidates: [c] }) || !KINDS.includes(c.kind) || !affirmativeActionText(text,c) || !evidence(c, text)||!alignedLineEvidence(c,text)||!fullExplicitNames(c,text) || !Number.isSafeInteger(ctx.ownerId) || ctx.ownerId < 1) return this.reject('preconditions');
+    // A supplied typed field is either consumed or refused, never converted to
+    // undefined and silently replaced with an owned-record/default value.
+    if(c.fields.some(f=>(/^(?:amount|consignmentPercent|lines\.\d+\.(?:cartons|boxCount|itemsPerBox|unitCost|boxPrice|overridePrice|overrideBoxPrice))$/u.test(f.path)&&typeof f.value!=='number')||(['season','supplier','customer'].includes(f.path)&&typeof f.value!=='string')))return this.reject('typed_field');
+    const season = await this.season(c, ctx);
+    if (!season) return this.reject('season_not_unique');
+    if (!this.intent(c.kind, text)) return this.reject('intent');
+    const one = c.kind.startsWith('payment.') ? await this.payment(c, ctx, season,text)
+      : c.kind.startsWith('purchase.') ? await this.purchase(c, ctx, season,text)
+      : c.kind.startsWith('order.')||c.kind==='sale.create' ? await this.order(c, ctx, season,text)
+      : c.kind === 'check.redeem' ? await this.check(c, ctx, season)
+      : await this.closing(c, text, ctx, season);
+    return one ? [one] : null;
+  };
+
+  /** Catalog resolver extra registry lacks raw text. Bind it from the outer
+   * trusted caller, do not reconstruct evidence from model candidate fields. */
+  registry(userText: string): Partial<Record<AssistantActionKind, (c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>) => Promise<AssistantAction | null>>> {
+    return Object.fromEntries(KINDS.map(kind => [kind, async (c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>) => (await this.resolve(c, userText, ctx))?.[0] ?? null]));
+  }
+
+  private intent(kind: AssistantActionKind, text: string): boolean {
+    const noun = kind==='sale.create'?/מכיר|מכרתי|sale/i:kind.startsWith('order.') ? /הזמנ|order/i : kind.startsWith('purchase.') ? /רכיש|קניתי|purchase/i : kind.startsWith('payment.') ? /תשלום|שילמ|שילם|payment|paid/i : kind === 'check.redeem' ? /צק|צ'ק|צ׳ק|שיק|check/i : /עונה|season/i;
+    const verb=mutationVerbPattern(kind);
+    const visible=literalMask(text);return visible!==null&&noun.test(visible)&&verb.test(visible);
+  }
+  private async season(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>) {
+    const rows = await this.m.find(SeasonEntity, { where: { userId: ctx.ownerId } });
+    const label = string(c, 'season');
+    return label ? named(rows, label) : rows.find(s => s.id === ctx.currentSeasonId) ?? null;
+  }
+  private async party(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>, supplier: boolean, label?: string, paymentText?:string) {
+    const rows = supplier ? await this.m.find(SupplierEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } }) : await this.m.find(CustomerEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } });
+    if(c.kind==='payment.customer'&&paymentText!==undefined&&ambiguousPaymentCustomerSpan(paymentText,rows.map(r=>r.name),c))return null;
+    const actual = named(rows, label ?? string(c, supplier ? 'supplier' : 'customer'));
+    if (actual) return { id: actual.id as number | { $ref: string }, name: actual.name };
+    const pending = (ctx.resolvedActions ?? []).filter(a => a.kind === (supplier ? 'supplier.create' : 'customer.create') && a.ref && norm(String(a.input?.['name'])) === norm(label ?? string(c, supplier ? 'supplier' : 'customer') ?? ''));
+    // Never shadow any existing record, including an archived name.
+    if (pending.length !== 1 || rows.some(r => norm(r.name) === norm(String(pending[0].input?.['name'])))) return null;
+    return { id: { $ref: pending[0].ref! }, name: String(pending[0].input?.['name']) };
+  }
+  private async payment(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>, season: SeasonEntity,text:string): Promise<AssistantAction | null> {
+    const supplier = c.kind === 'payment.supplier', party = await this.party(c, ctx, supplier,undefined,text);
+    const method = literalEnumValue<PaymentMethod>(field(c, 'method'), METHODS,text), amount = numeric(c, 'amount'), paidAt = date(c, 'paidAt');
+    if (!paymentAmountCurrencyEvidence(field(c,'amount'),text)) return this.reject('payment_currency');
+    if (!party || !method || amount === undefined || paidAt === undefined) return this.reject(!party?'payment_party':!method?'payment_method':amount===undefined?'payment_amount':'payment_paid_date');
+    const dueDate = date(c, 'dueDate');
+    if (field(c, 'dueDate') && dueDate === undefined) return this.reject('payment_due_date');
+    const input = valid(supplier ? createSupplierPaymentSchema : createPaymentSchema, { seasonId: season.id, [supplier ? 'supplierId' : 'customerId']: typeof party.id === 'number' ? party.id : 1, method, amount, paidAt, ...(dueDate === undefined ? {} : { dueDate }) });
+    if (!input) return this.reject('payment_schema');
+    return { kind: c.kind, input: { ...input, [supplier ? 'supplierId' : 'customerId']: party.id } };
+  }
+  private async check(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>, season: SeasonEntity): Promise<AssistantAction | null> {
+    if (!c.target || c.fields.length) return null;
+    const payments = await this.m.find(PaymentEntity, { where: { userId: ctx.ownerId, seasonId: season.id, method: PaymentMethod.Check, redeemedAt: IsNull(), dueDate: Not(IsNull()) }, relations: { customer: true, supplier: true } });
+    const row = unique(payments.filter(p => norm(p.customer?.name ?? p.supplier?.name ?? '') === norm(c.target!.label)));
+    return row ? { kind: c.kind, targetId: row.id } : null;
+  }
+  private lineGroups(c: Readonly<ActionCandidate>): Map<number, ActionCandidateField[]> | null {
+    const groups = new Map<number, ActionCandidateField[]>();
+    for (const f of c.fields.filter(f => f.path.startsWith('lines.'))) {
+      const n = Number(f.path.split('.')[1]); if (!Number.isSafeInteger(n) || n < 0 || n > 19) return null;
+      groups.set(n, [...(groups.get(n) ?? []), { ...f, path: f.path.split('.')[2] }]);
+    }
+    if ([...groups.keys()].sort((a,b) => a-b).some((n, i) => n !== i)) return null;
+    return groups;
+  }
+  private async purchase(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>, season: SeasonEntity,text:string): Promise<AssistantAction | null> {
+    let existing: PurchaseEntity | null = null;
+    if (c.kind !== 'purchase.create') {
+      const rows = await this.m.find(PurchaseEntity, { where: { userId: ctx.ownerId, seasonId: season.id }, relations: { supplier: true, lines: { product: true } } });
+      existing = c.target ? unique(rows.filter(p => norm(p.supplier.name) === norm(c.target!.label))) : null;
+      if (!existing) return null;
+      if (['purchase.activate', 'purchase.remove'].includes(c.kind)) return c.fields.length ? null : { kind: c.kind, targetId: existing.id };
+      if (existing.status === PurchaseStatus.Fulfilled || existing.lines?.some(l => l.arrivedBoxCount > 0)) return null;
+    }
+    const party = string(c, 'supplier') ? await this.party(c, ctx, true) : existing ? { id: existing.supplierId, name: existing.supplier.name } : null;
+    const type = field(c, 'type') ? literalEnumValue<GoodsType>(field(c, 'type'), TYPES,text) : existing?.type;
+    const status = field(c, 'status') ? literalEnumValue<PurchaseStatus>(field(c, 'status'), STATUS,text) : existing?.status;
+    if (!party || !type || !status) return null;
+    // Do not erase an explicitly supplied, conditionally forbidden field before
+    // the shared schema can reject it. Never execute only the regular subset.
+    if (type === GoodsType.Regular && field(c, 'consignmentPercent')) return null;
+    const groups = this.lineGroups(c); if (!groups) return null;
+    const products = await this.m.find(ProductEntity, { where: { userId: ctx.ownerId, categoryId: season.categoryId, archivedAt: IsNull(), ...(typeof party.id === 'number' ? { supplierId: party.id } : {}) } });
+    const lines: Record<string, unknown>[] = [];
+    for (const fields of groups.values()) {
+      if(type===GoodsType.Consignment&&fields.some(f=>f.path==='unitCost'||f.path==='boxPrice'))return null;
+      const item = { ...c, fields }, product = named(products, string(item, 'product'));
+      if (!product || typeof party.id !== 'number' || product.supplierId !== party.id || fields.some(f => !['product', 'boxCount', 'itemsPerBox', 'unitCost', 'boxPrice'].includes(f.path))) return null;
+      const boxCount = numeric(item, 'boxCount'), itemsPerBox = numeric(item, 'itemsPerBox');
+      if (!/(?:ארגז|קרטו|carton|boxes)/i.test(field(item, 'boxCount')?.evidence ?? '') || !/(?:יחיד|units|items)/i.test(field(item, 'itemsPerBox')?.evidence ?? '')) return null;
+      if (field(item, 'unitCost') && !/(?:ליחיד|per unit)/i.test(field(item, 'unitCost')!.evidence)) return null;
+      if (field(item, 'boxPrice') && !/(?:לארגז|לקרטו|per box|per carton)/i.test(field(item, 'boxPrice')!.evidence)) return null;
+      if (boxCount === undefined || itemsPerBox === undefined) return null;
+      lines.push({ productId: product.id, boxCount, itemsPerBox, ...(field(item, 'unitCost') ? { unitCost: numeric(item, 'unitCost') } : {}), ...(field(item, 'boxPrice') ? { boxPrice: numeric(item, 'boxPrice') } : {}) });
+    }
+    if (!groups.size && existing) for (const l of existing.lines ?? []) lines.push({ productId: l.productId, boxCount: l.boxCount, itemsPerBox: l.itemsPerBox, ...(l.unitCost == null ? {} : { unitCost: l.unitCost }), ...(l.boxPrice == null ? {} : { boxPrice: l.boxPrice }) });
+    const percent = field(c, 'consignmentPercent') ? numeric(c, 'consignmentPercent') : existing?.consignmentPercent;
+    const input = valid(existing ? updatePurchaseSchema : createPurchaseSchema, { seasonId: season.id, supplierId: typeof party.id === 'number' ? party.id : 1, type, status,
+      ...(type === GoodsType.Consignment ? { consignmentPercent: percent } : {}), lines, ...(existing ? { expectedRevision: existing.revision } : {}) });
+    return input ? { kind: c.kind, ...(existing ? { targetId: existing.id } : {}), input: { ...input, supplierId: party.id } } : null;
+  }
+  private async order(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>, season: SeasonEntity,text:string): Promise<AssistantAction | null> {
+    let rows: SaleEntity[] = [];
+    if (!['order.create','sale.create'].includes(c.kind)) {
+      const all = await this.m.find(SaleEntity, { where: { userId: ctx.ownerId, seasonId: season.id, mode: SaleMode.PreOrder }, relations: { customer: true, box: { product: true, goodsReceipt: true } }, order: { id: 'ASC' } });
+      const matching = all.filter(r => c.target && norm(r.customer.name) === norm(c.target.label));
+      if (new Set(matching.map(r => r.transactionId)).size !== 1 || matching.some(r => r.pickedUp)) return null;
+      rows = matching;
+      if (['order.cancel', 'order.activate', 'order.pickup'].includes(c.kind)) return c.fields.length ? null : { kind: c.kind, targetId: rows[0].id };
+    }
+    const party = string(c, 'customer') ? await this.party(c, ctx, false) : rows.length ? { id: rows[0].customerId, name: rows[0].customer.name } : null;
+    const boundCustomer=ctx.recoveredReferences?.find(r=>r.kind==='customer'&&norm(r.name)===norm(string(c,'customer')??''));
+    if(boundCustomer&&(!party||party.id!==boundCustomer.id))return null;
+    const mode=c.kind==='sale.create'?literalEnumValue<SaleMode>(field(c,'mode'),MODES,text):SaleMode.PreOrder;
+    const status = field(c, 'status') ? literalEnumValue<OrderStatus>(field(c, 'status'), STATUS,text) : rows[0]?.status;
+    if (!party || !mode || mode===SaleMode.PreOrder&&!status || mode!==SaleMode.PreOrder&&field(c,'status')) return null;
+    const groups = this.lineGroups(c); if (!groups) return null;
+    const products = await this.m.find(ProductEntity, { where: { userId: ctx.ownerId, categoryId: season.categoryId, archivedAt: IsNull() } });
+    const lines: Record<string, unknown>[] = [];
+    for (const fields of groups.values()) {
+      const item = { ...c, fields }, product = named(products, string(item, 'product'));
+      const boundProduct=ctx.recoveredReferences?.find(r=>r.kind==='product'&&norm(r.name)===norm(string(item,'product')??''));
+      if(boundProduct&&(boundProduct.categoryId!==season.categoryId||!product||product.id!==boundProduct.id))return null;
+      const cartons = numeric(item, 'cartons');
+      if (!/(?:ארגז|קרטו|carton|boxes)/i.test(field(item, 'cartons')?.evidence ?? '')) return null;
+      if (field(item, 'overridePrice') && !/(?:ליחיד|per unit)/i.test(field(item, 'overridePrice')!.evidence)) return null;
+      if (field(item, 'overrideBoxPrice') && !/(?:לארגז|לקרטו|per box|per carton)/i.test(field(item, 'overrideBoxPrice')!.evidence)) return null;
+      if (!product || cartons === undefined || !Number.isInteger(cartons) || cartons < 1 || fields.some(f => !['product', 'cartons', 'overridePrice', 'overrideBoxPrice'].includes(f.path))) return null;
+      let boxes: BoxEntity[];
+      const old = rows.filter(r => r.box.productId === product.id);
+      if (old.length === cartons) boxes = old.map(r => r.box);
+      else {
+        const available = await this.m.find(BoxEntity, { where: { userId: ctx.ownerId, seasonId: season.id, productId: product.id, closedAs: IsNull() }, relations: { product: true, goodsReceipt: true }, order: { id: 'ASC' } });
+        const claims = await this.m.find(SaleEntity, { where: { userId: ctx.ownerId, seasonId: season.id, status: Not(OrderStatus.Draft) } });
+        const others = new Set(claims.filter(s => !rows.some(r => r.id === s.id)).map(s => s.boxId));
+        boxes = available.filter(b => !others.has(b.id));
+        // No slice(0,count): a larger pool needs an existing server-approved preflight selection.
+        if (boxes.length !== cartons) return null;
+      }
+      const unit = numeric(item, 'overridePrice'), boxPrice = numeric(item, 'overrideBoxPrice');
+      if (field(item, 'overridePrice') && unit === undefined || field(item, 'overrideBoxPrice') && boxPrice === undefined) return null;
+      for (const b of boxes) lines.push({ boxId: b.id, ...(unit === undefined ? {} : { overridePrice: unit }), ...(boxPrice === undefined ? {} : { overrideBoxPrice: boxPrice }) });
+    }
+    if (!groups.size && rows.length) for (const r of rows) lines.push({ boxId: r.boxId, ...(r.overridePrice == null ? {} : { overridePrice: r.overridePrice }), ...(r.overrideBoxPrice == null ? {} : { overrideBoxPrice: r.overrideBoxPrice }) });
+    const input = valid(rows.length ? updateOrderSchema : createSaleSchema, { seasonId: season.id, customerId: typeof party.id === 'number' ? party.id : 1, mode, ...(mode===SaleMode.PreOrder?{status}:{}), lines, ...(rows.length ? { expectedRevision: rows[0].revision } : {}) });
+    return input ? { kind: c.kind, ...(rows.length ? { targetId: rows[0].id } : {}), input: { ...input, customerId: party.id } } : null;
+  }
+  private async closing(c: Readonly<ActionCandidate>, text: string, ctx: Readonly<ActionChatContext>, season: SeasonEntity): Promise<AssistantAction | null> {
+    // Closing a season is not permission to guess a subset of stock. Reuse an
+    // exact existing proposal selection, or require explicit ALL-unsold choice.
+    const prior = (ctx.previousActions ?? []).filter(a => a.kind === 'season.close' && a.input?.['seasonId'] === season.id);
+    if (prior.length === 1 && valid(approveClosingSchema, prior[0].input)) return { kind: c.kind, input: { ...prior[0].input } };
+    if (!/(?:כל|כולו|הכל)/.test(text) || !/(?:מלאי|קרטונים|סחורה)/.test(text)) return null;
+    const claimed = new Set((await this.m.find(SaleEntity, { where: { userId: ctx.ownerId, seasonId: season.id } })).map(s => s.boxId));
+    const boxes = await this.m.find(BoxEntity, { where: { userId: ctx.ownerId, seasonId: season.id, closedAs: IsNull() }, order: { id: 'ASC' } });
+    const input = valid(approveClosingSchema, { seasonId: season.id, boxIds: boxes.filter(b => !claimed.has(b.id)).map(b => b.id) });
+    return input ? { kind: c.kind, input } : null;
+  }
+}
