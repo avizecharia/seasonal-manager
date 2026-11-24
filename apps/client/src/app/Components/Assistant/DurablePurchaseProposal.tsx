@@ -9,6 +9,7 @@ import {
 import { DurableLane } from "./DurableLane";
 import { PurchaseProposalReview } from "./PurchaseProposalReview";
 import { dispatchAlertsChanged } from "../../Helpers/Shared/Alerts.helpers";
+import { dispatchBusinessDataChanged } from "../../Helpers/Shared/BusinessData.helpers";
 /**
  * A chat save that committed changes business data: mounted lists and banners
  * refetch without a manual reload. Fires at most once per page session per
@@ -17,21 +18,37 @@ import { dispatchAlertsChanged } from "../../Helpers/Shared/Alerts.helpers";
  * must not unset it.
  */
 const notifiedSaves = new Set<string>();
-const notifySavedOnce = (key: string) => {
+const notifySavedOnce = (
+  key: string,
+  seasonId: number | null,
+  status: "draft" | "active" | null,
+) => {
   if (notifiedSaves.has(key)) return;
   notifiedSaves.add(key);
   try {
-    window.dispatchEvent(new Event("business-data-changed"));
+    dispatchBusinessDataChanged({
+      domain: "purchase",
+      seasonId,
+      status,
+    });
     dispatchAlertsChanged();
   } catch {
     /* notification only; the committed save stands */
   }
 };
 /** Fires the change notification once when a saved receipt is present. */
-function SavedNoticeEffect({ onceKey }: { onceKey: string }) {
+function SavedNoticeEffect({
+  onceKey,
+  seasonId,
+  status,
+}: {
+  onceKey: string;
+  seasonId: number | null;
+  status: "draft" | "active" | null;
+}) {
   useEffect(() => {
-    notifySavedOnce(onceKey);
-  }, [onceKey]);
+    notifySavedOnce(onceKey, seasonId, status);
+  }, [onceKey, seasonId, status]);
   return null;
 }
 
@@ -48,6 +65,7 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
   const [receipt, setReceipt] = useState<{
     purchaseId: number;
     status: PurchaseStatus;
+    seasonId: number | null;
   } | null>(null);
   // Mirrors the regular purchase form's default (emptyPurchaseForm: פעילה).
   const [status, setStatus] = useState<"draft" | "active">("active");
@@ -68,6 +86,7 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
           ? {
               purchaseId: snapshot.receipt.purchaseId,
               status: snapshot.receipt.status,
+              seasonId: snapshot.receipt.seasonId ?? null,
             }
           : receipt;
         const saved = savedReceipt !== null;
@@ -91,6 +110,14 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
               <>
                 <SavedNoticeEffect
                   onceKey={`purchase-${id}-${savedReceipt.purchaseId}`}
+                  seasonId={savedReceipt.seasonId}
+                  status={
+                    savedReceipt.status === PurchaseStatus.Active
+                      ? "active"
+                      : savedReceipt.status === PurchaseStatus.Draft
+                        ? "draft"
+                        : null
+                  }
                 />
                 <p role="status" className="customer-status">
                 {savedReceipt.status === PurchaseStatus.Active
@@ -140,9 +167,16 @@ export function DurablePurchaseProposal({ id }: { id: number }) {
                       setReceipt({
                         purchaseId: r.purchaseId,
                         status: r.status,
+                        seasonId: r.seasonId ?? null,
                       });
                       notifySavedOnce(
                         `purchase-${id}-${r.purchaseId}`,
+                        r.seasonId ?? null,
+                        r.status === PurchaseStatus.Active
+                          ? "active"
+                          : r.status === PurchaseStatus.Draft
+                            ? "draft"
+                            : null,
                       );
                     } catch (e) {
                       setConfirmError(
