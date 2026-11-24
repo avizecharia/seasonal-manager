@@ -121,6 +121,9 @@ describe("Assistant.purchase-commit (שמירה אטומית באישור האח
     const m = manifest();
     const receipt = await commitPurchaseManifest(m, store);
     expect(receipt.fingerprint).toBe(m.fingerprint);
+    // The receipt pins the season the purchase committed into, so a late
+    // notification can never be attributed to the currently selected season.
+    expect(receipt.seasonId).toBe(5);
     expect(receipt.supplierId).toBe(31);
     expect(receipt.totalCents).toBe(974200 + 70000);
     expect(store.purchases.size).toBe(1);
@@ -210,3 +213,4 @@ describe("Assistant.purchase-commit (שמירה אטומית באישור האח
     expect(store.purchases.size).toBe(1);
   });
 });
+

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CustomerSaveReceipt, CustomerSaveReview, CustomerSaveRecovery } from '@seasonal-manager/shared-types';
 import { commitCustomerSave, recoverCustomerSave, reviewCustomerSave } from '../../Services/Assistant/Assistant.dal';
 import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
+import { dispatchBusinessDataChanged } from '../../Helpers/Shared/BusinessData.helpers';
 /**
  * A chat save that committed changes business data: mounted lists and banners
  * refetch without a manual reload. Fires at most once per page session per
@@ -9,7 +10,7 @@ import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
  * failure must not unset it or trigger the recovery branch again.
  */
 const notifiedSaves=new Set<string>();
-const notifySavedOnce=(key:string)=>{if(notifiedSaves.has(key))return;notifiedSaves.add(key);try{window.dispatchEvent(new Event('business-data-changed'));dispatchAlertsChanged();}catch{/* notification only; the committed save stands */}};
+const notifySavedOnce=(key:string)=>{if(notifiedSaves.has(key))return;notifiedSaves.add(key);try{dispatchBusinessDataChanged({domain:'customer',seasonId:null});dispatchAlertsChanged();}catch{/* notification only; the committed save stands */}};
 export function CustomerSavePanel({ id, revision, ready, enabled, initial, onState }: {
   id:number; revision:number; ready:boolean; enabled:boolean;
   initial?:CustomerSaveRecovery;

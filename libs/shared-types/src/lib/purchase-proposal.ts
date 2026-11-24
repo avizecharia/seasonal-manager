@@ -111,6 +111,9 @@ export interface PurchaseLaneReceipt {
   /** The status the reviewer chose at confirmation (טיוטה/פעילה). */
   status: PurchaseStatus;
   createdAt: number;
+  /** The season the purchase committed into, pinned by the server at commit time.
+   * Optional: receipts stored before this field existed have no season. */
+  seasonId?: number;
 }
 
 /** Request-path snapshot: the review card, its chat history, and the receipt
@@ -120,3 +123,4 @@ export interface PurchaseProposalSnapshot {
   messages: import("./assistant").AssistantMessage[];
   receipt: PurchaseLaneReceipt | null;
 }
+

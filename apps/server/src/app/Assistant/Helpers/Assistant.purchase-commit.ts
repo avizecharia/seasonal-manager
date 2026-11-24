@@ -29,6 +29,9 @@ export interface PurchaseCommitReceipt {
   totalCents: number | null;
   /** The reviewed status choice, pinned into the receipt with the manifest. */
   status: PurchasePreflightManifest["status"];
+  /** The season the purchase committed into, pinned from the reviewed manifest.
+   * Optional: receipts stored before this field existed have no season. */
+  seasonId?: number;
 }
 
 /** Minimal atomic store contract. `transaction` must be all-or-nothing. */
@@ -107,6 +110,7 @@ export async function commitPurchaseManifest(
       purchaseId,
       totalCents: manifest.totalCents,
       status: manifest.status,
+      seasonId: manifest.season.id,
     };
     await tx.putReceipt(receipt);
     return receipt;
@@ -123,3 +127,4 @@ export async function recoverPurchaseCommit(
   const receipt = await store.findReceipt(ownerId, conversationId, draftId);
   return receipt ? { receipt } : { pending: false };
 }
+
