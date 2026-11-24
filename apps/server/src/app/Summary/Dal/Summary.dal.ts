@@ -104,7 +104,7 @@ export class SummaryDal {
       .innerJoin('receipt.supplier', 'supplier')
       .innerJoin('sale.customer', 'customer')
       .select('sale.id', 'id')
-      .addSelect('((sale."createdAt" / 86400000) * 86400000)', 'date')
+      .addSelect("(EXTRACT(EPOCH FROM date_trunc('day', to_timestamp(sale.\"createdAt\"/1000.0) AT TIME ZONE 'Asia/Jerusalem'))*1000)::bigint", 'date')
       .addSelect('customer.name', 'customerName')
       .addSelect('product.name', 'productName')
       .addSelect('product.grade', 'grade')

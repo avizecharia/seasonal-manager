@@ -1,10 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ProposalSnapshot } from "@seasonal-manager/shared-types";
+import { ProposalSaveAction, ProposalSnapshot } from "@seasonal-manager/shared-types";
 import {
   fetchProposal,
   sendProposal,
   AssistantApiError,
 } from "../../Services/Assistant/Assistant.dal";
+import { dispatchAlertsChanged } from "../../Helpers/Shared/Alerts.helpers";
+import { dispatchBusinessDataChanged } from "../../Helpers/Shared/BusinessData.helpers";
+/**
+ * A chat save that committed changes business data: mounted lists and banners
+ * refetch without a manual reload. Fires at most once per page session per
+ * saved receipt (a committed save notifies once; a later mounted recovery of
+ * the same receipt does not repeat). Never throws: the save already committed,
+ * a notification failure must not unset it or trigger recovery again.
+ */
+const notifiedSaves = new Set<string>();
+const notifySavedOnce = (key: string, seasonId: number | null, status: ProposalSaveAction | null) => {
+  if (notifiedSaves.has(key)) return;
+  notifiedSaves.add(key);
+  try {
+    dispatchBusinessDataChanged({ domain: "order", seasonId, status });
+    dispatchAlertsChanged();
+  } catch {
+    /* notification only; the committed save stands */
+  }
+};
 import { newClientMessageId } from "../../Helpers/Assistant/Assistant.helpers";
 import { OrderProposalChat } from "./OrderProposalChat";
 import {
@@ -29,11 +49,14 @@ export function DurableOrderProposal({
       commit: async (key: string, proof: string) => {
         const r = await a.commit(key, proof);
         setSaved(true);
+        notifySavedOnce(`order-${id}-${r.id}`, r.seasonId ?? null, r.action ?? null);
         return r;
       },
       recover: async () => {
         const r = await a.recover();
         setSaved(!!r.receipt);
+        if (r.receipt)
+          notifySavedOnce(`order-${id}-${r.receipt.id}`, r.receipt.seasonId ?? null, r.receipt.action ?? null);
         return r;
       },
     };

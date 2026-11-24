@@ -244,6 +244,7 @@ export class ProposalConfirmationService {
         id: saved.transactionId,
         action: manifest.choice.status,
         total: manifest.total,
+        seasonId: manifest.season.id,
       };
       await m.query(
         "INSERT INTO assistant_receipt(id,owner,fixture,conversation,draft,revision,confirmation,fingerprint,action,result,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
@@ -294,3 +295,4 @@ export class ProposalConfirmationService {
     });
   }
 }
+

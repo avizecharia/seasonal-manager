@@ -26,6 +26,8 @@ export interface CommitReceipt {
   id: string;
   action: ReviewAction;
   total: number;
+  /** The season the save committed into, pinned by the server at commit time (absent on older stored receipts). */
+  seasonId?: number;
 }
 export interface ReviewAdapter {
   review(action: ReviewAction, revision: number): Promise<CommitReview>;
@@ -258,3 +260,4 @@ export function OrderCommitReview({
     </section>
   );
 }
+
