@@ -9,6 +9,7 @@ import {serializeGroqProposalRequest} from '../Helpers/GroqProposal.transport';
 import {FINAL18_CAMPAIGN,FINAL18_MAX_CALLS,FINAL18_WINDOW_MS,FINAL18_ROSTER,Final18Reservation,payloadSha256} from '../Helpers/Assistant.final18-v11-qa';
 import type {CallCap} from '../Helpers/Assistant.ledger';
 import type {ProviderTokenUsage} from '../Helpers/GroqProvider.usage';
+import {safeLogCode,safeLogKind,safeLogCount} from '../Helpers/GroqProvider.diagnostic';
 import {DAY_MS} from '../Helpers/Assistant.ledger';
 import type { TokenLedger } from '../Helpers/Assistant.ledger';
 import { MAX_COMPLETION_TOKENS, PROMPT_TOKEN_CAP, QA_MAX_WINDOW_MS, promptTokenBound } from '../Helpers/GroqAssistant.engine';
@@ -39,7 +40,7 @@ export interface ManagedActionScope {
 }
 export type ModelClarificationDiagnostic={stage:'model_asserted_clarification';reason:'missing'|'ambiguous'|'unsupported';reasonCode:ActionClarificationCode|'not_provided'};
 export interface ManagedActionInput { ownerId: number; conversationId: number; text: string }
-export const GENERAL_ACTION_QUALIFICATION_ID='general_action_synthetic_v6_20261126';
+export const GENERAL_ACTION_QUALIFICATION_ID='general_action_synthetic_v7_20261127';
 export const GENERAL_ACTION_QUALIFICATION_CAP=3;
 const OTHER_GATES = [
   'ASSISTANT_ENGINE_ENABLED', 'ASSISTANT_PROPOSAL_ENABLED', 'ASSISTANT_SAVE_ENABLED',
@@ -137,6 +138,7 @@ export class ManagedActionCandidateInterpreter {
       if (!candidate) throw new ProposalDiagnosticError('invalid_interpretation');
       if(overshot()){await stopOvershoot();throw new ProposalDiagnosticError('provider_usage_overshoot');}
       await this.ledger.settle(reserved.id, measured?.totalTokens??reservationTokens);
+      try{const u=measured;Logger.warn({event:'assistant_model_result',outcome:candidate.outcome==='clarify'?'clarify':'propose',reason:candidate.outcome==='clarify'?safeLogCode(candidate.reason):null,reasonCode:candidate.outcome==='clarify'?safeLogCode(candidate.reasonCode??'not_provided'):null,kinds:candidate.outcome==='propose'?candidate.candidates.map(c=>safeLogKind(c.kind)):[],promptTokens:safeLogCount(u?.promptTokens),completionTokens:safeLogCount(u?.completionTokens),totalTokens:safeLogCount(u?.totalTokens)},'AssistantActions');}catch{/* Observability cannot alter safe interpretation. */}
       if(candidate.outcome==='clarify'){
         try{this.clarificationDiagnostic?.({stage:'model_asserted_clarification',reason:candidate.reason,reasonCode:candidate.reasonCode??'not_provided'});}catch{/* Observability cannot alter safe interpretation. */}
       }
