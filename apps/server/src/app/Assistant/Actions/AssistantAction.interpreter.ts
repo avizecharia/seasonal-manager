@@ -176,7 +176,7 @@ export interface ActionChatTurn {
  * and writes stay in the controller's existing flow. No implicit fallback from
  * a disabled model to a claim that the model understood the request. */
 export class ManagedActionChatBridge {
-  constructor(private readonly interpreter: ManagedActionCandidateInterpreter, private readonly resolver: ServerActionCandidateResolver, private readonly recoveryReads?: ActionResolverReads, private readonly resolutionDiagnostic?: (code: import('./AssistantAction.candidate').ActionResolutionRejectionCode) => void) {}
+  constructor(private readonly interpreter: ManagedActionCandidateInterpreter, private readonly resolver: ServerActionCandidateResolver, private readonly recoveryReads?: ActionResolverReads, private readonly resolutionDiagnostic?: (code: import('./AssistantAction.candidate').ActionResolutionRejectionCode, detail?: import('./AssistantAction.candidate').ActionRejectionDetail) => void) {}
   async interpret(text: string, currentSeasonId: number | undefined, ownerId: number, conversationId: number, previousActions: AssistantAction[] = [], pendingText?: string): Promise<ActionChatTurn> {
     const input = { ownerId, conversationId, text };
     if (!this.interpreter.enabled(input)) return { status: 'unsupported', reply: 'פענוח AI לפעולות כלליות אינו פעיל כרגע.' };
