@@ -1,3 +1,5 @@
+import {providerTokenUsage,ProviderTokenUsage} from './GroqProvider.usage';
+import {parseProviderError,providerErrorFields,ProviderErrorDiagnostic} from './GroqProvider.diagnostic';
 import {
   ProposalDiagnosticError,
   ProposalFailureCode,
@@ -69,6 +71,7 @@ export class ProposalTransportError extends ProposalDiagnosticError {
     code: ProposalFailureCode,
     readonly retryAfterMs?: number,
     httpStatus?: number,
+    readonly providerError?: ProviderErrorDiagnostic,
   ) {
     super(code, httpStatus);
   }
@@ -80,8 +83,23 @@ export type ProposalFetch = (
   ok: boolean;
   status: number;
   headers: { get(name: string): string | null };
-  text(): Promise<string>;
+  text?(): Promise<string>;
+  body?: ReadableStream<Uint8Array> | null;
 }>;
+/** One streaming reader, actual-byte cap, no text() fallback or body storage. */
+async function readProposalResponse(response:Awaited<ReturnType<ProposalFetch>>,signal:AbortSignal,allowed:()=>boolean):Promise<string>{
+ if(!response.body)throw new ProposalTransportError('response_read_failed');
+ const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0,done=false,timer:ReturnType<typeof setTimeout>|undefined,abortListener:()=>void=()=>{};
+ const interrupted=new Promise<never>((_,reject)=>{abortListener=()=>reject(new ProposalTransportError('transport_aborted'));signal.addEventListener('abort',abortListener,{once:true});timer=setTimeout(()=>reject(new ProposalTransportError('response_read_failed')),5000);});
+ try{
+  const declared=Number(response.headers.get('content-length'));if(Number.isFinite(declared)&&declared>32768)throw new ProposalTransportError('response_too_large');
+  while(true){if(signal.aborted)throw new ProposalTransportError('transport_aborted');if(!allowed())throw new ProposalTransportError('transport_disabled');const next=await Promise.race([reader.read(),interrupted]);if(next.done){done=true;break;}if(!(next.value instanceof Uint8Array))throw new ProposalTransportError('response_read_failed');size+=next.value.byteLength;if(size>32768)throw new ProposalTransportError('response_too_large');chunks.push(next.value);}
+  if(signal.aborted||!allowed())throw new ProposalTransportError('transport_disabled');
+  return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(Buffer.concat(chunks,size));
+ }catch(e){if(e instanceof ProposalTransportError)throw e;throw new ProposalTransportError('response_read_failed');}
+ finally{clearTimeout(timer);signal.removeEventListener('abort',abortListener);if(!done){let cancelTimer:ReturnType<typeof setTimeout>|undefined;await Promise.race([reader.cancel().catch(()=>{}),new Promise<void>(resolve=>{cancelTimer=setTimeout(resolve,250);})]);clearTimeout(cancelTimer);}try{reader.releaseLock();}catch{/* Pending hostile reader is cancelled; no accepted bytes escape. */}chunks.length=0;}
+}
+export function serializeGroqProposalRequest(body:ProposalInterpretRequest):string{return JSON.stringify({...body,reasoning_effort:'low',stream:false});}
 /** Fixed endpoint/model, no redirects, tools, paid tier option, retries or provider-content logging. */
 export class GroqProposalTransport implements ProposalInterpretTransport {
   constructor(
@@ -90,69 +108,45 @@ export class GroqProposalTransport implements ProposalInterpretTransport {
     private readonly allowed: () => boolean = () => false,
     /** Strict decoder for the caller's candidate shape. Defaults to the order decoder, so order behavior is unchanged. */
     private readonly decode: (raw: unknown) => unknown | null = parseProposalInterpretation,
+    private readonly captureProviderError = false,
+    private readonly usageSink?:(usage:ProviderTokenUsage)=>void,
+    private readonly exactModel: typeof DEFAULT_MODEL | 'qwen/qwen3.8-27b' = DEFAULT_MODEL,
   ) {}
   async call(
     body: ProposalInterpretRequest,
     signal: AbortSignal,
   ): Promise<unknown> {
-    if (!this.allowed() || signal.aborted || body.model !== DEFAULT_MODEL)
+    if (!this.allowed() || signal.aborted || body.model !== this.exactModel || ![DEFAULT_MODEL,'qwen/qwen3.8-27b'].includes(this.exactModel))
       throw new ProposalTransportError("transport_disabled");
     const key = this.key();
     if (!key) throw new ProposalTransportError("missing_key");
-    let response: Awaited<ReturnType<ProposalFetch>>;
-    try {
-      response = await this.doFetch(GROQ_URL, {
-        method: "POST",
-        redirect: "error",
-        signal,
-        headers: {
-          authorization: "Bearer " + key,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          ...body,
-          reasoning_effort: "low",
-          stream: false,
-        }),
-      });
-    } catch {
-      throw new ProposalTransportError(
-        signal.aborted ? "transport_aborted" : "transport_failed",
-      );
-    }
-    if (!response.ok) {
-      if (response.status === 429) {
-        const seconds = Number(response.headers.get("retry-after"));
-        throw new ProposalTransportError(
-          "provider_rate_limited",
-          Number.isFinite(seconds) && seconds > 0
-            ? Math.min(600000, Math.max(1000, seconds * 1000))
-            : 60000,
-          429,
-        );
+    const abort=new AbortController();
+    const onAbort=()=>abort.abort();signal.addEventListener('abort',onAbort,{once:true});
+    let deadline:ReturnType<typeof setTimeout>|undefined;
+    const aborted=new Promise<never>((_,reject)=>{const fail=()=>reject(new ProposalTransportError('transport_aborted'));abort.signal.addEventListener('abort',fail,{once:true});});
+    deadline=setTimeout(()=>abort.abort(),8000);
+    let response:Awaited<ReturnType<ProposalFetch>>|undefined;
+    let text='',readDiagnostic:ProviderErrorDiagnostic|undefined;
+    try{
+      const pending=this.doFetch(GROQ_URL,{method:'POST',redirect:'error',signal:abort.signal,headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:serializeGroqProposalRequest(body)});
+      // A fetch implementation that ignores abort may settle late. Cancel that
+      // response too; it cannot reach decoding, accounting or a retained field.
+      void pending.then(late=>{if(abort.signal.aborted)void late.body?.cancel().catch(()=>{});},()=>{});
+      try{response=await Promise.race([pending,aborted]);}catch{throw new ProposalTransportError(abort.signal.aborted?'transport_aborted':'transport_failed');}
+      if(!this.allowed()||signal.aborted){abort.abort();void response.body?.cancel().catch(()=>{});throw new ProposalTransportError('transport_disabled');}
+      if(!response.ok&&!this.captureProviderError){void response.body?.cancel().catch(()=>{});}
+      else try{text=await readProposalResponse(response,abort.signal,()=>this.allowed()&&!signal.aborted);}catch(e){
+        if(response.ok||!(e instanceof ProposalTransportError)||!['response_too_large','response_read_failed'].includes(e.code))throw e;
+        readDiagnostic=providerErrorFields(response.status,e.code==='response_too_large'?'body_too_large':'body_unreadable');
       }
-      throw new ProposalTransportError(
-        response.status === 401 || response.status === 403
-          ? "provider_auth_failed"
-          : "provider_failed",
-        undefined,
-        response.status,
-      );
-    }
-    if (!this.allowed() || signal.aborted)
-      throw new ProposalTransportError("transport_disabled");
-    // API response is untrusted. Never include it in thrown errors or logs.
-    const size = Number(response.headers.get("content-length"));
-    if (Number.isFinite(size) && size > 32768)
-      throw new ProposalTransportError("response_too_large");
-    let text: string;
-    try {
-      text = await response.text();
-    } catch {
-      throw new ProposalTransportError("response_read_failed");
-    }
-    if (Buffer.byteLength(text, "utf8") > 32768)
-      throw new ProposalTransportError("response_too_large");
+      // No provider bytes, diagnostics or usage pass a revoked/aborted gate.
+      if(!this.allowed()||signal.aborted||abort.signal.aborted)throw new ProposalTransportError('transport_disabled');
+      if(!response.ok){
+        const diagnostic=this.captureProviderError?readDiagnostic??parseProviderError(text,response.status):undefined;
+        if(response.status===429){const seconds=Number(response.headers.get('retry-after'));throw new ProposalTransportError('provider_rate_limited',Number.isFinite(seconds)&&seconds>0?Math.min(600000,Math.max(1000,seconds*1000)):60000,429,diagnostic);}
+        throw new ProposalTransportError(response.status===401||response.status===403?'provider_auth_failed':'provider_failed',undefined,response.status,diagnostic);
+      }
+    }finally{clearTimeout(deadline);signal.removeEventListener('abort',onAbort);abort.abort();}
     let envelope: any;
     try {
       envelope = JSON.parse(text);
@@ -169,6 +163,7 @@ export class GroqProposalTransport implements ProposalInterpretTransport {
       throw new ProposalTransportError("response_tool_calls");
     if (envelope.choices[0].finish_reason !== "stop")
       throw new ProposalTransportError("response_incomplete");
+    const usage=providerTokenUsage(envelope);if(usage){try{this.usageSink?.(usage);}catch{/* Accounting observer cannot change decoder/transport behavior. */}}
     let raw: unknown;
     try {
       raw = JSON.parse(envelope.choices[0].message.content);

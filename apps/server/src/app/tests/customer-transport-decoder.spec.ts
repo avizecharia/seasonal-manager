@@ -9,6 +9,7 @@ const body: ProposalInterpretRequest = {
 };
 const reply = (content: unknown) => ({
   ok: true, status: 200, headers: { get: () => null },
+  body:new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] })).body,
   text: jest.fn().mockResolvedValue(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] })),
 });
 const customer = { kind: "update", fields: { name: "דני דמה" } };

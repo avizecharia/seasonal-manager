@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { AuthUser, ChangePasswordInput, Credentials, changePasswordSchema, credentialsSchema, JOI_OPTIONS, toHebrewErrors } from '@seasonal-manager/shared-types';
+import { AuthUser, ChangePasswordInput, Credentials, ForgotPasswordInput, ResetPasswordInput, changePasswordSchema, credentialsSchema, forgotPasswordSchema, resetPasswordSchema, JOI_OPTIONS, toHebrewErrors } from '@seasonal-manager/shared-types';
 import { ApiError, UNAUTHORIZED_EVENT } from '@seasonal-manager/client-utils';
-import { changePassword, createUser, fetchMe, login, logout } from '../../Services/Auth/Auth.servise';
+import { changePassword, createUser, fetchMe, forgotPassword, login, logout, resetPassword } from '../../Services/Auth/Auth.servise';
 
 export function useAuth() {
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
@@ -88,6 +88,70 @@ export function useChangePasswordForm(onChanged: () => void) {
     setBusy(true);
     try {
       await changePassword(input);
+      onChanged();
+    } catch (err) {
+      setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה']);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return { values, errors, busy, setField, onSubmit };
+}
+
+/** Anonymous reset-link request. The server answers identically for registered and unknown emails. */
+export function useForgotPasswordForm(onSent: () => void) {
+  const [email, setEmail] = useState('');
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (busyRef.current) return;
+    const input: ForgotPasswordInput = { email: email.trim().toLowerCase() };
+    const { error } = forgotPasswordSchema.validate(input, JOI_OPTIONS);
+    if (error) return setErrors(toHebrewErrors(error));
+    setErrors([]);
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await forgotPassword(input);
+      onSent();
+    } catch (err) {
+      setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה']);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return { email, errors, busy, setEmail, onSubmit };
+}
+
+/** Redeems the emailed token with a new password; the token is spent only on this explicit submit. */
+export function useResetPasswordForm(token: string, onChanged: () => void) {
+  const [values, setValues] = useState({ newPassword: '', confirmPassword: '' });
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+
+  const setField = (field: 'newPassword' | 'confirmPassword', value: string) =>
+    setValues((current) => ({ ...current, [field]: value }));
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (busyRef.current) return;
+    const input: ResetPasswordInput = { token, newPassword: values.newPassword };
+    const { error } = resetPasswordSchema.validate(input, JOI_OPTIONS);
+    if (error) return setErrors(toHebrewErrors(error));
+    if (values.newPassword !== values.confirmPassword) return setErrors(['הסיסמאות החדשות אינן זהות']);
+    setErrors([]);
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await resetPassword(input);
       onChanged();
     } catch (err) {
       setErrors(err instanceof ApiError && err.errors.length ? err.errors : [(err as Error).message || 'שגיאה']);

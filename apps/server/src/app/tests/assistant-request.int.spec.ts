@@ -1,3 +1,4 @@
+import { AssistantLowStockDal } from '../Assistant/Dal/AssistantLowStock.dal';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Client } from 'pg';
@@ -36,7 +37,7 @@ d('request resolver: real persistence and tenant-owned reads in disposable Postg
   const c=new Client({connectionString:url});await c.connect();await c.query(`CREATE SCHEMA "${schema}"`);await c.end();
   const mod=await Test.createTestingModule({
    imports:[TypeOrmModule.forRoot(buildDataSourceOptions({...process.env,DB_SCHEMA:schema})),TypeOrmModule.forFeature(ALL_ENTITIES)],
-   providers:[AssistantService,AssistantDal,PostgresTokenLedger,InventoryService,InventoryDal,SummaryService,SummaryDal,SeasonDal,
+   providers:[AssistantService,AssistantDal,PostgresTokenLedger,InventoryService, AssistantLowStockDal,InventoryDal,SummaryService,SummaryDal,SeasonDal,
     {provide:ASSISTANT_ENGINE,useFactory:(ledger:PostgresTokenLedger,summary:SummaryService,inventory:InventoryService,seasons:SeasonDal)=>new GroqAssistantEngine(ledger,()=>env,transport,Date.now,
      (uid,sid)=>runAsUser(uid,async()=>{calls.summary.push(sid);try{return await summary.get(sid);}catch{return null;}}),
      (uid,sid)=>runAsUser(uid,async()=>{calls.inventory.push(sid);if(inventoryFails)throw new Error('fixture');try{await summary.get(sid);return await inventory.availability(sid);}catch{return null;}}),

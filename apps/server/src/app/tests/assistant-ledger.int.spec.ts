@@ -1,7 +1,8 @@
+import {createHash} from 'crypto';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { buildDataSourceOptions } from '../database/data-source';
-import { PostgresTokenLedger, TOKENS_PER_DAY_CAP, TOKENS_PER_MINUTE_CAP } from '../Assistant/Helpers/Assistant.ledger';
+import { DAY_MS, PostgresTokenLedger, TOKENS_PER_DAY_CAP, TOKENS_PER_MINUTE_CAP } from '../Assistant/Helpers/Assistant.ledger';
 
 const url = process.env['DATABASE_URL'];
 const d = url ? describe : describe.skip;
@@ -93,5 +94,36 @@ d('מונה הטוקנים של העוזר מול PostgreSQL', () => {
     expect(await ledger.reserve(10, T0, cap)).toMatchObject({ ok: false, reason: 'calls' });
     expect(await ledger.reserve(10, T0, { sinceMs: T0 + 1, maxCalls: 3 })).toMatchObject({ ok: true });
     expect(await ledger.reserve(10, T0)).toMatchObject({ ok: true });
+  });
+  it('keeps attempts older than two days counted against a fixed campaign cap', async()=>{
+    const now=Date.now(),since=now-4*DAY_MS;await ds.query('INSERT INTO assistant_token_ledger("atMs",reserved,state) VALUES($1,50,$2)',[since+1,'failed']);const ledger=new PostgresTokenLedger(ds);const result=await ledger.reserve(50,now,{sinceMs:since,maxCalls:1});expect(result.ok).toBe(false);expect((await ds.query('SELECT count(*)::int n FROM assistant_token_ledger'))[0].n).toBe(1);
+  });
+
+  it('separates fixed campaign budgets without deleting legacy rows or resetting on later windows',async()=>{
+    await ds.query(`INSERT INTO assistant_token_ledger("atMs",reserved,state) SELECT $1,1,'failed' FROM generate_series(1,13)`,[T0-4*DAY_MS]);
+    const cap={sinceMs:T0-100,maxCalls:2,campaignId:'general_test_fixed'};
+    const r=await ledger.reserve(10,T0,cap);if(!r.ok)throw Error('reserve');await ledger.fail(r.id);
+    const all=await Promise.all(Array.from({length:6},()=>ledger.reserve(10,T0,cap)));expect(all.filter(x=>x.ok)).toHaveLength(1);
+    expect(await ledger.reserve(10,T0+5*DAY_MS,{...cap,sinceMs:T0+4*DAY_MS})).toMatchObject({ok:false,reason:'calls'});
+    expect((await ds.query('SELECT count(*)::int n FROM assistant_token_ledger'))[0].n).toBe(15);
+  });
+  it('shares minute/day and provider backoff across named campaigns',async()=>{
+    const a=await ledger.reserve(6000,T0,{sinceMs:0,maxCalls:4,campaignId:'campaign_a'});if(!a.ok)throw Error('reserve');
+    expect(await ledger.reserve(1,T0,{sinceMs:0,maxCalls:4,campaignId:'campaign_b'})).toMatchObject({ok:false,reason:'minute'});
+    await ledger.block(a.id,T0+1000);expect(await ledger.reserve(1,T0+1,{sinceMs:0,maxCalls:4,campaignId:'campaign_b'})).toMatchObject({ok:false,reason:'blocked'});
+  });
+
+
+  it('future actual settlements preserve history and minute floor under concurrent reservations',async()=>{
+    await ds.query('INSERT INTO assistant_token_ledger("atMs",reserved,actual,state,campaign_id) VALUES($1,10000,500,$2,$3),($4,10000,NULL,$5,$3)',[T0-120000,'done','history_immutable',T0-3*DAY_MS,'failed']);
+    const before=await ds.query("SELECT * FROM assistant_token_ledger WHERE campaign_id='history_immutable' ORDER BY id");const checksum=createHash('sha256').update(JSON.stringify(before)).digest('hex');
+    const reservations=await Promise.all(Array.from({length:10},()=>ledger.reserve(1500,T0,{sinceMs:T0,maxCalls:4,campaignId:'future_metered'})));const accepted=reservations.filter((r):r is {ok:true;id:number}=>r.ok);expect(accepted).toHaveLength(4);await Promise.all(accepted.map(r=>ledger.settle(r.id,400)));
+    expect(await ledger.reserve(100,T0+1000)).toMatchObject({ok:false,reason:'minute'});expect(await ledger.reserve(100,T0+61000,{sinceMs:T0,maxCalls:4,campaignId:'future_metered'})).toMatchObject({ok:false,reason:'calls'});
+    const after=await ds.query("SELECT * FROM assistant_token_ledger WHERE campaign_id='history_immutable' ORDER BY id");expect(after).toEqual(before);expect(createHash('sha256').update(JSON.stringify(after)).digest('hex')).toBe(checksum);
+    const [row]=await ds.query("SELECT SUM(actual)::int AS actual,SUM(reserved)::int AS reserved FROM assistant_token_ledger WHERE campaign_id='future_metered'");expect(row).toEqual({actual:1600,reserved:6000});
+  });
+  it('records a future overshoot and stop atomically without rewriting any old row',async()=>{
+    await ds.query('INSERT INTO assistant_token_ledger("atMs",reserved,state,campaign_id) VALUES($1,50,$2,$3)',[T0-3*DAY_MS,'failed','old_overshoot_history']);const before=await ds.query("SELECT * FROM assistant_token_ledger WHERE campaign_id='old_overshoot_history'");const r=await ledger.reserve(1000,T0);if(!r.ok)throw Error('reservation');await ledger.overshoot(r.id,5800,T0+DAY_MS);
+    const [row]=await ds.query('SELECT reserved,actual,state,"blockedUntilMs" FROM assistant_token_ledger WHERE id=$1',[r.id]);expect(row.reserved).toBe(1000);expect(row.actual).toBe(5800);expect(row.state).toBe('done');expect(Number(row.blockedUntilMs)).toBe(T0+DAY_MS);expect(await ledger.reserve(50,T0+61000)).toMatchObject({ok:false,reason:'blocked'});expect(await ds.query("SELECT * FROM assistant_token_ledger WHERE campaign_id='old_overshoot_history'")).toEqual(before);
   });
 });

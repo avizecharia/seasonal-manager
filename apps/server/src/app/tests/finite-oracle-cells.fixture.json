@@ -1,0 +1,272 @@
+[
+  {
+    "id": "catalog-update",
+    "text": "עדכן לקוח בשם \"לקוח דמה\" לטלפון 0500000000",
+    "candidate": {
+      "kind": "customer.update",
+      "target": {
+        "label": "לקוח דמה",
+        "evidence": "לקוח דמה"
+      },
+      "fields": [
+        {
+          "path": "phone",
+          "value": "0500000000",
+          "evidence": "0500000000"
+        }
+      ]
+    }
+  },
+  {
+    "id": "catalog-restore",
+    "text": "שחזר ספק בשם \"ספק דמה בארכיון\"",
+    "candidate": {
+      "kind": "supplier.restore",
+      "target": {
+        "label": "ספק דמה בארכיון",
+        "evidence": "ספק דמה בארכיון"
+      },
+      "fields": []
+    }
+  },
+  {
+    "id": "product-create",
+    "text": "צור מוצר בשם \"הדס בדיקה\" מספק \"מטעי הגליל\" במחיר בסיס 12 שקלים",
+    "candidate": {
+      "kind": "product.create",
+      "fields": [
+        {
+          "path": "name",
+          "value": "הדס בדיקה",
+          "evidence": "הדס בדיקה"
+        },
+        {
+          "path": "supplier",
+          "value": "מטעי הגליל",
+          "evidence": "מטעי הגליל"
+        },
+        {
+          "path": "basePrice",
+          "value": 12,
+          "evidence": "12 שקלים"
+        }
+      ]
+    }
+  },
+  {
+    "id": "purchase-cost",
+    "text": "צור רכישה רגילה טיוטה מספק \"מטעי הגליל\" של לולב 2 קרטונים 10 יחידות בארגז במחיר 100 לארגז",
+    "candidate": {
+      "kind": "purchase.create",
+      "fields": [
+        {
+          "path": "supplier",
+          "value": "מטעי הגליל",
+          "evidence": "מטעי הגליל"
+        },
+        {
+          "path": "type",
+          "value": "regular",
+          "evidence": "רגילה"
+        },
+        {
+          "path": "status",
+          "value": "draft",
+          "evidence": "טיוטה"
+        },
+        {
+          "path": "lines.0.product",
+          "value": "לולב",
+          "evidence": "לולב"
+        },
+        {
+          "path": "lines.0.boxCount",
+          "value": 2,
+          "evidence": "2 קרטונים"
+        },
+        {
+          "path": "lines.0.itemsPerBox",
+          "value": 10,
+          "evidence": "10 יחידות בארגז"
+        },
+        {
+          "path": "lines.0.boxPrice",
+          "value": 100,
+          "evidence": "100 לארגז"
+        }
+      ]
+    }
+  },
+  {
+    "id": "purchase-update",
+    "text": "עדכן רכישה של \"מטעי הגליל\" לפעילה",
+    "candidate": {
+      "kind": "purchase.update",
+      "target": {
+        "label": "מטעי הגליל",
+        "evidence": "מטעי הגליל"
+      },
+      "fields": [
+        {
+          "path": "status",
+          "value": "active",
+          "evidence": "פעילה"
+        }
+      ]
+    }
+  },
+  {
+    "id": "preorder-pickup",
+    "text": "הזמנה של \"לקוח דמה\" נאספה",
+    "candidate": {
+      "kind": "order.pickup",
+      "target": {
+        "label": "לקוח דמה",
+        "evidence": "לקוח דמה"
+      },
+      "fields": []
+    }
+  },
+  {
+    "id": "customer-check",
+    "text": "רשום תשלום מלקוח דמה של 50 שקלים בצק בתאריך 2026-11-21 לפירעון 2026-11-22",
+    "candidate": {
+      "kind": "payment.customer",
+      "fields": [
+        {
+          "path": "customer",
+          "value": "לקוח דמה",
+          "evidence": "לקוח דמה"
+        },
+        {
+          "path": "amount",
+          "value": 50,
+          "evidence": "50 שקלים"
+        },
+        {
+          "path": "method",
+          "value": "check",
+          "evidence": "בצק"
+        },
+        {
+          "path": "paidAt",
+          "value": "2026-11-21",
+          "evidence": "2026-11-21"
+        },
+        {
+          "path": "dueDate",
+          "value": "2026-11-22",
+          "evidence": "2026-11-22"
+        }
+      ]
+    }
+  },
+  {
+    "id": "supplier-cash",
+    "text": "רשום תשלום לספק מטעי הגליל של 20 שקלים במזומן בתאריך 2026-11-21",
+    "candidate": {
+      "kind": "payment.supplier",
+      "fields": [
+        {
+          "path": "supplier",
+          "value": "מטעי הגליל",
+          "evidence": "מטעי הגליל"
+        },
+        {
+          "path": "amount",
+          "value": 20,
+          "evidence": "20 שקלים"
+        },
+        {
+          "path": "method",
+          "value": "cash",
+          "evidence": "במזומן"
+        },
+        {
+          "path": "paidAt",
+          "value": "2026-11-21",
+          "evidence": "2026-11-21"
+        }
+      ]
+    }
+  },
+  {
+    "id": "check-redeem",
+    "text": "סמן צק של לקוח דמה כנפרע",
+    "candidate": {
+      "kind": "check.redeem",
+      "target": {
+        "label": "לקוח דמה",
+        "evidence": "לקוח דמה"
+      },
+      "fields": []
+    }
+  },
+  {
+    "id": "season-close",
+    "text": "סגור עונה ארבעת המינים 2026 כל המלאי",
+    "candidate": {
+      "kind": "season.close",
+      "fields": [
+        {
+          "path": "season",
+          "value": "ארבעת המינים 2026",
+          "evidence": "ארבעת המינים 2026"
+        }
+      ]
+    }
+  },
+  {
+    "id": "ambiguous-reference",
+    "text": "רשום תשלום מלקוח כפול של 50 שקלים במזומן בתאריך 2026-11-21",
+    "candidate": {
+      "kind": "payment.customer",
+      "fields": [
+        {
+          "path": "customer",
+          "value": "לקוח כפול",
+          "evidence": "לקוח כפול"
+        },
+        {
+          "path": "amount",
+          "value": 50,
+          "evidence": "50 שקלים"
+        },
+        {
+          "path": "method",
+          "value": "cash",
+          "evidence": "במזומן"
+        },
+        {
+          "path": "paidAt",
+          "value": "2026-11-21",
+          "evidence": "2026-11-21"
+        }
+      ]
+    }
+  },
+  {
+    "id": "product-selling-price-refusal",
+    "text": "צור מוצר בשם \"הדס בדיקה\" אצל ספק \"מטעי הגליל\" במחיר מכירה 12 ליחידה",
+    "candidate": {
+      "kind": "product.create",
+      "fields": [
+        {
+          "path": "name",
+          "value": "הדס בדיקה",
+          "evidence": "הדס בדיקה"
+        },
+        {
+          "path": "supplier",
+          "value": "מטעי הגליל",
+          "evidence": "מטעי הגליל"
+        },
+        {
+          "path": "basePrice",
+          "value": 12,
+          "evidence": "12 ליחידה"
+        }
+      ]
+    }
+  }
+]

@@ -12,6 +12,7 @@ const CODES = [
   "transport_aborted",
   "transport_failed",
   "provider_rate_limited",
+  "provider_usage_overshoot",
   "provider_auth_failed",
   "provider_failed",
   "response_read_failed",

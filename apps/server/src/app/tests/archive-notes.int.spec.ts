@@ -1,3 +1,4 @@
+import { AssistantLowStockDal } from '../Assistant/Dal/AssistantLowStock.dal';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -74,7 +75,7 @@ d('ארכיון, מחיקה והערות מול PostgreSQL', () => {
       providers: [
         AuthService, AuthDal, CategoryService, CategoryDal, ClosingService, ClosingDal, SummaryService, SummaryDal, ExpenseService, ExpenseDal, PaymentService, PaymentDal,
         SaleService, SaleDal, CustomerService, CustomerDal, SeasonService, SeasonDal, SupplierService, SupplierDal, ProductService, ProductDal,
-        InventoryService, InventoryDal, PurchaseService, PurchaseDal,
+        InventoryService, InventoryDal, AssistantLowStockDal, PurchaseService, PurchaseDal,
       ],
     }).compile();
     app = mod.createNestApplication();

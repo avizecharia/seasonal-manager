@@ -1,0 +1,19 @@
+// CANDIDATE ONLY, NOT DEPLOYED: lives outside netlify/functions and has a .candidate suffix so no schedule exists.
+// Unresolved gate: cadence vs Neon Free CU-hours (minimum-size estimate only) and the 30 min request TTL. See the report.
+// Fallback delivery run for the password-recovery queue (the request path nudges delivery too).
+// A scheduled function has a 30 s limit and runs only on published deploys, so this is a thin,
+// self-contained call to the existing drain endpoint (bounded to 20 s there), authorised by the
+// same internal key. It THROWS on any non-2xx answer so a dead mail credential shows as a failed
+// run in the site's function logs; the owner-facing alert is the persisted status row.
+export default async () => {
+  const base = process.env.URL;
+  const key = process.env.INTERNAL_KEY;
+  if (!base || !key) throw new Error('drain-scheduled: URL or INTERNAL_KEY is not set');
+  const res = await fetch(`${base}/api/internal/drain-resets`, { method: 'POST', headers: { 'x-internal-key': key }, signal: AbortSignal.timeout(25_000) });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`drain-scheduled: drain answered ${res.status}: ${text.slice(0, 300)}`);
+  console.log(`drain-scheduled ok: ${text.slice(0, 200)}`);
+};
+
+// UTC. Cadence is a fallback only; see the report for the measured free-quota margin.
+export const config = { schedule: '*/20 * * * *' };

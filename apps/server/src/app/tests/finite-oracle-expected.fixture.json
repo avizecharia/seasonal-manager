@@ -1,0 +1,2592 @@
+[
+  {
+    "id": "catalog-update",
+    "text": "עדכן לקוח בשם \"לקוח דמה\" לטלפון 0500000000",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "bfdbf7e13754431631e17d16dc676c23bef89533da4b397b7bc74a4c5218b05c",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "id": 1,
+          "after": {
+            "phone": "0500000000"
+          },
+          "before": {
+            "phone": null
+          }
+        },
+        "kind": "customer.update",
+        "title": "עריכת לקוח: לקוח דמה",
+        "refresh": [
+          "customers"
+        ]
+      }
+    ],
+    "requestSha256": "3802d4bbb2bab112ca576222845e66246cb7f9e363eeb4a72475a8964029d89b",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "catalog-restore",
+    "text": "שחזר ספק בשם \"ספק דמה בארכיון\"",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "supplier": 9,
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 9,
+          "userId": 17,
+          "name": "ספק דמה בארכיון",
+          "archivedAt": "1"
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "19941475f0ec8ab56816f9a34951bc2b1296802a9098019f2f844ab14f34af6c",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "id": 9
+        },
+        "kind": "supplier.restore",
+        "title": "הספק ספק דמה בארכיון ישוחזר מהארכיון",
+        "refresh": [
+          "suppliers"
+        ]
+      }
+    ],
+    "requestSha256": "39b7cade8f7e40f9c05cb166a7b5241f433f2caa34bc7ef4df6563765f226672",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "product-create",
+    "text": "צור מוצר בשם \"הדס בדיקה\" מספק \"מטעי הגליל\" במחיר בסיס 12 שקלים",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "bfdbf7e13754431631e17d16dc676c23bef89533da4b397b7bc74a4c5218b05c",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "name": "הדס בדיקה",
+          "grade": null,
+          "season": "ארבעת המינים 2026",
+          "species": null,
+          "supplier": "מטעי הגליל",
+          "basePrice": 12,
+          "carryOver": true,
+          "purchaseCost": null,
+          "alertThreshold": 0
+        },
+        "kind": "product.create",
+        "title": "יצירת מוצר: הדס בדיקה",
+        "refresh": [
+          "products"
+        ]
+      }
+    ],
+    "requestSha256": "571ba3edd166550265962bc9200cd6b09d7da0d671a03cfe0ee9c7308c99360c",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "purchase-cost",
+    "text": "צור רכישה רגילה טיוטה מספק \"מטעי הגליל\" של לולב 2 קרטונים 10 יחידות בארגז במחיר 100 לארגז",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "bfdbf7e13754431631e17d16dc676c23bef89533da4b397b7bc74a4c5218b05c",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "type": "regular",
+          "lines": [
+            {
+              "boxCount": 2,
+              "boxPrice": 100,
+              "unitCost": null,
+              "productId": 3,
+              "itemsPerBox": 10,
+              "productName": "לולב"
+            }
+          ],
+          "season": "ארבעת המינים 2026",
+          "status": "draft",
+          "supplier": "מטעי הגליל",
+          "consignmentPercent": null,
+          "inventoryAndDebtUnchanged": true
+        },
+        "kind": "purchase.create",
+        "title": "יצירת רכישה",
+        "refresh": [
+          "purchases",
+          "inventory",
+          "suppliers",
+          "expenses",
+          "summary"
+        ]
+      }
+    ],
+    "requestSha256": "13015113adc6aad665ff0ba361b37801e1dc3e0a351c044beff844d29207764c",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "purchase-update",
+    "text": "עדכן רכישה של \"מטעי הגליל\" לפעילה",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "purchase": 1,
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "a7942e6b92592453a35ad355a8387893477e8469b64a3491688ca62b63f0080b",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "id": 1,
+          "type": "regular",
+          "lines": [
+            {
+              "boxCount": 2,
+              "boxPrice": 100,
+              "unitCost": null,
+              "productId": 3,
+              "itemsPerBox": 10,
+              "productName": "לולב"
+            }
+          ],
+          "season": "ארבעת המינים 2026",
+          "status": "active",
+          "supplier": "מטעי הגליל",
+          "consignmentPercent": null,
+          "inventoryAndDebtUnchanged": true
+        },
+        "kind": "purchase.update",
+        "title": "עריכת רכישה",
+        "refresh": [
+          "purchases",
+          "inventory",
+          "suppliers",
+          "expenses",
+          "summary"
+        ]
+      }
+    ],
+    "requestSha256": "5abd1fe0089a8e328d41458817a792cbea94715250d1d3601a8b7806766f1d35",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "preorder-pickup",
+    "text": "הזמנה של \"לקוח דמה\" נאספה",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "sale": 1,
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "5faded567f6d44571f653a7c45143f3768933283ddda1bed5f806c98209d5ffa",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "id": 1,
+          "lines": [
+            {
+              "boxId": 3,
+              "product": "לולב",
+              "quantity": 50
+            }
+          ],
+          "cartons": 1,
+          "customer": "לקוח דמה",
+          "seasonId": 1,
+          "paymentsUnchanged": true
+        },
+        "kind": "order.pickup",
+        "title": "סימון הזמנה כנאספה",
+        "refresh": [
+          "orders",
+          "sales",
+          "inventory",
+          "customers",
+          "suppliers",
+          "summary"
+        ]
+      }
+    ],
+    "requestSha256": "c7bcd2f13f2d4643e9c948e5c90c184116bc10092d4554df3b0d7b103503e0cd",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "customer-check",
+    "text": "רשום תשלום מלקוח דמה של 50 שקלים בצק בתאריך 2026-11-21 לפירעון 2026-11-22",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "bfdbf7e13754431631e17d16dc676c23bef89533da4b397b7bc74a4c5218b05c",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": null,
+    "requestSha256": "da100677e922c314a2b1594c6523a577ef81d63897a6b7453aad1226fbd0f034",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "supplier-cash",
+    "text": "רשום תשלום לספק מטעי הגליל של 20 שקלים במזומן בתאריך 2026-11-21",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "bfdbf7e13754431631e17d16dc676c23bef89533da4b397b7bc74a4c5218b05c",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "party": "מטעי הגליל",
+          "amount": 20,
+          "method": "cash",
+          "paidAt": 1795219200000,
+          "season": "ארבעת המינים 2026",
+          "dueDate": null,
+          "direction": "to_supplier",
+          "appRecordOnly": true
+        },
+        "kind": "payment.supplier",
+        "title": "רישום תשלום לספק",
+        "refresh": [
+          "payments",
+          "customers",
+          "suppliers",
+          "summary",
+          "alerts-changed"
+        ]
+      }
+    ],
+    "requestSha256": "4a13e19cc9c0384f11919bcbaf3f3fb79a6fbea264eb19e88d0383fbe3f25c41",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "check-redeem",
+    "text": "סמן צק של לקוח דמה כנפרע",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "payment": 1,
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "670cf4e3632cc68baff77499c7709158ddbf614728a8f78d278303a915c19c5c",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "id": 1,
+          "party": "לקוח דמה",
+          "amount": 50,
+          "season": "ארבעת המינים 2026",
+          "dueDate": 1795305600000,
+          "direction": "from_customer"
+        },
+        "kind": "check.redeem",
+        "title": "סימון צ׳ק כנפרע",
+        "refresh": [
+          "payments",
+          "customers",
+          "suppliers",
+          "summary",
+          "alerts-changed"
+        ]
+      }
+    ],
+    "requestSha256": "3543e4776f13099d8f82135437382ec8a2c3923e92fdcf16008b8ea34c2f22b1",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "season-close",
+    "text": "סגור עונה ארבעת המינים 2026 כל המלאי",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "bfdbf7e13754431631e17d16dc676c23bef89533da4b397b7bc74a4c5218b05c",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": [
+      {
+        "data": {
+          "kept": 2,
+          "items": [
+            {
+              "boxId": 1,
+              "action": "keep",
+              "carryOver": true,
+              "goodsType": "regular",
+              "itemCount": 12,
+              "gradeLabel": "מהודר",
+              "lossAmount": 0,
+              "productName": "אתרוג",
+              "supplierName": "משה כהן - מושב"
+            },
+            {
+              "boxId": 2,
+              "action": "keep",
+              "carryOver": true,
+              "goodsType": "regular",
+              "itemCount": 20,
+              "gradeLabel": "א",
+              "lossAmount": 0,
+              "productName": "אתרוג",
+              "supplierName": "משה כהן - מושב"
+            },
+            {
+              "boxId": 3,
+              "action": "discard",
+              "carryOver": true,
+              "goodsType": "consignment",
+              "itemCount": 50,
+              "gradeLabel": "מהודר",
+              "lossAmount": 0,
+              "productName": "לולב",
+              "supplierName": "מטעי הגליל"
+            },
+            {
+              "boxId": 4,
+              "action": "discard",
+              "carryOver": true,
+              "goodsType": "consignment",
+              "itemCount": 100,
+              "gradeLabel": "א",
+              "lossAmount": 0,
+              "productName": "הדס",
+              "supplierName": "מטעי הגליל"
+            },
+            {
+              "boxId": 5,
+              "action": "discard",
+              "carryOver": true,
+              "goodsType": "consignment",
+              "itemCount": 200,
+              "gradeLabel": "רגיל",
+              "lossAmount": 0,
+              "productName": "ערבה",
+              "supplierName": "יבוא מקורפו"
+            },
+            {
+              "boxId": 6,
+              "action": "discard",
+              "carryOver": true,
+              "goodsType": "consignment",
+              "itemCount": 10,
+              "gradeLabel": "מהודר",
+              "lossAmount": 0,
+              "productName": "אתרוג",
+              "supplierName": "יבוא מקורפו"
+            }
+          ],
+          "season": "ארבעת המינים 2026",
+          "spoiled": 0,
+          "discarded": 4,
+          "nextSeason": "ארבעת המינים 2027",
+          "spoilageLoss": 0,
+          "nextSeasonName": "ארבעת המינים 2027"
+        },
+        "kind": "season.close",
+        "title": "סגירת מלאי עונה",
+        "refresh": [
+          "seasons",
+          "purchases",
+          "inventory",
+          "suppliers",
+          "expenses",
+          "summary",
+          "products"
+        ]
+      }
+    ],
+    "requestSha256": "7ae05ee3a17766b78713eb4a6b5106c71d0e5d8e01a10dfa00da2c8e512dae85",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "ambiguous-reference",
+    "text": "רשום תשלום מלקוח כפול של 50 שקלים במזומן בתאריך 2026-11-21",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "לקוח כפול"
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "לקוח כפול"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "a05dbf3ed2660116e88f038aa1ba5c5268ee7a120ebb78200ea05945cd80f17a",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": null,
+    "requestSha256": "b8c952bb63979af1f54a7e198dd0a2714ae559da32c79a5269810c38b81b2555",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  },
+  {
+    "id": "product-selling-price-refusal",
+    "text": "צור מוצר בשם \"הדס בדיקה\" אצל ספק \"מטעי הגליל\" במחיר מכירה 12 ליחידה",
+    "clock": 1795435200000,
+    "owner": 17,
+    "otherOwner": 18,
+    "currentSeasonId": 1,
+    "targets": {
+      "customers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 2,
+          "userId": 18,
+          "name": "לקוח דמה"
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "לקוח כפול"
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "לקוח כפול"
+        }
+      ],
+      "suppliers": [
+        {
+          "id": 1,
+          "userId": 17,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        },
+        {
+          "id": 5,
+          "userId": 18,
+          "name": "משה כהן - מושב",
+          "archivedAt": null
+        },
+        {
+          "id": 6,
+          "userId": 18,
+          "name": "מטעי הגליל",
+          "archivedAt": null
+        },
+        {
+          "id": 7,
+          "userId": 18,
+          "name": "יבוא מקורפו",
+          "archivedAt": null
+        },
+        {
+          "id": 8,
+          "userId": 18,
+          "name": "מאפיית המצות",
+          "archivedAt": null
+        }
+      ],
+      "boxes": [
+        {
+          "id": 1,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 1,
+          "itemCount": 12
+        },
+        {
+          "id": 2,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 2,
+          "itemCount": 20
+        },
+        {
+          "id": 3,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 3,
+          "itemCount": 50
+        },
+        {
+          "id": 4,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 4,
+          "itemCount": 100
+        },
+        {
+          "id": 5,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 5,
+          "itemCount": 200
+        },
+        {
+          "id": 6,
+          "userId": 17,
+          "seasonId": 1,
+          "productId": 8,
+          "itemCount": 10
+        },
+        {
+          "id": 7,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 6,
+          "itemCount": 10
+        },
+        {
+          "id": 8,
+          "userId": 17,
+          "seasonId": 2,
+          "productId": 7,
+          "itemCount": 40
+        },
+        {
+          "id": 9,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 9,
+          "itemCount": 12
+        },
+        {
+          "id": 10,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 10,
+          "itemCount": 20
+        },
+        {
+          "id": 11,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 11,
+          "itemCount": 50
+        },
+        {
+          "id": 12,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 12,
+          "itemCount": 100
+        },
+        {
+          "id": 13,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 13,
+          "itemCount": 200
+        },
+        {
+          "id": 14,
+          "userId": 18,
+          "seasonId": 3,
+          "productId": 16,
+          "itemCount": 10
+        },
+        {
+          "id": 15,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 14,
+          "itemCount": 10
+        },
+        {
+          "id": 16,
+          "userId": 18,
+          "seasonId": 4,
+          "productId": 15,
+          "itemCount": 40
+        }
+      ]
+    },
+    "before17": "a05dbf3ed2660116e88f038aa1ba5c5268ee7a120ebb78200ea05945cd80f17a",
+    "before18": "07f5d53278886e111f1689a7611824944ceab7a376f4486beb52285ec4e4f51f",
+    "expectedReview": null,
+    "requestSha256": "26a254a41bcb59e6db7e5f8c3f9979be30534bb0c6d4d63df1561f57d9adc4db",
+    "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d"
+  }
+]

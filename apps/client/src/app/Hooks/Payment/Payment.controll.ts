@@ -1,16 +1,18 @@
+import { useBusinessDataRefresh } from '../../Helpers/Shared/BusinessData.helpers';
 import { useReloadable } from '@seasonal-manager/client-utils';
 import { useEntityForm } from '@seasonal-manager/client-utils';
 
 import { validatePaymentInput } from '@seasonal-manager/shared-types';
 import { fetchCustomers } from '../../Services/Customer/Customer.servise';
 
-import { useAsync } from '@seasonal-manager/client-utils';
+import { useActionAsync as useAsync } from '../../Helpers/Shared/BusinessData.helpers';
 import { ALERTS_CHANGED } from '../../Helpers/Shared/Alerts.helpers';
 import { emptyPaymentForm, paymentFormToInput } from '../../Helpers/Payment/Payment.helpers';
 import { createPayment, fetchPayments, redeemPayment } from '../../Services/Payment/Payment.servise';
 
 export function usePayments() {
   const { data, error, reload: reloadData } = useReloadable(fetchPayments, []);
+  useBusinessDataRefresh('action',reloadData);
   const reload = () => {
     reloadData();
     window.dispatchEvent(new Event(ALERTS_CHANGED));

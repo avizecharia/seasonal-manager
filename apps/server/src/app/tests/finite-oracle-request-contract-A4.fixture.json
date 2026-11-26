@@ -1,0 +1,89 @@
+{
+  "_comment": "Request-contract hashes for the A4 prompt (system sha256 cce8a0f0b813048d9186c8588286b8d657d135fb5471e4847a7a57327d4ac053). Regenerated with the in-spec ORACLE_CAPTURE=1 recipe. seedRecipeSha256 hashes the spec file, so it changes whenever this spec is edited. Business oracle fields in finite-oracle-expected.fixture.json are unchanged and still enforced. previous* values are the historical ones, kept for audit. Adoption candidate: spec edited so cell customer-check expects the approved glued-party clarification; seedRecipeSha256 recomputed for all cells, adoptionPriorSeedRecipeSha256 keeps the pre-edit value. requestSha256 values are unchanged.",
+  "cells": {
+    "catalog-update": {
+      "requestSha256": "8940730b39f15bae9fb2f443d9b1495afba5245d1e122158589c3324a3e40b73",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "3802d4bbb2bab112ca576222845e66246cb7f9e363eeb4a72475a8964029d89b",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "catalog-restore": {
+      "requestSha256": "75e454d81ecf29fa288aefb86f7a80dd7c5fd95f68c982cd875d47f03c5ef3d1",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "39b7cade8f7e40f9c05cb166a7b5241f433f2caa34bc7ef4df6563765f226672",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "product-create": {
+      "requestSha256": "2a27ae415fa050e0ac30437a0c287f8cea6859834aab4c5f5994309058972c43",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "571ba3edd166550265962bc9200cd6b09d7da0d671a03cfe0ee9c7308c99360c",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "purchase-cost": {
+      "requestSha256": "b2a5ac89ec715c467dd45fcf583661ba7ee90ef00ba11d761654999ec06e189a",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "13015113adc6aad665ff0ba361b37801e1dc3e0a351c044beff844d29207764c",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "purchase-update": {
+      "requestSha256": "0ef4f1daf11f224056cd456c7158bbd5e4cbf2f83155c4fe1ad2e5e558953ba2",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "5abd1fe0089a8e328d41458817a792cbea94715250d1d3601a8b7806766f1d35",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "preorder-pickup": {
+      "requestSha256": "6f8e69802820b36fe942d32b5206681ffb2ed287984267cb7fdcad3a1ff8f2ed",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "c7bcd2f13f2d4643e9c948e5c90c184116bc10092d4554df3b0d7b103503e0cd",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "customer-check": {
+      "requestSha256": "ed2dfc420d53783bf286f65f79d946c5125faedb5f4e64968b91b21ae3d50846",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "da100677e922c314a2b1594c6523a577ef81d63897a6b7453aad1226fbd0f034",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "supplier-cash": {
+      "requestSha256": "ac911f366dea6e991b88e994516441fcc13bd588019f2b9f53ce215d1beb5df7",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "4a13e19cc9c0384f11919bcbaf3f3fb79a6fbea264eb19e88d0383fbe3f25c41",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "check-redeem": {
+      "requestSha256": "2d995ab6d520222f16a0a77ba3e012e7db2f3a2517253d28e8bfc78059787146",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "3543e4776f13099d8f82135437382ec8a2c3923e92fdcf16008b8ea34c2f22b1",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "season-close": {
+      "requestSha256": "fb307a0810ff5ae3f8a592fcb826404a3dcbf4abca26409d64061799de0e177a",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "7ae05ee3a17766b78713eb4a6b5106c71d0e5d8e01a10dfa00da2c8e512dae85",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "ambiguous-reference": {
+      "requestSha256": "7f87627e2cac01339cf2078aed71d6ffd60cc08a8aa76cc4e3a847059443293f",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "b8c952bb63979af1f54a7e198dd0a2714ae559da32c79a5269810c38b81b2555",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    },
+    "product-selling-price-refusal": {
+      "requestSha256": "87731c955341e331a39e857a9e348bca9d6c5c177551239c652902c35bc51caa",
+      "seedRecipeSha256": "c7b3b45b8ccb5769b3e60e245d3ed491e06f7106cf335d3acc5c35f45603c04d",
+      "previousRequestSha256": "26a254a41bcb59e6db7e5f8c3f9979be30534bb0c6d4d63df1561f57d9adc4db",
+      "previousSeedRecipeSha256": "909d16404b4d20e09c66b2b2623aa7bae29717bbec44a2806e3abe30077e0b72",
+      "adoptionPriorSeedRecipeSha256": "e7d62f78183d8ad189d2c5cda6fc12133058c8f721654858ceb1f6098845137c"
+    }
+  }
+}

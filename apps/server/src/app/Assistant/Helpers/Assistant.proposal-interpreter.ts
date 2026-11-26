@@ -23,7 +23,7 @@ export interface ProposalInterpretRequest {
   messages: { role: "system" | "user"; content: string }[];
   max_completion_tokens: number;
   temperature: number;
-  response_format: { type: "json_object" };
+  response_format: { type: "json_object" } | {type:"json_schema";json_schema:{name:string;strict:true;schema:unknown}};
 }
 export interface ProposalInterpretConfig {
   /** Independent cumulative effort anchor, not the activation time. */

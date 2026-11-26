@@ -31,6 +31,11 @@ export class AssistantDal {
       .getMany();
   }
 
+  async actionConversationIds(ids:number[]):Promise<number[]> {
+    if(!ids.length)return [];
+    const rows=await this.ds.query('SELECT DISTINCT conversation FROM assistant_action_context WHERE owner=$1 AND conversation=ANY($2::int[]) UNION SELECT DISTINCT conversation FROM assistant_action_review WHERE owner=$1 AND conversation=ANY($2::int[])',[currentUserId(),ids]);return rows.map((r:{conversation:number})=>r.conversation);
+  }
+
   findConversation(id: number) {
     return this.conversations.findOneBy({ id, userId: currentUserId() });
   }

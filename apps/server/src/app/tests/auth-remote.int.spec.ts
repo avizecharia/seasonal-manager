@@ -248,6 +248,23 @@ d('אימות מרוחק מול שרת אבטחה אמיתי ו-PostgreSQL', () 
     expect((await authed('/seasons', `sid=${opaque}`)).status).toBe(401);
   });
 
+  it('סטטוס שליחת מייל השחזור: מנהל בלבד, בלי נתוני משתמשים', async () => {
+    const loginAs = async (email: string, password: string) =>
+      ((await authed('/auth/login', undefined, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) })).headers.get('set-cookie') ?? '').split(';')[0]!;
+    expect((await authed('/auth/mail-status')).status).toBe(401);
+    const user = await loginAs('newuser@test.local', 'password-1');
+    expect((await authed('/auth/mail-status', user)).status).toBe(403);
+    const admin = await loginAs('admin@test.local', 'adminpass1');
+    const res = await authed('/auth/mail-status', admin);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Object.keys(body).sort()).toEqual(['configured', 'lastOkAt', 'pausedUntil', 'since', 'state']);
+    expect(body.configured).toBe(false); // this test security app has no mail provider wired
+    // a persisted token_dead record is reported only while a provider is configured; here it must not leak a stale alarm
+    expect(body.state).toBe('not_configured');
+  });
+
+
   it('שרת אבטחה לא זמין = 503 fail-closed, לא כניסה ולא אנונימי', async () => {
     const login = await authed('/auth/login', undefined, {
       method: 'POST',

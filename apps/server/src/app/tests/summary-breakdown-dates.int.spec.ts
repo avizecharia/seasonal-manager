@@ -131,6 +131,28 @@ d('פירוט סיכום העונה: עוגני ימים ועקביות כנגד
     expect(b.sales[0].date).toBe(israelDayAnchor(WINTER_EARLY));
   });
 
+  it('גבול יום מדויק: 23:59:59.999 נשאר ביום, 00:00:00.000 עובר ליום הבא (קיץ), וגם בימי מעבר שעון', async () => {
+    const cases = [
+      { q: 7, at: Date.parse('2026-09-09T20:59:59.999Z'), day: '2026-09-09' },
+      { q: 8, at: Date.parse('2026-09-09T21:00:00.000Z'), day: '2026-09-10' },
+      { q: 9, at: Date.parse('2026-03-27T20:59:59.999Z'), day: '2026-03-27' }, // end of the 23 hour spring-forward day
+      { q: 11, at: Date.parse('2026-10-25T22:00:00.000Z'), day: '2026-10-26' }, // first instant after the 25 hour fall-back day
+    ];
+    await ds.transaction((m) =>
+      runAsUser(1, async () => {
+        for (const c of cases) await m.save(SaleEntity, { seasonId: 1, customerId, boxId, mode: SaleMode.OnSpot, status: 'active', quantity: c.q, createdAt: c.at });
+      }),
+    );
+    const b = await breakdown();
+    for (const c of cases) {
+      const row = b.sales.find((x) => x.quantity === c.q);
+      expect(row?.date).toBe(Date.parse(`${c.day}T00:00:00Z`));
+      expect(row?.date).toBe(israelDayAnchor(c.at));
+    }
+    const [s, b2] = await runAsUser(1, async () => [await summary.get(1), await summary.breakdown(1)]);
+    expect(Math.round(b2.sales.reduce((n, r) => n + r.amount, 0) * 100) / 100).toBeCloseTo(s.revenue, 1);
+  });
+
   it('הזמנת קונסיגנציה פעילה נספרת בהכנסות ובחוב לספק כבר מהפעלה; טיוטה לא נספרת', async () => {
     // Pins the 2026-11-16 reviewed clarification (active orders count from activation),
     // which superseded the 11-12 design note. Behavior unchanged; this is a regression pin.

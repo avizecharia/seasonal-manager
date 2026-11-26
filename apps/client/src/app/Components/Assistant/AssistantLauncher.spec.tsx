@@ -11,11 +11,13 @@ let enabled = true;
 let failSend = false;
 let proposalEnabled = false;
 let customerEnabled = false;
+let actionEnabled=false;
 let conversations: {
   id: number;
   title: string;
   createdAt: number;
   updatedAt: number;
+  actionMode?: boolean;
   kind?: "assistant" | "order_proposal" | "customer_proposal";
 }[] = [];
 const stored: Record<number, unknown[]> = {};
@@ -28,7 +30,7 @@ beforeEach(() => {
   enabled = true;
   failSend = false;
   proposalEnabled = false;
-  customerEnabled = false;
+  customerEnabled = false;actionEnabled=false;
   conversations = [];
   Object.keys(stored).forEach((k) => delete stored[Number(k)]);
   globalThis.fetch = vi.fn(
@@ -75,6 +77,7 @@ beforeEach(() => {
             },
           ],
         });
+      if(u==="/actions/status")return respond({enabled:actionEnabled});
       if (u === "/status") return respond({ enabled });
       if (u === "/conversations" && method === "GET")
         return respond(conversations);
@@ -392,7 +395,7 @@ describe("proposal entry in actual launcher", () => {
 it("keeps an already-open pre-window proposal disabled until normal close/reopen refreshes status", async () => {
   enabled = false;
   proposalEnabled = false;
-  customerEnabled = false;
+  customerEnabled = false;actionEnabled=false;
   conversations = [
     {
       id: 21,
@@ -456,3 +459,7 @@ describe("durable customer-kind dispatch", () => {
     expect(calls.some(c=>c.method==="POST")).toBe(false);
   });
 });
+
+ it.each([true,false])('reopens generic conversations using server actionMode when global actions are enabled: %s',async(actionMode)=>{
+  actionEnabled=true;conversations=[{id:51,title:'שיחה שמורה',kind:'assistant',actionMode,createdAt:1,updatedAt:1}];await open();await screen.findByText('פעולות בשיחה ואישור שינויים');fireEvent.click(await screen.findByText('שיחה שמורה'));await screen.findByLabelText(actionMode?'בקשת פעולה בשיחה':'הודעה לעוזר');expect(screen.queryByLabelText(actionMode?'הודעה לעוזר':'בקשת פעולה בשיחה')).toBeNull();
+ });

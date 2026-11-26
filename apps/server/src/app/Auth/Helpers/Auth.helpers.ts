@@ -8,9 +8,9 @@ export const MAX_FAILED_ATTEMPTS = 8;
 export const LOCK_MINUTES = 15;
 
 export const SESSION_COOKIE = 'sid';
-export const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/logout'];
+export const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/logout', '/auth/forgot-password', '/auth/reset-password'];
 /** While mustChangePassword is set, only these paths are reachable; everything else answers 403. */
-export const PASSWORD_CHANGE_PATHS = ['/auth/change-password', '/auth/logout', '/auth/me'];
+export const PASSWORD_CHANGE_PATHS = ['/auth/change-password', '/auth/logout', '/auth/me', '/auth/forgot-password', '/auth/reset-password'];
 
 export const authSecret = (): string => {
   const secret = process.env['AUTH_SECRET'];
@@ -34,11 +34,12 @@ export function verifyPassword(password: string, stored: string): boolean {
 const sign = (payload: string) => createHmac('sha256', authSecret()).update(payload).digest('base64url');
 
 export function signSession(userId: number, now = Date.now()): string {
-  const payload = Buffer.from(JSON.stringify({ uid: userId, exp: Math.floor(now / 1000) + SESSION_SECONDS })).toString('base64url');
+  // iat lets the security service fence tokens minted before the user's last password change.
+  const payload = Buffer.from(JSON.stringify({ uid: userId, exp: Math.floor(now / 1000) + SESSION_SECONDS, iat: now })).toString('base64url');
   return `${payload}.${sign(payload)}`;
 }
 
-export function readSession(token: string | undefined, now = Date.now()): number | null {
+export function readSession(token: string | undefined, now = Date.now()): { userId: number; iat: number | null } | null {
   if (!token) return null;
   const [payload, signature] = token.split('.');
   if (!payload || !signature) return null;
@@ -46,12 +47,29 @@ export function readSession(token: string | undefined, now = Date.now()): number
   const given = Buffer.from(signature);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   try {
-    const { uid, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString());
-    return Number.isInteger(uid) && exp > now / 1000 ? uid : null;
+    const { uid, exp, iat } = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    // Strict expiry: a signed payload with a missing or non-finite exp is rejected outright.
+    if (!Number.isInteger(uid) || !Number.isFinite(exp) || exp <= now / 1000) return null;
+    return { userId: uid, iat: Number.isInteger(iat) ? iat : null };
   } catch {
     return null;
   }
 }
+
+/**
+ * Client IP for rate limiting. A client-sent header is trusted ONLY when the operator names it in
+ * TRUSTED_CLIENT_IP_HEADER, which asserts the hosting edge in front of this app both sets that
+ * header itself and strips any client-sent copy (on Netlify: x-nf-client-connection-ip, set by
+ * their edge and documented under their request headers; on Vercel: x-real-ip). With no
+ * configured trusted ingress - including local development and any unverified host - the socket
+ * address is used and every client-sent header is ignored. A raw x-forwarded-for is never trusted.
+ */
+export const trustedClientIp = (req: Request): string => {
+  const header = process.env['TRUSTED_CLIENT_IP_HEADER']?.trim().toLowerCase();
+  const fromEdge = header ? req.headers[header] : undefined;
+  const value = Array.isArray(fromEdge) ? fromEdge[0] : fromEdge;
+  return String(value ?? req.socket?.remoteAddress ?? req.ip ?? 'unknown').split(',')[0].trim();
+};
 
 export function readCookie(header: string | undefined, name: string): string | undefined {
   return header?.split(';').map((c) => c.trim().split('=')).find(([k]) => k === name)?.[1];
@@ -130,6 +148,7 @@ const securityEnv = (): { url: string; key: string } => {
    a cold boot; the worst case stays ~17s, inside the platform's observed execution ceiling. */
 const SECURITY_TIMEOUT_MS = 8000;
 const SECURITY_RETRY_DELAY_MS = 1000;
+export const FORGOT_PASSWORD_TIMEOUT_MS = 25_000;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -138,14 +157,14 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
     recorded legacy row (a completed-but-unseen first attempt replays as 'reused'). Browser
     passthrough calls (signup/login/logout) never retry server-side: a 503 there can follow a
     committed write, and the client surfaces the honest unavailable message instead. */
-async function securityFetch(path: string, init: { method?: 'GET' | 'POST'; body?: unknown; token?: string; internal?: boolean; retryOnTimeout?: boolean }): Promise<Response> {
+async function securityFetch(path: string, init: { method?: 'GET' | 'POST'; body?: unknown; token?: string; internal?: boolean; clientIp?: string; retryOnTimeout?: boolean; timeoutMs?: number }): Promise<Response> {
   const { url, key } = securityEnv();
   const attempts = init.retryOnTimeout ? 2 : 1;
   let lastError: unknown;
   for (let i = 0; i < attempts; i++) {
     if (i > 0) await sleep(SECURITY_RETRY_DELAY_MS);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), SECURITY_TIMEOUT_MS);
+    const timer = setTimeout(() => ctrl.abort(), init.timeoutMs ?? SECURITY_TIMEOUT_MS);
     try {
       return await fetch(`${url}${path}`, {
         method: init.method ?? 'POST',
@@ -153,6 +172,7 @@ async function securityFetch(path: string, init: { method?: 'GET' | 'POST'; body
           'content-type': 'application/json',
           ...(init.internal ? { 'x-internal-key': key } : {}),
           ...(init.token ? { 'x-session-token': init.token } : {}),
+          ...(init.clientIp ? { 'x-client-ip': init.clientIp } : {}),
         },
         ...((init.method ?? 'POST') === 'POST' ? { body: init.body === undefined ? '{}' : JSON.stringify(init.body) } : {}),
         signal: ctrl.signal,
@@ -189,9 +209,9 @@ export type ExchangeResult =
   | { kind: 'reused'; email: string; role: UserRole; mustChangePassword: boolean }
   | { kind: 'dead' };
 
-export async function exchangeLegacySession(userId: number, legacyToken: string): Promise<ExchangeResult> {
+export async function exchangeLegacySession(userId: number, legacyToken: string, legacyIat: number | null = null): Promise<ExchangeResult> {
   const legacyTokenHash = createHash('sha256').update(legacyToken).digest('hex');
-  const res = await securityFetch('/api/internal/exchange', { body: { userId, legacyTokenHash }, internal: true, retryOnTimeout: true });
+  const res = await securityFetch('/api/internal/exchange', { body: { userId, legacyTokenHash, legacyIat }, internal: true, retryOnTimeout: true });
   if (res.status === 404 || res.status === 401) return { kind: 'dead' }; // unknown user / closed or replayed legacy token
   if (!res.ok) throw new SecurityUnavailableError(`exchange status ${res.status}`);
   const data = (await res.json()) as { token?: string; reused?: boolean; user?: { email?: string; role?: UserRole; mustChangePassword?: boolean } };
@@ -206,14 +226,26 @@ export async function exchangeLegacySession(userId: number, legacyToken: string)
     : { kind: 'dead' };
 }
 
-/** Proxy for browser-facing auth calls (signup/login/logout/me) to the security service. */
+/** Proxy for browser-facing auth calls to the security service. Every call carries the internal
+    key (the security site rejects anonymous direct calls) and the platform-verified client IP. */
 export async function proxyAuthCall(
-  path: 'signup' | 'login' | 'logout' | 'me' | 'change-password' | 'profile',
-  opts: { body?: unknown; token?: string } = {},
+  path: 'signup' | 'login' | 'logout' | 'me' | 'change-password' | 'profile' | 'forgot-password' | 'reset-password',
+  opts: { body?: unknown; token?: string; clientIp?: string } = {},
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  const res = await securityFetch(`/api/auth/${path}`, { ...opts, method: path === 'me' ? 'GET' : 'POST' });
+  // forgot-password drives a bounded delivery drain plus a fixed wait inside the security service (cold start + about 6 s): it needs more than the 8 s default. Never retried.
+  const timeoutMs = path === 'forgot-password' ? FORGOT_PASSWORD_TIMEOUT_MS : undefined;
+  const res = await securityFetch(`/api/auth/${path}`, { ...opts, internal: true, method: path === 'me' ? 'GET' : 'POST', ...(timeoutMs ? { timeoutMs } : {}) });
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return { status: res.status, body };
+}
+
+/** Owner-facing state of the recovery-mail sender (durable record held by the security service; no user data). Caller must have verified the admin role. */
+export interface MailerStatus { state: string; since: number | null; lastOkAt: number | null; pausedUntil: number | null; configured: boolean }
+export async function mailerStatusRemote(): Promise<MailerStatus> {
+  const res = await securityFetch('/api/internal/mailer-status', { internal: true, retryOnTimeout: true });
+  if (!res.ok) throw new SecurityUnavailableError(`mailer-status status ${res.status}`);
+  const j = (await res.json()) as Partial<MailerStatus>;
+  return { state: String(j.state ?? 'unknown'), since: j.since ?? null, lastOkAt: j.lastOkAt ?? null, pausedUntil: j.pausedUntil ?? null, configured: !!j.configured };
 }
 
 /** The app DB keeps app_user as its tenant-identity registry (FK + ON DELETE CASCADE): every tenant row's userId must exist here. */

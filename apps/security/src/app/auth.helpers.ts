@@ -24,6 +24,9 @@ export function verifyPassword(password: string, stored: string): boolean {
 
 export const newSessionToken = (): string => randomBytes(32).toString('base64url');
 
+/** 256-bit recovery token for the emailed reset link; only its sha256 is stored. */
+export const newResetToken = (): string => randomBytes(32).toString('base64url');
+
 /** Only this digest is stored; the raw token never touches the DB or logs. */
 export const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 

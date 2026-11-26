@@ -35,7 +35,7 @@ const response = (raw: unknown = valid, status = 200) => ({
   ok: status >= 200 && status < 300,
   status,
   headers: { get: () => null },
-  text: jest.fn(async () => JSON.stringify(raw)),
+  body: new ReadableStream<Uint8Array>({start(c){c.enqueue(Buffer.from(JSON.stringify(raw)));c.close();}}), text: jest.fn(async () => JSON.stringify(raw)),
 });
 async function failure(r: ReturnType<typeof response>) {
   const fetcher = jest.fn(async () => r);
@@ -174,6 +174,7 @@ describe("non-content proposal diagnostics", () => {
   it("classifies response-body read failures without leaking the thrown error", async () => {
     const r = response();
     r.text.mockRejectedValue(new Error("FICTIONAL-PRIVATE-READER"));
+    r.body = new ReadableStream<Uint8Array>({start(c){c.error(new Error("FICTIONAL-PRIVATE-READER"));}});
     const { diagnostic } = await failure(r);
     expect(diagnostic.code).toBe("response_read_failed");
     expect(JSON.stringify(diagnostic)).not.toContain("FICTIONAL");

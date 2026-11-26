@@ -60,15 +60,17 @@ beforeAll(async () => {
   await ds.transaction((m) =>
     runAsUser(OWNER, async () => {
       await seedFixtures(ds, OWNER);
-      const [cat] = await m.find(ProductCategoryEntity);
-      const [s] = await m.find(SeasonEntity, { where: { categoryId: cat.id } });
-      const sup = await m.findOneByOrFail(SupplierEntity, { name: "משה כהן - מושב" });
+      const [cat] = await m.find(ProductCategoryEntity, {where:{userId:OWNER}});
+      const [s] = await m.find(SeasonEntity, { where: { categoryId: cat.id,userId:OWNER } });
+      const sup = await m.findOneByOrFail(SupplierEntity, { userId: OWNER, name: "משה כהן - מושב" });
       const prod = await m.findOneByOrFail(ProductEntity, {
+        userId: OWNER,
         categoryId: cat.id,
         supplierId: sup.id,
         grade: Grade.Mehudar,
       });
       const prod2 = await m.findOneByOrFail(ProductEntity, {
+        userId: OWNER,
         categoryId: cat.id,
         supplierId: sup.id,
         grade: Grade.A,

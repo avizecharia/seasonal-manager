@@ -321,6 +321,15 @@ export const changePasswordSchema = Joi.object({
   newPassword: Joi.string().min(8).max(200).required().messages({ '*': 'סיסמה חייבת להיות באורך 8 תווים לפחות' }),
 });
 
+export const forgotPasswordSchema = Joi.object({
+  email: Joi.string().email({ tlds: { allow: false } }).max(200).required().messages({ '*': 'אימייל לא תקין' }),
+});
+
+export const resetPasswordSchema = Joi.object({
+  token: Joi.string().min(20).max(512).required().messages({ '*': 'קישור שחזור לא תקין' }),
+  newPassword: Joi.string().min(8).max(200).required().messages({ '*': 'סיסמה חייבת להיות באורך 8 תווים לפחות' }),
+});
+
 export const createCategorySchema = Joi.object({
   name: Joi.string().trim().min(2).max(60).required(),
 });

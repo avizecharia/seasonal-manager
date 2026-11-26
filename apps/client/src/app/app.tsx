@@ -4,9 +4,11 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AuthUser, Season } from '@seasonal-manager/shared-types';
 import { useAuth } from './Hooks/Auth/Auth.controll';
 import { AuthPage } from './Components/Auth/AuthPage';
+import { ResetPasswordPage } from './Components/Auth/ResetPasswordPage';
 import { ForcedChangePassword } from './Components/Auth/ForcedChangePassword';
 import { PersonalArea } from './Components/Auth/PersonalArea';
 import { NewUserForm } from './Components/Auth/NewUserForm';
+import { MailerAlert } from './Components/Auth/MailerAlert';
 import { saveSeason } from './Helpers/Season/Season.helpers';
 import { useSeasonSession } from './Hooks/Season/Season.controll';
 import { ORDERS_PATH, CUSTOMERS_PATH, HISTORY_PATH, CLOSING_PATH, SUMMARY_PATH, EXPENSES_PATH, SUPPLIERS_PATH, PAYMENTS_PATH, PRODUCTS_PATH, PURCHASES_PATH, INVENTORY_PATH, SEASON_PATH } from './Shared/routes.config';
@@ -75,6 +77,7 @@ export function Workspace({ user, onSignOut, onPasswordChanged, onProfileSaved }
           </IconButton>
         </span>
       </header>
+      <MailerAlert enabled={user.role === 'admin'} />
       {userNotice && <div className="notice" role="status">{userNotice}</div>}
       {season && (
         <nav className="tabs">
@@ -110,6 +113,13 @@ export function Workspace({ user, onSignOut, onPasswordChanged, onProfileSaved }
 
 export function App() {
   const { user, setUser, signOut } = useAuth();
+  const { pathname } = useLocation();
+  // The emailed recovery link must open in any browser state - signed out, signed in, or stuck on
+  // the forced-change screen - so it wins over every shell. The server revokes all sessions on
+  // reset; signing out locally after success keeps the client honest without waiting for a 401.
+  if (pathname.startsWith('/reset-password')) {
+    return <ResetPasswordPage onDone={() => { saveSeason(null); setUser(null); }} />;
+  }
   if (user === undefined) return <div className="status">טוען...</div>;
   if (user === null) {
     return <AuthPage onAuthenticated={(u) => { saveSeason(null); setUser(u); }} />;

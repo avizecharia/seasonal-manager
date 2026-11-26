@@ -68,4 +68,18 @@ describe('securityFetch cold-start recovery', () => {
     await expect(proxyAuthCall('me', {})).rejects.toThrow();
     process.env['SECURITY_API_URL'] = base;
   });
+
+  it('forgot-password waits past the 8 s default (the security service holds the request for its fixed delivery window), still with no server-side retry', async () => {
+    behavior = (_req, res) => setTimeout(() => { res.writeHead(204).end(); }, 9000);
+    const started = Date.now();
+    await expect(proxyAuthCall('forgot-password', { body: { email: 'a@b.c' } })).resolves.toMatchObject({ status: 204 });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(8900);
+    expect(hits).toBe(1);
+  }, 20000);
+
+  it('login keeps the 8 s limit: a 9 s answer is abandoned (the new timeout is forgot-password only)', async () => {
+    behavior = (_req, res) => setTimeout(() => { try { res.writeHead(200).end('{}'); } catch { /* aborted */ } }, 9000);
+    await expect(proxyAuthCall('login', { body: {} })).rejects.toThrow();
+    expect(hits).toBe(1);
+  }, 20000);
 });

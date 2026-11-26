@@ -21,8 +21,9 @@ d('security service מול PostgreSQL', () => {
   let adminToken: string;
   const KEY = 'test-internal-key-test-internal-key';
 
+  // The security site authenticates the app's service-to-service hop on every endpoint.
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-    fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-internal-key': KEY, ...headers }, body: JSON.stringify(body) });
 
   beforeAll(async () => {
     process.env['INTERNAL_KEY'] = KEY;
@@ -84,14 +85,15 @@ d('security service מול PostgreSQL', () => {
     // Authenticated but not an admin: 403, distinct from the unauthenticated 401.
     expect((await post('/api/auth/signup', { email: 'other@test.local', password: 'password-1' }, { 'x-session-token': token })).status).toBe(403);
 
-    // No key / wrong key: 401, and the token is not validated.
-    expect((await post('/api/internal/introspect', { token })).status).toBe(401);
+    // No key / wrong key: 401, and the token is not validated. Direct anonymous calls to /api/auth are equally dead.
+    expect((await fetch(`${base}/api/internal/introspect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) })).status).toBe(401);
     expect((await post('/api/internal/introspect', { token }, { 'x-internal-key': 'wrong' })).status).toBe(401);
+    expect((await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(creds) })).status).toBe(401);
 
     // Logout revokes: the exact token dies immediately.
     expect((await post('/api/auth/logout', {}, { 'x-session-token': token })).status).toBe(204);
     expect((await post('/api/internal/introspect', { token }, { 'x-internal-key': KEY })).status).toBe(401);
-    expect((await fetch(`${base}/api/auth/me`, { headers: { 'x-session-token': token } })).status).toBe(401);
+    expect((await fetch(`${base}/api/auth/me`, { headers: { 'x-session-token': token, 'x-internal-key': KEY } })).status).toBe(401);
   });
 
   it('סיסמה שגויה ננעלת אחרי 8 ניסיונות', async () => {

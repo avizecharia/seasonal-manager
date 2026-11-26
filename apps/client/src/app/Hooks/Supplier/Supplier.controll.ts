@@ -1,3 +1,4 @@
+import { useBusinessDataRefresh } from '../../Helpers/Shared/BusinessData.helpers';
 import { useReloadable } from '@seasonal-manager/client-utils';
 import { useEntityForm } from '@seasonal-manager/client-utils';
 
@@ -9,6 +10,7 @@ import { createSupplier, fetchSettlements, updateSupplier } from '../../Services
 
 export function useSettlements(includeArchived = false) {
   const { data, error, refreshError, reload, update } = useReloadable(() => fetchSettlements(includeArchived), [includeArchived]);
+  useBusinessDataRefresh('action',reload);
   return { settlements: data, error, refreshError, reload, update };
 }
 

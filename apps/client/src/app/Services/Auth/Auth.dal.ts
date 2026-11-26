@@ -1,4 +1,4 @@
-import { AuthUser, ChangePasswordInput, Credentials } from '@seasonal-manager/shared-types';
+import { AuthUser, ChangePasswordInput, Credentials, ForgotPasswordInput, ResetPasswordInput } from '@seasonal-manager/shared-types';
 import { ApiError, postJson } from '@seasonal-manager/client-utils';
 import { AUTH_API } from './Auth.route';
 
@@ -41,6 +41,44 @@ export const postChangePassword = async (input: ChangePasswordInput): Promise<vo
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { message?: string };
     throw new ApiError(data.message ?? 'שינוי הסיסמה נכשל');
+  }
+};
+
+export interface MailStatus { state: string; since: number | null; lastOkAt: number | null; pausedUntil: number | null; configured: boolean }
+
+/** Admin-only; any failure reads as "no alert" so a flaky status call never blocks the app. */
+export const getMailStatus = async (): Promise<MailStatus | null> => {
+  try {
+    const res = await fetch(`${AUTH_API}/mail-status`);
+    return res.ok ? ((await res.json()) as MailStatus) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Anonymous recovery request; the server answers 204 whether or not the email is registered. */
+export const postForgotPassword = async (input: ForgotPasswordInput): Promise<void> => {
+  const res = await fetch(`${AUTH_API}/forgot-password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new ApiError(data.message ?? 'שליחת הקישור נכשלה, נסו שוב בעוד רגע');
+  }
+};
+
+/** Redeems the emailed token with the chosen new password. */
+export const postResetPassword = async (input: ResetPasswordInput): Promise<void> => {
+  const res = await fetch(`${AUTH_API}/reset-password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new ApiError(data.message ?? 'איפוס הסיסמה נכשל');
   }
 };
 

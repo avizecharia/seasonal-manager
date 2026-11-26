@@ -1,3 +1,5 @@
+import { useActionAsync as useAsync } from '../../Helpers/Shared/BusinessData.helpers';
+import { useBusinessDataRefresh } from '../../Helpers/Shared/BusinessData.helpers';
 import { useReloadable } from '@seasonal-manager/client-utils';
 import { dispatchAlertsChanged } from '../../Helpers/Shared/Alerts.helpers';
 import { useEntityForm } from '@seasonal-manager/client-utils';
@@ -5,12 +7,13 @@ import { useState } from 'react';
 import { Product, Season, validateProductInput, validateProductUpdate } from '@seasonal-manager/shared-types';
 import { fetchSuppliers } from '../../Services/Supplier/Supplier.servise';
 
-import { useAsync } from '@seasonal-manager/client-utils';
+
 import { editFormToInput, emptyProductForm, productFormToInput, productToEditForm } from '../../Helpers/Product/Product.helpers';
 import { createProduct, fetchProducts, updateProduct, fetchProductBuyers } from '../../Services/Product/Product.servise';
 
 export function useProducts(seasonId: number, includeArchived = false) {
   const { data, error, refreshError, reload, update } = useReloadable(() => fetchProducts(seasonId, undefined, includeArchived), [seasonId, includeArchived]);
+  useBusinessDataRefresh('action',reload,seasonId);
   return { products: data, error, refreshError, reload, update };
 }
 

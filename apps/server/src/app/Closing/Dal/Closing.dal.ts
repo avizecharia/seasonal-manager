@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { BoxClosure } from '@seasonal-manager/shared-types';
 import { BoxEntity, SaleEntity, SeasonEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
@@ -13,6 +13,15 @@ export class ClosingDal {
     @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
     @InjectRepository(SeasonEntity) private readonly seasons: Repository<SeasonEntity>,
   ) {}
+
+  static inTransaction(m: EntityManager): ClosingDal {
+    if (!m.queryRunner?.isTransactionActive) throw new Error('active_transaction_required');
+    const dal = new ClosingDal(m.connection, m.getRepository(BoxEntity), m.getRepository(SaleEntity), m.getRepository(SeasonEntity));
+    dal.transactionManager = m;
+    return dal;
+  }
+
+  private transactionManager?: EntityManager;
 
   findSeason(id: number) {
     return this.seasons.findOne({ where: { id, userId: currentUserId() }, relations: { category: true } });
@@ -41,7 +50,7 @@ export class ClosingDal {
   }
 
   apply(plan: { seasonId: number; keepIds: number[]; spoilIds: number[]; discardIds: number[]; nextSeason: SeasonEntity | Partial<SeasonEntity> | null }) {
-    return this.ds.transaction(async (m) => {
+    const work = async (m: EntityManager) => {
       const ids = [...new Set([...plan.keepIds, ...plan.spoilIds, ...plan.discardIds])].sort((a,b) => a-b);
       if (ids.length) {
         const boxes = await m.find(BoxEntity, { where: { id: In(ids), userId: currentUserId() }, order: {id: 'ASC'}, lock: {mode: 'pessimistic_write'} });
@@ -56,6 +65,7 @@ export class ClosingDal {
       if (plan.spoilIds.length) await m.update(BoxEntity, { id: In(plan.spoilIds), userId: currentUserId() }, { closedAs: BoxClosure.Spoiled });
       if (plan.discardIds.length) await m.update(BoxEntity, { id: In(plan.discardIds), userId: currentUserId() }, { closedAs: BoxClosure.Discarded });
       return next;
-    });
+    };
+    return this.transactionManager ? work(this.transactionManager) : this.ds.transaction(work);
   }
 }
