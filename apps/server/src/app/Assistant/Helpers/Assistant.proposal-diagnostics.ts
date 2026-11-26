@@ -31,6 +31,9 @@ export type ProposalFailureCode = (typeof CODES)[number];
 export class ProposalDiagnosticError extends Error {
   readonly code: ProposalFailureCode;
   readonly httpStatus?: number;
+  /** Derived, content-free facts attached on the way up; re-validated again at the log boundary. */
+  shape?: unknown;
+  usage?: unknown;
   constructor(code: ProposalFailureCode, httpStatus?: number) {
     const safeCode = (CODES as readonly string[]).includes(code)
       ? code
