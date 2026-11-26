@@ -23,7 +23,7 @@ describe('model-lane rejections are observable as static codes only', () => {
     expect(out.reply).toContain('בדיקות השרת לא אפשרו לאמת התאמה יחידה');
     const e = events();
     expect(e).toContainEqual({ event: 'assistant_business_rejection', code: 'payment_paid_date' });
-    expect(e).toContainEqual({ event: 'assistant_resolution_rejection', code: 'resolver_rejected' });
+    expect(e).toContainEqual({ event: 'assistant_resolution_rejection', code: 'resolver_rejected', sub: 'resolver_null' });
     expect(JSON.stringify(e)).not.toContain('UIQA');
   });
   it('a throwing Logger.warn never alters the reply or skips the diagnostic callback', async () => {
@@ -49,7 +49,7 @@ describe('model-lane rejections are observable as static codes only', () => {
       warn.mockClear();
       const out = await router(cancel('UIQA לקוח', evidence)).interpret(text, 13, 11, 232);
       expect(out.status).toBe('clarification');
-      expect(events()).toEqual([{ event: 'assistant_resolution_rejection', code: 'resolver_rejected' }]);
+      expect(events()).toEqual([{ event: 'assistant_resolution_rejection', code: 'resolver_rejected', sub: 'resolver_null' }]);
     }
   });
   it.each(['בטל את ההזמנה של "UIQA לקוח"', 'בטל את ההזמנה של הלקוח "UIQA לקוח"', 'בטל את ההזמנה של UIQA לקוח'])('the same wording resolves to the one open pre-order when such an order exists (ideal envelope, either evidence form): %s', async text => {
@@ -62,7 +62,7 @@ describe('model-lane rejections are observable as static codes only', () => {
   it('the extra word "מראש" before the quoted name breaks clause binding, so it is not used', async () => {
     const out = await router(cancel()).interpret('בטל את ההזמנה מראש של "UIQA לקוח"', 13, 11, 232);
     expect(out.status).toBe('clarification');
-    expect(events()).toContainEqual({ event: 'assistant_resolution_rejection', code: 'clause_binding' });
+    expect(events()).toContainEqual({ event: 'assistant_resolution_rejection', code: 'clause_binding', sub: 'residual_token' });
   });
   it.each([
     'צור רכישה רגילה במצב טיוטה מספק בשם "UIQA ספק" עבור מוצר בשם "UIQA ענבים", 2 קרטונים, 10 יחידות בארגז, מחיר 60 לארגז',
