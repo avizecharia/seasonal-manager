@@ -130,6 +130,7 @@ class Interpreter {
   private out: AssistantAction[] = [];
   private lines: string[] = [];
   private pending: Pending[] = [];
+  private typeAmbiguous = false;
   private refN = 0;
   private original = '';
   constructor(private readonly c: Catalog) {}
@@ -143,11 +144,13 @@ class Interpreter {
 
   run(text: string): Out {
     this.original = text;
+    this.typeAmbiguous = false;
     const clauses = norm(text).split(/\s*;\s*|\s+(?:ואז|ואחר כך|ובנוסף|וגם)\s+|\s+ו(?=(?:הוסף|תוסיף|צור|תיצור|פתח|תפתח|רשום|תרשום|שלם|עדכן|תעדכן|מחק|תמחק|סגור|תסגור))/).filter(Boolean);
     if (!clauses.length) return { status: 'clarification', reply: 'לא קיבלתי הודעה. מה תרצה שאציע?' };
     for (const clause of clauses) {
       const before = this.out.length;
       const r = this.clause(clause);
+      if (isAsk(r) && this.typeAmbiguous) return { status: 'unsupported', reply: r.ask };
       if (isAsk(r)) return { status: 'clarification', pending: text, reply: clauses.length > 1 ? `לא הצעתי כלום כי חסר פרט בבקשה "${clause}": ${r.ask}` : r.ask };
       if (this.out.length === before) return { status: 'unsupported', reply: clauses.length > 1 ? `לא הצעתי כלום, כי חלק מהבקשה לא נתמך בצ'אט: "${clause}". אפשר לשלוח כל בקשה בנפרד.` : this.unsupported(text) };
     }
@@ -166,7 +169,13 @@ class Interpreter {
   private clause(t: string): Ask | void {
     const has = (r: RegExp) => r.test(t);
     const create = has(/הוסף|תוסיף|צור|תיצור|פתח|תפתח|רשום|תרשום|חדש|חדשה/);
-    const remove = has(/מחק|תמחק|הסר|תסיר|ארכב|תארכב|ארכיון/) && !has(/שחזר|החזר מ/);
+    // Archive words inside a quoted or known record name are part of the name, never an intent.
+    let nameFree = t.replace(/"[^"]*"|“[^”]*”/g, (m) => ' '.repeat(m.length));
+    for (const nm of [...this.c.customers, ...this.c.suppliers, ...this.c.products].map((r) => norm(r.name)).filter((x) => x.length > 1).sort((u, v) => v.length - u.length)) nameFree = nameFree.split(nm).join(' '.repeat(nm.length));
+    const archiveWord = /(?<![\p{L}])[שוכלבמה]{0,2}(?:ת?ארכב|ארכיון)(?![\p{L}])/u.test(nameFree);
+    const remove = (has(/מחק|תמחק|הסר|תסיר/) || (archiveWord && !create)) && !has(/שחזר|תשחזר|החזר מ|תחזיר מ/);
+    // The chat has no separate archive action: remove archives only when history exists and otherwise deletes for good, so an archive request never becomes a delete proposal.
+    if (remove && archiveWord) { this.typeAmbiguous = true; return { ask: 'אין בצ\'אט פעולת ארכוב נפרדת. מחיקה מעבירה לארכיון רק כשיש היסטוריה, ואחרת מוחקת לצמיתות. אם התכוונת למחוק כתוב "מחק" ואראה מה יקרה בפועל.' }; }
     const restore = has(/שחזר|תשחזר|החזר מהארכיון|תחזיר מהארכיון/);
     const update = has(/עדכן|תעדכן|שנה|תשנה|תקן|תתקן/);
     if (has(/סגור|תסגור|סגירת/) && has(/עונה/)) return this.close(t);
@@ -179,7 +188,17 @@ class Interpreter {
     if (has(/שילם|שילמה|שולם|תשלום|קיבלתי|שילמתי|שלמתי|שלם|תרשום תשלום|גבה|גביתי/) && !has(/מחיר/)) return this.payment(t);
     if (has(/הזמנה|הזמין|מכירה|מכרתי|תמכור/) && !update && !remove) return this.order(t);
     if (has(/רכישה|קניתי|קנינו|תקנה/) && !update) return this.purchase(t);
-    const noun = has(/לקוח/) ? 'customer' : has(/ספק/) ? 'supplier' : has(/מוצר|סחורה/) ? 'product' : undefined;
+    const TYPE_WORD = { customer: /(?<![\p{L}])[ולבכמהש]{0,2}לקוח(?:ות)?(?![\p{L}])/u, supplier: /(?<![\p{L}])[ולבכמהש]{0,2}ספק(?:ים)?(?![\p{L}])/u, product: /(?<![\p{L}])[ולבכמהש]{0,2}(?:מוצר(?:ים)?|סחורה)(?![\p{L}])/u } as const;
+    const typesIn = (x: string) => (['customer', 'supplier', 'product'] as const).map((n) => ({ n, i: x.search(TYPE_WORD[n]) })).filter((y) => y.i >= 0).sort((p, q) => p.i - q.i);
+    // Mask names (quoted text and every known record name) so a type word inside a name never chooses the type.
+    let masked = t.replace(/"[^"]*"|“[^”]*”/g, (m) => ' '.repeat(m.length));
+    for (const nm of [...this.c.customers, ...this.c.suppliers, ...this.c.products].map((r) => norm(r.name)).filter((x) => x.length > 1).sort((u, v) => v.length - u.length)) masked = masked.split(nm).join(' '.repeat(nm.length));
+    // The type is stated before any field marker (name, supplier link); words after a marker belong to a name or a link.
+    const marker = masked.search(/\s(?:בשם|אצל|מאת|מהספק|עבור)(?=\s|$)/);
+    const lead = typesIn(marker >= 0 ? masked.slice(0, marker) : masked);
+    const allTypes = typesIn(masked);
+    if ((lead.length > 1 || (!lead.length && allTypes.length > 1)) && (create || update || remove || restore)) { this.typeAmbiguous = true; return { ask: 'לא ברור לאיזה סוג רשומה הכוונה (לקוח, ספק או מוצר). כתוב את הסוג ואת השם במרכאות, או אחרי המילה "בשם".' }; }
+    const noun = (lead[0] ?? allTypes[0])?.n;
     if (restore) return this.entityState(t, 'restore', noun);
     if (remove) return this.entityState(t, 'remove', noun);
     if (update && !(create && noun && !this.known(t, noun))) return this.entityUpdate(t, noun);
