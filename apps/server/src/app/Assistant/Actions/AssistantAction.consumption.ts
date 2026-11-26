@@ -39,25 +39,34 @@ const fields:Record<string,string>={
  * Arbitrary model evidence never consumes a whole clause. Any residual word,
  * number, quote or second action predicate makes the complete group clarify.
  */
-export function consumedActionClause(c:Readonly<ActionCandidate>,text:string):boolean{
+export type BindingSub='target_literal'|'string_literal'|'numeric_whole'|'numeric_digits'|'numeric_span'|'clear_evidence'|'verb_count'|'residual_token';
+export type BindingWhy={sub:BindingSub;path?:string};
+export function consumedActionClause(c:Readonly<ActionCandidate>,text:string):boolean{return consumedActionClauseWhy(c,text)===null;}
+/** Same decision as consumedActionClause, plus a CLOSED reason: a sub-code and, when a field is the cause, that field's path.
+ * Neither ever contains a value, an evidence string or any user text. */
+export function consumedActionClauseWhy(c:Readonly<ActionCandidate>,text:string):BindingWhy|null{
+ let why:BindingWhy|null=null;const no=(sub:BindingSub,path?:string):false=>{why={sub,...(path!==undefined?{path}:{})};return false;};
+ return consumedImpl(c,text,no)?null:(why as BindingWhy|null)??{sub:'residual_token'};
+}
+function consumedImpl(c:Readonly<ActionCandidate>,text:string,no:(sub:BindingSub,path?:string)=>false):boolean{
  const mask=text.split('');const blank=(at:number,end:number)=>{for(let i=at;i<end;i++)mask[i]=' ';};
  const pairs:Record<string,string>={'"':'"',"'":"'",'“':'”','„':'”','‘':'’','״':'״'};
  const literal=(value:string)=>{let at=text.indexOf(value);while(at>=0){if(mask.slice(at,at+value.length).some(ch=>ch!==' ')){blank(at,at+value.length);if(pairs[text[at-1]]&&pairs[text[at-1]]===text[at+value.length]){blank(at-1,at);blank(at+value.length,at+value.length+1);}return true;}at=text.indexOf(value,at+1);}return false;};
- if(c.target&&!literal(c.target.label))return false;
+ if(c.target&&!literal(c.target.label))return no('target_literal','$target');
  let clearIntent=false;
  for(const f of c.fields){
-  if(f.value===null){if(c.kind.endsWith('.update')){if(!explicitCatalogClears(c)||!literal(f.evidence))return false;clearIntent=true;}continue;}
-  if(typeof f.value==='string'&&!enumAliases[f.path]){if(!literal(f.value))return false;continue;}
+  if(f.value===null){if(c.kind.endsWith('.update')){if(!explicitCatalogClears(c)||!literal(f.evidence))return no('clear_evidence',f.path);clearIntent=true;}continue;}
+  if(typeof f.value==='string'&&!enumAliases[f.path]){if(!literal(f.value))return no('string_literal',f.path);continue;}
   if(typeof f.value!=='number')continue;
-  if(!wholeNumericEvidence(f.value,f.evidence,text))return false;
-  const n=[...f.evidence.matchAll(/[+-]?\d+(?:[.,]\d+)*/gu)];if(n.length!==1)return false;
+  if(!wholeNumericEvidence(f.value,f.evidence,text))return no('numeric_whole',f.path);
+  const n=[...f.evidence.matchAll(/[+-]?\d+(?:[.,]\d+)*/gu)];if(n.length!==1)return no('numeric_digits',f.path);
   let at=text.indexOf(f.evidence),found=false;
   while(at>=0){const start=at+n[0].index!,end=start+n[0][0].length;if(mask.slice(start,end).some(ch=>ch!==' ')){blank(start,end);found=true;break;}at=text.indexOf(f.evidence,at+1);}
-  if(!found)return false;
+  if(!found)return no('numeric_span',f.path);
  }
  let remaining=mask.join('');
  for(const path of new Set(c.fields.map(f=>f.path))){const aliases=enumAliases[path];if(!aliases)continue;const r=new RegExp('(?<![\\p{L}\\p{N}_])(?:[בל]-?)?(?:'+[...new Set(aliases)].sort((a,b)=>b.length-a.length).map(escape).join('|')+')(?![\\p{L}\\p{N}_])','giu');remaining=remaining.replace(r,' ');}
- const predicate=mutationVerbPattern(c.kind,true);const actions=[...remaining.matchAll(predicate)];if(actions.length!==1&&!(actions.length===0&&clearIntent))return false;remaining=remaining.replace(predicate,' ');
+ const predicate=mutationVerbPattern(c.kind,true);const actions=[...remaining.matchAll(predicate)];if(actions.length!==1&&!(actions.length===0&&clearIntent))return no('verb_count');remaining=remaining.replace(predicate,' ');
  const entity=c.kind.split('.')[0];const vocabulary=['את של עם עבור בשם אצל על ידי כל חדש חדשה זה זו אני רוצה ב ל מ from for named of to a an the all whole',nouns[entity]??'',...ACTION_POLITENESS_WORDS];
  if(c.kind==='sale.create'||c.kind.startsWith('order.')||c.kind==='payment.customer')vocabulary.push(nouns.customer);
  if(c.kind.startsWith('purchase.')||c.kind==='payment.supplier')vocabulary.push(nouns.supplier);
