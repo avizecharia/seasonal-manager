@@ -6,7 +6,7 @@ import type {ServerActionCandidateResolver} from './AssistantAction.interpreter'
 import type {ActionResolverReads} from './AssistantAction.resolver';
 import {Logger} from '@nestjs/common';
 import {ProposalTransportError} from '../Helpers/GroqProposal.transport';
-import {safeProviderError} from '../Helpers/GroqProvider.diagnostic';
+import {safeProviderError,safeLogCode} from '../Helpers/GroqProvider.diagnostic';
 import { ProposalDiagnosticError } from '../Helpers/Assistant.proposal-diagnostics';
 import { DataSource } from 'typeorm';
 import { AssistantActionParser } from './AssistantAction.parser';
@@ -27,13 +27,13 @@ export class AssistantActionRouter {
         this.local = new AssistantActionParser(ds);
         this.reads=createTypeOrmActionResolverReads(ds);
         const catalog = new AssistantActionResolver(this.reads);
-        const business = new BusinessActionCandidateResolver(ds,code=>this.businessResolutionDiagnostic?.(code));
+        const business = new BusinessActionCandidateResolver(ds,code=>{try{Logger.warn({event:'assistant_business_rejection',code:safeLogCode(code)},'AssistantActions');}catch{/* logging must never skip the diagnostic callback */}this.businessResolutionDiagnostic?.(code);});
         this.resolve=async (candidate, text, context) => {
             if (/^(customer|supplier|product)\./.test(candidate.kind))
                 return catalog.resolve(candidate, text, context);
             return business.resolve(candidate, text, context);
         };
-        this.bridge = new ManagedActionChatBridge(managed,this.resolve,this.reads);
+        this.bridge = new ManagedActionChatBridge(managed,this.resolve,this.reads,code=>{try{Logger.warn({event:'assistant_resolution_rejection',code:safeLogCode(code)},'AssistantActions');}catch{/* never let logging alter the flow */}});
     }
     async interpret(text: string, season: number | undefined, owner: number, conversation: number, previous: AssistantAction[] = [], pending?: string) {
         // A short correction can be resolved against the server's pending proposal
