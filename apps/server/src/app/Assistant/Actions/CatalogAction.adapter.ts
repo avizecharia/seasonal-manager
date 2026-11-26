@@ -231,7 +231,7 @@ export class CatalogActionAdapter implements AssistantActionAdapter {
     await m.delete(CustomerEntity, { id, userId: ctx.ownerId });
     return {
       kind: action.kind,
-      title: `הלקוח ${customer.name} יימחק`,
+      title: `הלקוח ${customer.name} יימחק לצמיתות, לא ניתן לשחזר`,
       data: { id, archived: false },
       refresh: ['customers'],
     };
@@ -358,7 +358,7 @@ export class CatalogActionAdapter implements AssistantActionAdapter {
     await m.delete(SupplierEntity, { id, userId: ctx.ownerId });
     return {
       kind: action.kind,
-      title: `הספק ${supplier.name} יימחק`,
+      title: `הספק ${supplier.name} יימחק לצמיתות, לא ניתן לשחזר`,
       data: { id, archived: false },
       refresh: ['suppliers'],
     };
@@ -522,7 +522,7 @@ export class CatalogActionAdapter implements AssistantActionAdapter {
     await m.delete(ProductEntity, { id, userId: ctx.ownerId });
     return {
       kind: action.kind,
-      title: `המוצר ${product.name} יימחק`,
+      title: `המוצר ${product.name} יימחק לצמיתות, לא ניתן לשחזר`,
       data: { id, archived: false },
       refresh: ['products'],
     };
