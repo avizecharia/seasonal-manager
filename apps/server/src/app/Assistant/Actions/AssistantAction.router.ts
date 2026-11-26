@@ -6,7 +6,7 @@ import type {ServerActionCandidateResolver} from './AssistantAction.interpreter'
 import type {ActionResolverReads} from './AssistantAction.resolver';
 import {Logger} from '@nestjs/common';
 import {ProposalTransportError} from '../Helpers/GroqProposal.transport';
-import {safeProviderError,safeLogCode} from '../Helpers/GroqProvider.diagnostic';
+import {safeProviderError,safeLogCode,safeLogCount,safeResponseShape} from '../Helpers/GroqProvider.diagnostic';
 import { ProposalDiagnosticError } from '../Helpers/Assistant.proposal-diagnostics';
 import { DataSource } from 'typeorm';
 import { AssistantActionParser } from './AssistantAction.parser';
@@ -52,8 +52,14 @@ export class AssistantActionRouter {
                 return { ...await this.bridge.interpret(text, season, owner, conversation, previous, pending), transport: 'external_live' as const };
             }
             catch (e) {
-                if (!(e instanceof ProposalDiagnosticError))
+                // One static failure line per failed model exit, whatever the code, from the exit that actually ended the call.
+                const failure=(code:string,extra:Record<string,unknown>={})=>{try{Logger.warn({event:'assistant_interpretation_failed',code:safeLogCode(code),...extra},'AssistantActions');}catch{/* logging cannot alter the reply */}};
+                if (!(e instanceof ProposalDiagnosticError)){
+                    failure('unexpected');
                     throw e;
+                }
+                const u=e.usage as Record<string,unknown>|undefined,shape=safeResponseShape(e.shape);
+                failure(e.code,{...(e.httpStatus!==undefined?{httpStatus:safeLogCount(e.httpStatus)}:{}),...(u&&typeof u==='object'?{promptTokens:safeLogCount(u.promptTokens),completionTokens:safeLogCount(u.completionTokens),totalTokens:safeLogCount(u.totalTokens)}:{}),...(shape?{responseShape:shape}:{})});
                 const diagnostic=e instanceof ProposalTransportError?safeProviderError(e.providerError):null;
                 if(diagnostic)Logger.warn({event:'assistant_provider_error',...diagnostic},'AssistantActions');
                 if (e.code === 'prompt_limit' || (e.code === 'invalid_message' && text.length > 800))
