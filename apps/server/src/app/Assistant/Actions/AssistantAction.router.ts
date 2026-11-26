@@ -1,0 +1,77 @@
+import {malformedActionReply} from './AssistantAction.malformed-reply';
+import {wholeLocalPayment} from './AssistantAction.local-payment';
+import {localCatalogCandidate} from './AssistantAction.local-candidate';
+import {resolveActionCandidates} from './AssistantAction.candidate';
+import type {ServerActionCandidateResolver} from './AssistantAction.interpreter';
+import type {ActionResolverReads} from './AssistantAction.resolver';
+import {Logger} from '@nestjs/common';
+import {ProposalTransportError} from '../Helpers/GroqProposal.transport';
+import {safeProviderError} from '../Helpers/GroqProvider.diagnostic';
+import { ProposalDiagnosticError } from '../Helpers/Assistant.proposal-diagnostics';
+import { DataSource } from 'typeorm';
+import { AssistantActionParser } from './AssistantAction.parser';
+import { ManagedActionCandidateInterpreter, ManagedActionChatBridge } from './AssistantAction.interpreter';
+import { AssistantActionResolver, createTypeOrmActionResolverReads } from './AssistantAction.resolver';
+import { BusinessActionCandidateResolver } from './AssistantAction.business-resolver';
+import type { AssistantAction } from './AssistantAction.contract';
+/** No scope/key is provisioned here. Server-owned qualification must supply a separate
+ * interpreter through DI; request bodies and environment flags cannot arm this slot. */
+export const MANAGED_ACTION_INTERPRETER = 'MANAGED_ACTION_INTERPRETER';
+export class AssistantActionRouter {
+    private readonly local: AssistantActionParser;
+    private readonly bridge: ManagedActionChatBridge;
+    private readonly resolve:ServerActionCandidateResolver;
+    private readonly reads:ActionResolverReads;
+    private businessResolutionDiagnostic?: (code:import('./AssistantAction.business-resolver').BusinessResolutionRejectionCode)=>void;
+    constructor(ds: DataSource, private readonly managed: ManagedActionCandidateInterpreter) {
+        this.local = new AssistantActionParser(ds);
+        this.reads=createTypeOrmActionResolverReads(ds);
+        const catalog = new AssistantActionResolver(this.reads);
+        const business = new BusinessActionCandidateResolver(ds,code=>this.businessResolutionDiagnostic?.(code));
+        this.resolve=async (candidate, text, context) => {
+            if (/^(customer|supplier|product)\./.test(candidate.kind))
+                return catalog.resolve(candidate, text, context);
+            return business.resolve(candidate, text, context);
+        };
+        this.bridge = new ManagedActionChatBridge(managed,this.resolve,this.reads);
+    }
+    async interpret(text: string, season: number | undefined, owner: number, conversation: number, previous: AssistantAction[] = [], pending?: string) {
+        // A short correction can be resolved against the server's pending proposal
+        // without disclosing it to a provider or inventing an ID. Cancellation and
+        // typed confirmations are always local, and still require the separate button.
+        if (previous.length) {
+            const contextual = await this.local.interpretFollowUp(text, season, owner, previous);
+            if (contextual && ['recognized', 'clarification', 'unchanged', 'cancelled'].includes(contextual.status ?? '') && contextual.actions !== undefined)
+                return { ...contextual, transport: 'none' as const };
+        }
+        await this.managed.prepare({text,ownerId:owner,conversationId:conversation});
+        // Choose before interpretation. Missing/ambiguous managed output never falls through
+        // to another parser that could execute only an understood subset.
+        if (this.managed.enabled({ text, ownerId: owner, conversationId: conversation })) {
+            try {
+                return { ...await this.bridge.interpret(text, season, owner, conversation, previous, pending), transport: 'external_live' as const };
+            }
+            catch (e) {
+                if (!(e instanceof ProposalDiagnosticError))
+                    throw e;
+                const diagnostic=e instanceof ProposalTransportError?safeProviderError(e.providerError):null;
+                if(diagnostic)Logger.warn({event:'assistant_provider_error',...diagnostic},'AssistantActions');
+                if (e.code === 'prompt_limit' || (e.code === 'invalid_message' && text.length > 800))
+                    return { status: 'clarification' as const, reply: 'הבקשה ארוכה מדי לבדיקה. היא לא נשלחה ל-AI ולא נשמר שינוי עסקי. יש לקצר את הניסוח בלי להשמיט פרטים או פעולות שצריכים להתבצע יחד, ולשלוח מחדש.', transport: 'none' as const };
+                const malformed=malformedActionReply(e);
+                if(malformed)return malformed;
+                return { status: 'clarification' as const, reply: 'פענוח המודל לא הושלם. לא נשמר דבר. אפשר לנסות מאוחר יותר.', transport: 'external_live' as const };
+            }
+        }
+        const out=await this.local.interpret(text,season,owner,conversation,previous,pending);
+        if(out.status!=='recognized'||!out.actions?.length)return {...out,transport:'none' as const};
+        // Pending concatenation and deterministic parsing are not an exception
+        // to the managed consumption boundary. Reconstruct only supported
+        // catalog candidates and validate against CURRENT text alone.
+        if(await wholeLocalPayment(pending?pending.trim()+' '+text:text,out.actions,owner,season,this.reads))return {...out,transport:'none' as const};
+        const candidates=await localCatalogCandidate(out.actions,text,owner,this.reads),accumulated:AssistantAction[]=[];
+        const checked=candidates?await resolveActionCandidates({outcome:'propose',candidates},text,async(c,source)=>{const resolved=await this.resolve(c,source,{currentSeasonId:season,ownerId:owner,conversationId:conversation,previousActions:[],resolvedActions:[...accumulated]});if(!resolved)return null;const named=resolved.map(action=>action.kind.endsWith('.create')&&!action.ref?{...action,ref:'local_checked_'+accumulated.length}:action);accumulated.push(...named);return named;}):null;
+        if(!checked?.actions?.length)return {status:'clarification' as const,reply:'הפענוח המקומי לא הצליח לאמת את כל הבקשה ולכן לא נוצרה הצעה. שלח את הבקשה המלאה כשהפענוח ב-AI פעיל. לא נשמר דבר.',transport:'none' as const};
+        return {...out,actions:checked.actions,transport:'none' as const};
+    }
+}

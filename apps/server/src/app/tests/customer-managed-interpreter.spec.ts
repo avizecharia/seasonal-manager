@@ -22,7 +22,7 @@ function env(over: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
 }
 const response = (content: unknown = candidate) => ({
   ok: true, status: 200, headers: { get: () => null },
-  text: jest.fn().mockResolvedValue(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] })),
+  body: new ReadableStream<Uint8Array>({start(c){c.enqueue(Buffer.from(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] })));c.close();}}), text: jest.fn().mockResolvedValue(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }] })),
 });
 function setup(e = env(), fixtureOver: object = {}) {
   const ledger = {

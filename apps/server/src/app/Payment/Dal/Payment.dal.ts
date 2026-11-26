@@ -1,7 +1,7 @@
 import { BOX_COST_SQL, LINE_AMOUNT_SQL } from '../../Shared/Helpers/SaleSql.helpers';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { CreatePaymentInput, CreateSupplierPaymentInput, PaymentDirection } from '@seasonal-manager/shared-types';
 import { CustomerEntity, PaymentEntity, SupplierEntity, SeasonEntity, SaleEntity, BoxEntity } from '../../entities/entities';
 import { currentUserId } from '../../Shared/Tenant/Tenant.helpers';
@@ -13,6 +13,15 @@ export class PaymentDal {
     @InjectRepository(CustomerEntity) private readonly customers: Repository<CustomerEntity>,
     @InjectRepository(SupplierEntity) private readonly suppliers: Repository<SupplierEntity>,
   ) {}
+
+  static inTransaction(m: EntityManager): PaymentDal {
+    if (!m.queryRunner?.isTransactionActive) throw new Error('active_transaction_required');
+    const dal = new PaymentDal(m.getRepository(PaymentEntity), m.getRepository(CustomerEntity), m.getRepository(SupplierEntity));
+    dal.transactionManager = m;
+    return dal;
+  }
+
+  private transactionManager?: EntityManager;
 
   partyExists(id: number, supplier: boolean) { return supplier ? this.suppliers.existsBy({ id, userId: currentUserId() }) : this.customers.existsBy({ id, userId: currentUserId() }); }
   seasonExists(id: number) { return this.payments.manager.existsBy(SeasonEntity, { id, userId: currentUserId() }); }
@@ -50,7 +59,7 @@ export class PaymentDal {
   seasons() { return this.payments.manager.find(SeasonEntity, { where: { userId: currentUserId() }, order: { year: 'DESC', id: 'DESC' } }); }
 
   findAny(id: number) {
-    return this.payments.findOneBy({ id, userId: currentUserId() });
+    return this.payments.findOne({ where: { id, userId: currentUserId() }, ...(this.transactionManager ? { lock: { mode: 'pessimistic_write' as const } } : {}) });
   }
 
   setNotes(id: number, notes: string | null) {

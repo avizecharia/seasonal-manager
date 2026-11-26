@@ -45,14 +45,14 @@ export class AuthMiddleware implements NestMiddleware {
       let identity = await introspectRemote(token);
       if (!identity) {
         // Transparent exchange: a still-valid legacy HMAC session becomes a revocable opaque one, login preserved.
-        const legacyUserId = readSession(token);
-        if (legacyUserId) {
-          const exchanged = await exchangeLegacySession(legacyUserId, token);
+        const legacy = readSession(token);
+        if (legacy) {
+          const exchanged = await exchangeLegacySession(legacy.userId, token, legacy.iat);
           if (exchanged.kind === 'minted') {
             res.setHeader('Set-Cookie', sessionCookie(exchanged.token, isSecure(req)));
-            identity = { userId: legacyUserId, email: exchanged.email, role: exchanged.role, mustChangePassword: exchanged.mustChangePassword };
+            identity = { userId: legacy.userId, email: exchanged.email, role: exchanged.role, mustChangePassword: exchanged.mustChangePassword };
           } else if (exchanged.kind === 'reused') {
-            identity = { userId: legacyUserId, email: exchanged.email, role: exchanged.role, mustChangePassword: exchanged.mustChangePassword };
+            identity = { userId: legacy.userId, email: exchanged.email, role: exchanged.role, mustChangePassword: exchanged.mustChangePassword };
           }
         }
       }
@@ -86,7 +86,8 @@ export class AuthMiddleware implements NestMiddleware {
   }
 
   private async localUse(req: Request, res: Response, next: NextFunction, dataSource?: DataSource): Promise<void> {
-    const userId = readSession(readCookie(req.headers.cookie, SESSION_COOKIE));
+    const legacy = readSession(readCookie(req.headers.cookie, SESSION_COOKIE));
+    const userId = legacy?.userId ?? null;
     if (userId) {
       // Fail closed at the flip: a cutover freeze means this instance only missed the mode row
       // through its TTL cache. Legacy HMAC tokens must stop being accepted immediately.

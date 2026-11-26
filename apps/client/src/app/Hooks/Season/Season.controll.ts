@@ -1,27 +1,35 @@
+import { useActionAsync as useAsync } from '../../Helpers/Shared/BusinessData.helpers';
+import { useBusinessDataRefresh } from '../../Helpers/Shared/BusinessData.helpers';
 import { messageOf } from '@seasonal-manager/client-utils';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Season } from '@seasonal-manager/shared-types';
 import { NewSeasonForm, emptyNewSeasonForm, loadSeason, newSeasonErrors, saveSeason } from '../../Helpers/Season/Season.helpers';
 import { createSeasonWithCategory, fetchSeasons } from '../../Services/Season/Season.servise';
 
-import { useAsync } from '@seasonal-manager/client-utils';
+
 
 export function useSeasonSession() {
   const [season, setSeason] = useState<Season | null>(loadSeason);
+  const [actionReload,setActionReload]=useState(0);
+  useBusinessDataRefresh('action',()=>setActionReload(v=>v+1));
   const choose = (s: Season | null) => {
     setSeason(s);
     saveSeason(s);
   };
   useEffect(() => {
     if (!loadSeason()) return;
+    let live = true;
     fetchSeasons().then((seasons) => {
+      if (!live) return;
       setSeason((current) => {
-        if (current && seasons.some((s) => s.id === current.id)) return current;
+        const fresh = current && seasons.find((s) => s.id === current.id);
+        if(fresh) { saveSeason(fresh); return fresh; }
         saveSeason(null);
         return null;
       });
     }, () => {});
-  }, []);
+    return () => { live = false; };
+  }, [actionReload]);
   return { season, choose };
 }
 

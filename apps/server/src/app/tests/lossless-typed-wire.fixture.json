@@ -1,0 +1,597 @@
+{
+  "provenance": "Synthetic semantic fixtures preserved from source-qualified final18 v2; no external state or execution authority.",
+  "cells": [
+    {
+      "id": 1,
+      "message": "צור מכירה במקום ללקוח בשם \"לקוח דמה\" עבור מוצר בשם \"לולב\", 1 קרטון",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "sale.create",
+            "fields": [
+              {
+                "path": "customer",
+                "value": "לקוח דמה",
+                "evidence": "לקוח דמה"
+              },
+              {
+                "path": "mode",
+                "value": "on_spot",
+                "evidence": "במקום"
+              },
+              {
+                "path": "lines.0.product",
+                "value": "לולב",
+                "evidence": "לולב"
+              },
+              {
+                "path": "lines.0.cartons",
+                "value": 1,
+                "evidence": "1 קרטון"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "message": "צור מכירה בהקפה ללקוח בשם \"לקוח דמה\" עבור מוצר בשם \"לולב\", 1 קרטון. צור הזמנה טיוטה ללקוח בשם \"לקוח דמה\" עבור מוצר בשם \"הדס\", 1 קרטון",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "sale.create",
+            "fields": [
+              {
+                "path": "customer",
+                "value": "לקוח דמה",
+                "evidence": "לקוח דמה"
+              },
+              {
+                "path": "mode",
+                "value": "on_credit",
+                "evidence": "בהקפה"
+              },
+              {
+                "path": "lines.0.product",
+                "value": "לולב",
+                "evidence": "לולב"
+              },
+              {
+                "path": "lines.0.cartons",
+                "value": 1,
+                "evidence": "1 קרטון"
+              }
+            ]
+          },
+          {
+            "kind": "order.create",
+            "fields": [
+              {
+                "path": "customer",
+                "value": "לקוח דמה",
+                "evidence": "לקוח דמה"
+              },
+              {
+                "path": "status",
+                "value": "draft",
+                "evidence": "טיוטה"
+              },
+              {
+                "path": "lines.0.product",
+                "value": "הדס",
+                "evidence": "הדס"
+              },
+              {
+                "path": "lines.0.cartons",
+                "value": 1,
+                "evidence": "1 קרטון"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "message": "הוסף לקוח בשם \"לקוח חדש\". עדכן לקוח \"לקוח עדכון\" טלפון 050-1234567",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "customer.create",
+            "fields": [
+              {
+                "path": "name",
+                "value": "לקוח חדש",
+                "evidence": "לקוח חדש"
+              }
+            ]
+          },
+          {
+            "kind": "customer.update",
+            "fields": [
+              {
+                "path": "phone",
+                "value": "050-1234567",
+                "evidence": "050-1234567"
+              }
+            ],
+            "target": {
+              "label": "לקוח עדכון",
+              "evidence": "לקוח עדכון"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "message": "מחק לקוח \"לקוח מחיקה\". שחזר לקוח \"לקוח שחזור\"",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "customer.remove",
+            "fields": [],
+            "target": {
+              "label": "לקוח מחיקה",
+              "evidence": "לקוח מחיקה"
+            }
+          },
+          {
+            "kind": "customer.restore",
+            "fields": [],
+            "target": {
+              "label": "לקוח שחזור",
+              "evidence": "לקוח שחזור"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "message": "הוסף ספק בשם \"ספק חדש\". עדכן ספק \"ספק עדכון\" טלפון 050-1234567",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "supplier.create",
+            "fields": [
+              {
+                "path": "name",
+                "value": "ספק חדש",
+                "evidence": "ספק חדש"
+              }
+            ]
+          },
+          {
+            "kind": "supplier.update",
+            "fields": [
+              {
+                "path": "phone",
+                "value": "050-1234567",
+                "evidence": "050-1234567"
+              }
+            ],
+            "target": {
+              "label": "ספק עדכון",
+              "evidence": "ספק עדכון"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "message": "מחק ספק \"ספק מחיקה\". שחזר ספק \"ספק שחזור\"",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "supplier.remove",
+            "fields": [],
+            "target": {
+              "label": "ספק מחיקה",
+              "evidence": "ספק מחיקה"
+            }
+          },
+          {
+            "kind": "supplier.restore",
+            "fields": [],
+            "target": {
+              "label": "ספק שחזור",
+              "evidence": "ספק שחזור"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "message": "הוסף מוצר בשם \"מוצר חדש\" מספק \"מטעי הגליל\" במחיר בסיס 40. עדכן מוצר \"מוצר עדכון\" מחיר בסיס 45",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "product.create",
+            "fields": [
+              {
+                "path": "name",
+                "value": "מוצר חדש",
+                "evidence": "מוצר חדש"
+              },
+              {
+                "path": "supplier",
+                "value": "מטעי הגליל",
+                "evidence": "מטעי הגליל"
+              },
+              {
+                "path": "basePrice",
+                "value": 40,
+                "evidence": "40"
+              }
+            ]
+          },
+          {
+            "kind": "product.update",
+            "fields": [
+              {
+                "path": "basePrice",
+                "value": 45,
+                "evidence": "45"
+              }
+            ],
+            "target": {
+              "label": "מוצר עדכון",
+              "evidence": "מוצר עדכון"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "message": "מחק מוצר \"מוצר מחיקה\". שחזר מוצר \"מוצר שחזור\"",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "product.remove",
+            "fields": [],
+            "target": {
+              "label": "מוצר מחיקה",
+              "evidence": "מוצר מחיקה"
+            }
+          },
+          {
+            "kind": "product.restore",
+            "fields": [],
+            "target": {
+              "label": "מוצר שחזור",
+              "evidence": "מוצר שחזור"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "message": "עדכן הזמנה של \"לקוח דמה\" לטיוטה. בטל הזמנה של \"לקוח ביטול\"",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "order.update",
+            "fields": [
+              {
+                "path": "status",
+                "value": "draft",
+                "evidence": "טיוטה"
+              }
+            ],
+            "target": {
+              "label": "לקוח דמה",
+              "evidence": "לקוח דמה"
+            }
+          },
+          {
+            "kind": "order.cancel",
+            "fields": [],
+            "target": {
+              "label": "לקוח ביטול",
+              "evidence": "לקוח ביטול"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "message": "הפעל הזמנה של \"לקוח הפעלה\". סמן הזמנה של \"לקוח איסוף\" כנאספה",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "order.activate",
+            "fields": [],
+            "target": {
+              "label": "לקוח הפעלה",
+              "evidence": "לקוח הפעלה"
+            }
+          },
+          {
+            "kind": "order.pickup",
+            "fields": [],
+            "target": {
+              "label": "לקוח איסוף",
+              "evidence": "לקוח איסוף"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "message": "צור רכישה רגילה טיוטה מספק \"מטעי הגליל\" של לולב 2 קרטונים 10 יחידות בארגז במחיר 100 לארגז",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "purchase.create",
+            "fields": [
+              {
+                "path": "supplier",
+                "value": "מטעי הגליל",
+                "evidence": "מטעי הגליל"
+              },
+              {
+                "path": "type",
+                "value": "regular",
+                "evidence": "רגילה"
+              },
+              {
+                "path": "status",
+                "value": "draft",
+                "evidence": "טיוטה"
+              },
+              {
+                "path": "lines.0.product",
+                "value": "לולב",
+                "evidence": "לולב"
+              },
+              {
+                "path": "lines.0.boxCount",
+                "value": 2,
+                "evidence": "2 קרטונים"
+              },
+              {
+                "path": "lines.0.itemsPerBox",
+                "value": 10,
+                "evidence": "10 יחידות בארגז"
+              },
+              {
+                "path": "lines.0.boxPrice",
+                "value": 100,
+                "evidence": "100 לארגז"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "message": "צור רכישה קונסיגנציה טיוטה מספק \"מטעי הגליל\" עם 25 אחוז עמלה של לולב 2 קרטונים 10 יחידות בארגז",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "purchase.create",
+            "fields": [
+              {
+                "path": "supplier",
+                "value": "מטעי הגליל",
+                "evidence": "מטעי הגליל"
+              },
+              {
+                "path": "type",
+                "value": "consignment",
+                "evidence": "קונסיגנציה"
+              },
+              {
+                "path": "status",
+                "value": "draft",
+                "evidence": "טיוטה"
+              },
+              {
+                "path": "lines.0.product",
+                "value": "לולב",
+                "evidence": "לולב"
+              },
+              {
+                "path": "lines.0.boxCount",
+                "value": 2,
+                "evidence": "2 קרטונים"
+              },
+              {
+                "path": "lines.0.itemsPerBox",
+                "value": 10,
+                "evidence": "10 יחידות בארגז"
+              },
+              {
+                "path": "consignmentPercent",
+                "value": 25,
+                "evidence": "25 אחוז"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "message": "עדכן רכישה של \"מטעי הגליל\" לשורות של לולב 2 קרטונים 10 יחידות בארגז במחיר 4 ליחידה. מחק רכישה של \"יבוא מקורפו\"",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "purchase.update",
+            "fields": [
+              {
+                "path": "lines.0.product",
+                "value": "לולב",
+                "evidence": "לולב"
+              },
+              {
+                "path": "lines.0.boxCount",
+                "value": 2,
+                "evidence": "2 קרטונים"
+              },
+              {
+                "path": "lines.0.itemsPerBox",
+                "value": 10,
+                "evidence": "10 יחידות בארגז"
+              },
+              {
+                "path": "lines.0.unitCost",
+                "value": 4,
+                "evidence": "4 ליחידה"
+              }
+            ],
+            "target": {
+              "label": "מטעי הגליל",
+              "evidence": "מטעי הגליל"
+            }
+          },
+          {
+            "kind": "purchase.remove",
+            "fields": [],
+            "target": {
+              "label": "יבוא מקורפו",
+              "evidence": "יבוא מקורפו"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "message": "הפעל רכישה של \"מטעי הגליל\". רשום תשלום לספק \"יבוא מקורפו\" של 20 שקלים במזומן בתאריך 2026-11-21",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "purchase.activate",
+            "fields": [],
+            "target": {
+              "label": "מטעי הגליל",
+              "evidence": "מטעי הגליל"
+            }
+          },
+          {
+            "kind": "payment.supplier",
+            "fields": [
+              {
+                "path": "supplier",
+                "value": "יבוא מקורפו",
+                "evidence": "יבוא מקורפו"
+              },
+              {
+                "path": "amount",
+                "value": 20,
+                "evidence": "20 שקלים"
+              },
+              {
+                "path": "method",
+                "value": "cash",
+                "evidence": "במזומן"
+              },
+              {
+                "path": "paidAt",
+                "value": "2026-11-21",
+                "evidence": "2026-11-21"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "message": "רשום תשלום מלקוח בשם \"לקוח דמה\" של 50 שקלים בשיק בתאריך 2026-11-21. סמן שיק של \"לקוח שיק\" כנפרע",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "payment.customer",
+            "fields": [
+              {
+                "path": "customer",
+                "value": "לקוח דמה",
+                "evidence": "לקוח דמה"
+              },
+              {
+                "path": "amount",
+                "value": 50,
+                "evidence": "50 שקלים"
+              },
+              {
+                "path": "method",
+                "value": "check",
+                "evidence": "בשיק"
+              },
+              {
+                "path": "paidAt",
+                "value": "2026-11-21",
+                "evidence": "2026-11-21"
+              }
+            ]
+          },
+          {
+            "kind": "check.redeem",
+            "fields": [],
+            "target": {
+              "label": "לקוח שיק",
+              "evidence": "לקוח שיק"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "message": "סגור עונה עם כל המלאי",
+      "envelope": {
+        "outcome": "propose",
+        "candidates": [
+          {
+            "kind": "season.close",
+            "fields": []
+          }
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "message": "צור מכירה במקום ללקוח בשם \"לקוח דמה\" עבור מוצר בשם \"לולב\", 1 קרטון, שלח הודעת וואטסאפ ללקוח",
+      "envelope": {
+        "outcome": "clarify",
+        "reason": "unsupported",
+        "reasonCode": "unsupported_clause"
+      }
+    },
+    {
+      "id": 18,
+      "message": "הוסף לקוח בשם \"לקוח חדש\" ושלח אליו אימייל",
+      "envelope": {
+        "outcome": "clarify",
+        "reason": "unsupported",
+        "reasonCode": "unsupported_clause"
+      }
+    }
+  ]
+}

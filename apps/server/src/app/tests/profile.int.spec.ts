@@ -66,8 +66,8 @@ const url = process.env['DATABASE_URL'];
   });
   it('remote failure never writes local profile; revoked remote token cannot update directly',async()=>{
     if(mode!=='remote')return;
-    const token=otherCookie.slice(4);expect((await fetch(secBase+'/api/auth/logout',{method:'POST',headers:{'content-type':'application/json','x-session-token':token},body:'{}'})).status).toBe(204);
-    expect((await fetch(secBase+'/api/auth/profile',{method:'POST',headers:{'content-type':'application/json','x-session-token':token},body:JSON.stringify({name:'Forbidden'})})).status).toBe(401);
+    const token=otherCookie.slice(4);expect((await fetch(secBase+'/api/auth/logout',{method:'POST',headers:{'content-type':'application/json','x-session-token':token,'x-internal-key':'profile-test-internal-key'},body:'{}'})).status).toBe(204);
+    expect((await fetch(secBase+'/api/auth/profile',{method:'POST',headers:{'content-type':'application/json','x-session-token':token,'x-internal-key':'profile-test-internal-key'},body:JSON.stringify({name:'Forbidden'})})).status).toBe(401);
     process.env['SECURITY_API_URL']='http://127.0.0.1:1';try{expect((await post('/auth/profile',{name:'Do not fallback'})).status).toBe(503);expect((await ds.query('SELECT name FROM app_user WHERE id=31'))[0].name).toBeNull();}finally{process.env['SECURITY_API_URL']=secBase;}
   });
 });

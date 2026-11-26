@@ -1,3 +1,4 @@
+import { AssistantLowStockDal } from '../Assistant/Dal/AssistantLowStock.dal';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Client } from 'pg';
@@ -25,7 +26,7 @@ d('מלאי לכלי העוזר: בעלות מול PostgreSQL', () => {
     await c.end();
     const mod = await Test.createTestingModule({
       imports: [TypeOrmModule.forRoot(buildDataSourceOptions({ ...process.env, DB_SCHEMA: schema })), TypeOrmModule.forFeature(ALL_ENTITIES)],
-      providers: [InventoryService, InventoryDal],
+      providers: [InventoryService, AssistantLowStockDal, InventoryDal],
     }).compile();
     ds = mod.get(DataSource);
     service = mod.get(InventoryService);

@@ -72,6 +72,16 @@ export class PurchaseDal {
     @InjectRepository(ProductEntity) private readonly products: Repository<ProductEntity>,
   ) {}
 
+  /** Bind every read and write to the caller's transaction, without nested commits. */
+  static inTransaction(m: EntityManager): PurchaseDal {
+    if (!m.queryRunner?.isTransactionActive) throw new Error('active_transaction_required');
+    const dal = new PurchaseDal(m.connection, m.getRepository(PurchaseEntity), m.getRepository(PurchaseLineEntity), m.getRepository(ProductEntity));
+    dal.transactionManager = m;
+    return dal;
+  }
+
+  private transactionManager?: EntityManager;
+
   findBySeason(seasonId: number) {
     return this.purchases.find({
       where: { seasonId, userId: currentUserId() },
@@ -101,6 +111,7 @@ export class PurchaseDal {
   }
 
   transaction<T>(work: (tx: PurchaseTx) => Promise<T>): Promise<T> {
+    if (this.transactionManager) return work(new PurchaseTx(this.transactionManager));
     return this.ds.transaction((m) => work(new PurchaseTx(m)));
   }
 }

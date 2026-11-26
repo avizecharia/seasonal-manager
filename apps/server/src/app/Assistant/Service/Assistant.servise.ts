@@ -17,12 +17,12 @@ const isUniqueViolation = (e: unknown) => (e as { code?: string; driverError?: {
 export class AssistantService {
   constructor(private readonly dal: AssistantDal, @Inject(ASSISTANT_ENGINE) private readonly engine: AssistantEngine) {}
 
-  status(): AssistantStatus {
-    return { enabled: this.engine.isEnabled({ userId: currentUserId() }) };
+  async status(): Promise<AssistantStatus> {
+    const ctx={userId:currentUserId()};return { enabled: this.engine.available?await this.engine.available(ctx):this.engine.isEnabled(ctx) };
   }
 
   async listConversations(): Promise<AssistantConversation[]> {
-    return (await this.dal.listConversations()).map(toConversation);
+    const rows=await this.dal.listConversations();const actions=new Set(await this.dal.actionConversationIds(rows.map(r=>r.id)));return rows.map(r=>({...toConversation(r),...(actions.has(r.id)?{actionMode:true}:{})}));
   }
 
   async createConversation({ title }: CreateConversationInput): Promise<AssistantConversation> {
@@ -46,13 +46,14 @@ export class AssistantService {
    * One turn = the user's message plus the assistant's reply. Nothing is stored unless the engine answered,
    * so a failed send leaves no half conversation and the client can retry with the same clientMessageId.
    */
-  async send(conversationId: number, { clientMessageId, content, currentSeasonId }: SendAssistantMessageInput): Promise<AssistantTurn> {
+  async sendLocal(conversationId:number,body:SendAssistantMessageInput){return this.send(conversationId,body,true);}
+  async send(conversationId: number, { clientMessageId, content, currentSeasonId }: SendAssistantMessageInput, localOnly=false): Promise<AssistantTurn> {
     const userId = currentUserId();
     const conversation = await this.ownGenericConversation(conversationId);
     if (!this.engine.isEnabled({ userId })) {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
     }
-    const ctx = { userId, conversationCreatedAt: conversation.createdAt, currentSeasonId };
+    const ctx = { userId, conversationId, conversationCreatedAt: conversation.createdAt, currentSeasonId };
     if (!this.engine.isEnabled(ctx)) {
       throw new ServiceUnavailableException({ code: ASSISTANT_DISABLED_CODE, message: 'העוזר עדיין לא מחובר' });
     }
@@ -76,7 +77,8 @@ export class AssistantService {
       let answer: string;
       let providerText: string | undefined;
       try {
-        const out = await this.engine.reply([...history, { role: 'user', content: text }], ctx);
+        if(localOnly&&!this.engine.replyLocal)throw new AssistantRefusal('assistant_disabled','קריאת הנתונים המקומית אינה פעילה');
+        const out = localOnly?await this.engine.replyLocal!([...history,{role:'user',content:text}],ctx):await this.engine.reply([...history, { role: 'user', content: text }], ctx);
         answer = (typeof out === 'string' ? out : out.text).trim();
         providerText = typeof out === 'string' ? undefined : out.providerText;
         if (!answer) throw new Error('empty answer');

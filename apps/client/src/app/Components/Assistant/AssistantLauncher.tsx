@@ -1,3 +1,5 @@
+import { ActionChat } from './ActionChat';
+import { createConversation as createActionConversation } from '../../Services/Assistant/Assistant.dal';
 import { DurableCustomerProposal } from './DurableCustomerProposal';
 import { DurableSupplierProposal } from './DurableSupplierProposal';
 import { DurablePurchaseProposal } from './DurablePurchaseProposal';
@@ -44,6 +46,9 @@ export function AssistantLauncher({
   currentSeasonId?: number;
   localReviewAdapter?: (id: number) => RecoverableReviewAdapter;
 }) {
+  const [actionEnabled,setActionEnabled]=useState(false);
+  const [actionConversation,setActionConversation]=useState<number|null>(null);
+
   const [saveCapability, setSaveCapability] = useState(false);
   const [saveEnabled, setSaveEnabled] = useState(false);
   const [savedEditor, setSavedEditor] = useState<{
@@ -85,11 +90,12 @@ export function AssistantLauncher({
   const [purchaseId, setPurchaseId] = useState<number | null>(null);
   const [laneCreating, setLaneCreating] = useState(false);
   const laneLock = useRef(false);
-  const laneOpen = supplierId !== null || purchaseId !== null;
+  const laneOpen = supplierId !== null || purchaseId !== null || actionConversation !== null;
   const [proposalError, setProposalError] = useState("");
   const creating = useRef(false);
   const [creatingProposal, setCreatingProposal] = useState(false);
   const [open, setOpen] = useState(false);
+  useEffect(()=>{if(!open)return;let live=true;void fetch('/api/assistant/actions/status').then(r=>r.ok?r.json():null).then(v=>{if(live)setActionEnabled(v?.enabled===true);}).catch(()=>undefined);return()=>{live=false;};},[open]);
   const chat = useAssistant(open, currentSeasonId);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -203,6 +209,7 @@ export function AssistantLauncher({
                   setCustomerId(null);
                   setSupplierId(null);
                   setPurchaseId(null);
+                  setActionConversation(null);
                   void chat.reloadList();
                 }}
               >
@@ -261,7 +268,7 @@ export function AssistantLauncher({
           ) : (
             <>
               {proposalError && <p role="alert">{proposalError}</p>}
-              {customerId !== null ? (
+              {actionConversation !== null ? <ActionChat conversation={actionConversation} currentSeasonId={currentSeasonId}/> : customerId !== null ? (
                 <div className="assistant-body"><DurableCustomerProposal key={customerId} id={customerId} enabled={customerEnabled} mode={customerMode} transport={customerTransport}/></div>
               ) : supplierId !== null ? (
                 <div className="assistant-body"><DurableSupplierProposal key={supplierId} id={supplierId} /></div>
@@ -281,6 +288,7 @@ export function AssistantLauncher({
                 </div>
               ) : chat.view === "list" ? (
                 <div className="assistant-body">
+                  {actionEnabled && <button type="button" onClick={()=>void createActionConversation().then(c=>setActionConversation(c.id)).catch(()=>setProposalError('לא הצלחנו לפתוח שיחה'))}>פעולות בשיחה ואישור שינויים</button>}
                   {customerEnabled && <button type="button" disabled={customerCreating} onClick={()=>void startCustomer()}>{customerCreating?'פותח הצעת לקוח...':'הצעת לקוח מדומה'}</button>}
                   <button type="button" disabled={laneCreating} onClick={()=>void startLane('supplier')}>{laneCreating?'פותח הצעה...':'הצעת ספק בשיחה'}</button>
                   <button type="button" disabled={laneCreating} onClick={()=>void startLane('purchase')}>{laneCreating?'פותח הצעה...':'הצעת רכישה בשיחה'}</button>
@@ -327,7 +335,7 @@ export function AssistantLauncher({
                             else if (c.kind === 'customer_proposal') setCustomerId(c.id);
                             else if (c.kind === 'supplier_proposal') setSupplierId(c.id);
                             else if (c.kind === 'purchase_proposal') setPurchaseId(c.id);
-                            else if (c.kind === 'assistant') void chat.openConversation(c.id);
+                            else if (c.kind === 'assistant') {if(c.actionMode===true)setActionConversation(c.id);else void chat.openConversation(c.id);}
                             else setProposalError('סוג השיחה אינו נתמך. לא נפתח מסלול שליחה.');
                           }}
                         >

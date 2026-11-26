@@ -95,6 +95,16 @@ export class SaleDal {
     @InjectRepository(SaleEntity) private readonly sales: Repository<SaleEntity>,
   ) {}
 
+  /** Bind every read and write to the caller's transaction, without nested commits. */
+  static inTransaction(m: EntityManager): SaleDal {
+    if (!m.queryRunner?.isTransactionActive) throw new Error('active_transaction_required');
+    const dal = new SaleDal(m.connection, m.getRepository(SaleEntity));
+    dal.transactionManager = m;
+    return dal;
+  }
+
+  private transactionManager?: EntityManager;
+
   async editRows(id: number) {
     const sale = await this.findById(id);
     return sale ? this.sales.find({ where: { userId: currentUserId(), transactionId: sale.transactionId }, relations: { box: { product: true, goodsReceipt: { supplier: true } } }, order: { id: 'ASC' } }) : [];
@@ -118,7 +128,7 @@ export class SaleDal {
   }
 
   async cancelledRows(seasonId: number) {
-    const records = await this.ds.getRepository(CancelledOrderEntity).find({
+    const records = await this.sales.manager.getRepository(CancelledOrderEntity).find({
       where: { seasonId, userId: currentUserId() }, order: { cancelledAt: 'DESC', id: 'DESC' },
     });
     return records.flatMap((record) => record.rows);
@@ -133,6 +143,7 @@ export class SaleDal {
   }
 
   transaction<T>(work: (tx: SaleTx) => Promise<T>): Promise<T> {
+    if (this.transactionManager) return work(new SaleTx(this.transactionManager));
     return this.ds.transaction((m) => work(new SaleTx(m)));
   }
   }
