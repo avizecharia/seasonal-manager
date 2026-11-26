@@ -250,3 +250,15 @@ it('comma packing or price alone cannot become the missing carton quantity',asyn
   it.each(['31/02/2027','29/02/2027','31/04/2027'])('does not normalize invalid correction date %s',async(date)=>{const previous:any={kind:'payment.customer',input:{seasonId:5,customerId:2,method:'cash',amount:50,paidAt:D}};const out=await run('תשנה לצק לתאריך '+date,5,[previous]);expect(out.status).toBe('clarification');expect(out.actions).toEqual([previous]);});
   it('uses the Jerusalem year when an explicit day/month omits its year',async()=>{const clock=jest.spyOn(Date,'now').mockReturnValue(Date.parse('2026-12-31T22:30:00Z'));try{const previous:any={kind:'payment.customer',input:{seasonId:5,customerId:2,method:'cash',amount:50,paidAt:D}};const out=await run('תשנה לצק לתאריך 1/1',5,[previous]);expect(out.actions?.[0].input?.dueDate).toBe(Date.UTC(2027,0,1));}finally{clock.mockRestore();}});
  });
+
+describe('remove summaries stay neutral (the review card decides delete vs archive)', () => {
+  it('customer, supplier and purchase removal never claim archiving', async () => {
+    for (const t of ['מחק את הלקוח דוד לוי', 'מחק את הספק אברהם', 'מחק רכישה מספר 16']) {
+      const r: any = await run(t);
+      const s = JSON.stringify(r);
+      expect(r.actions).toBeDefined();
+      expect(s).not.toMatch(/ארכוב|ארכיון|מחיקת/);
+      expect(s).toMatch(/הסרת/);
+    }
+  });
+});
