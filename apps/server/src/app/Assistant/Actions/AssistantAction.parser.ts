@@ -31,7 +31,7 @@ import type { AssistantAction } from './AssistantAction.contract';
 /** status is optional and additive: 'recognized' (actions proposed), 'clarification' (question asked, no actions; `pending` is the
  * text to pass back as the 6th arg with the user's next message), 'unsupported' (nothing safe to propose), 'cancelled', 'unchanged'. */
 export type ParserStatus = 'recognized' | 'clarification' | 'unsupported' | 'cancelled' | 'unchanged';
-type Out = { actions?: AssistantAction[]; reply: string; status?: ParserStatus; pending?: string };
+type Out = { actions?: AssistantAction[]; reply: string; status?: ParserStatus; pending?: string; refused?: boolean };
 interface Named { id: number; name: string }
 interface Catalog {
   seasonId?: number; seasonName?: string; categoryId?: number;
@@ -150,7 +150,7 @@ class Interpreter {
     for (const clause of clauses) {
       const before = this.out.length;
       const r = this.clause(clause);
-      if (isAsk(r) && this.typeAmbiguous) return { status: 'unsupported', reply: r.ask };
+      if (isAsk(r) && this.typeAmbiguous) return { status: 'unsupported', reply: r.ask, refused: true };
       if (isAsk(r)) return { status: 'clarification', pending: text, reply: clauses.length > 1 ? `לא הצעתי כלום כי חסר פרט בבקשה "${clause}": ${r.ask}` : r.ask };
       if (this.out.length === before) return { status: 'unsupported', reply: clauses.length > 1 ? `לא הצעתי כלום, כי חלק מהבקשה לא נתמך בצ'אט: "${clause}". אפשר לשלוח כל בקשה בנפרד.` : this.unsupported(text) };
     }
@@ -172,8 +172,10 @@ class Interpreter {
     // Archive words inside a quoted or known record name are part of the name, never an intent.
     let nameFree = t.replace(/"[^"]*"|“[^”]*”/g, (m) => ' '.repeat(m.length));
     for (const nm of [...this.c.customers, ...this.c.suppliers, ...this.c.products].map((r) => norm(r.name)).filter((x) => x.length > 1).sort((u, v) => v.length - u.length)) nameFree = nameFree.split(nm).join(' '.repeat(nm.length));
+    // text after "בשם" up to the next field keyword is a name span too
+    if (has(/(?<![\p{L}])[ו]?(?:הוסף|תוסיף|צור|תיצור|פתח|תפתח|רשום|תרשום)(?![\p{L}])/u) && !has(/מחק|תמחק|הסר|תסיר/)) nameFree = nameFree.replace(/בשם\s+\S.*?(?=\s+(?:טלפון|נייד|מייל|אימייל|סוג|מחיר|עלות|אצל|קטגוריה|דרגה|סף|בטלפון|במייל)(?=\s|$)|$)/u, (m) => ' '.repeat(m.length));
     const archiveWord = /(?<![\p{L}])[שוכלבמה]{0,2}(?:ת?ארכב|ארכיון)(?![\p{L}])/u.test(nameFree);
-    const remove = (has(/מחק|תמחק|הסר|תסיר/) || (archiveWord && !create)) && !has(/שחזר|תשחזר|החזר מ|תחזיר מ/);
+    const remove = (has(/מחק|תמחק|הסר|תסיר/) || archiveWord) && !has(/שחזר|תשחזר|החזר מ|תחזיר מ/);
     // The chat has no separate archive action: remove archives only when history exists and otherwise deletes for good, so an archive request never becomes a delete proposal.
     if (remove && archiveWord) { this.typeAmbiguous = true; return { ask: 'אין בצ\'אט פעולת ארכוב נפרדת. מחיקה מעבירה לארכיון רק כשיש היסטוריה, ואחרת מוחקת לצמיתות. אם התכוונת למחוק כתוב "מחק" ואראה מה יקרה בפועל.' }; }
     const restore = has(/שחזר|תשחזר|החזר מהארכיון|תחזיר מהארכיון/);
@@ -578,7 +580,15 @@ export class AssistantActionParser {
       const f = followUp(body, previousActions, catalog);
       if (f) return f;
     }
-    return new Interpreter(catalog).run(pendingText ? `${pendingText.trim()} ${body}` : body);
+    if (pendingText) {
+      // A new, self-contained request must not be glued onto an earlier question's text: a complete proposal, an explicit refusal, or a message that starts with its own action verb is parsed alone. Any other text is the answer to the pending question.
+      const alone = new Interpreter(catalog).run(body);
+      const startsWithVerb = /^(?:הוסף|תוסיף|צור|תיצור|עדכן|תעדכן|מחק|תמחק|הסר|תסיר|שחזר|תשחזר|ארכב|תארכב|העבר|בטל|תבטל)(?![\p{L}])/u.test(norm(body));
+      if (alone.status === 'recognized' || alone.refused || (alone.status === 'clarification' && startsWithVerb)) { const { refused: _r, ...rest } = alone; void _r; return rest; }
+    }
+    const out = new Interpreter(catalog).run(pendingText ? `${pendingText.trim()} ${body}` : body);
+    const { refused: _x, ...rest } = out; void _x;
+    return rest;
   }
 
   async interpretFollowUp(text:string,currentSeasonId:number|undefined,ownerId:number,previousActions:AssistantAction[]):Promise<Out|null>{if(!previousActions.length)return null;return followUp(text,previousActions,await this.load(currentSeasonId,ownerId));}

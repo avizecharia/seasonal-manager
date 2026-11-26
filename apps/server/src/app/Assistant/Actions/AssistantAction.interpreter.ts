@@ -39,7 +39,7 @@ export interface ManagedActionScope {
 }
 export type ModelClarificationDiagnostic={stage:'model_asserted_clarification';reason:'missing'|'ambiguous'|'unsupported';reasonCode:ActionClarificationCode|'not_provided'};
 export interface ManagedActionInput { ownerId: number; conversationId: number; text: string }
-export const GENERAL_ACTION_QUALIFICATION_ID='general_action_business_v5_20261121';
+export const GENERAL_ACTION_QUALIFICATION_ID='general_action_synthetic_v6_20261126';
 export const GENERAL_ACTION_QUALIFICATION_CAP=3;
 const OTHER_GATES = [
   'ASSISTANT_ENGINE_ENABLED', 'ASSISTANT_PROPOSAL_ENABLED', 'ASSISTANT_SAVE_ENABLED',

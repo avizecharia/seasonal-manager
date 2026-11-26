@@ -122,7 +122,7 @@ describe('managed generic candidate transport, mock calls only', () => {
     const interpreter = new ManagedActionCandidateInterpreter(l, config, () => 'mock-key', () => ({ SITE_NAME: 'seasonal-manager-dev' }), fetcher, () => now);
     expect(await interpreter.interpret({ ownerId: 11, conversationId: 8, text })).toEqual(propose);
     expect(fetcher).toHaveBeenCalledTimes(1); expect(l.settle).toHaveBeenCalledTimes(1);
-    expect(l.reserve.mock.calls[0][2]).toEqual({ sinceMs: INTERPRET_EFFORT_SINCE, maxCalls: 2, campaignId:'general_action_business_v5_20261121' });
+    expect(l.reserve.mock.calls[0][2]).toEqual({ sinceMs: INTERPRET_EFFORT_SINCE, maxCalls: 2, campaignId:'general_action_synthetic_v6_20261126' });
     expect(fetcher.mock.calls[0][1]).toMatchObject({ redirect: 'error' });expect(JSON.parse(fetcher.mock.calls[0][1].body).response_format).toEqual(MECHANICAL_FORMAT);
     expect(JSON.parse(fetcher.mock.calls[0][1].body).messages[1].content).toBe(JSON.stringify({ message: text }));
   });
