@@ -22,6 +22,7 @@ describe('ClosingPage', () => {
     expect(await screen.findByText(/נשמר לעונה הבאה/)).toBeTruthy();
     expect(screen.getByText(/התקלקל - הפסד/)).toBeTruthy();
     expect(screen.getByText(/קונסיגנציה - נזרק/)).toBeTruthy();
+    expect(screen.getByText(/סופית ולא ניתן לבטל אותה/)).toBeTruthy();
     const approveButton = screen.getByText('אשר סגירה (0)') as HTMLButtonElement;
     expect(approveButton.disabled).toBe(true);
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
@@ -36,4 +37,3 @@ describe('ClosingPage', () => {
     expect(await screen.findByText('אין מלאי פתוח לסגירה בעונה הזו')).toBeTruthy();
   });
 });
-
