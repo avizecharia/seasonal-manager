@@ -270,7 +270,7 @@ class Interpreter {
     const r = this.target(t, noun, op === 'restore' ? { onlyArchived: true } : {});
     if (isAsk(r)) return r;
     const label = { customer: 'לקוח', supplier: 'ספק', product: 'מוצר' }[r.kind];
-    this.add({ kind: `${r.kind}.${op}` as AssistantAction['kind'], targetId: r.row.id }, `${op === 'remove' ? 'הסרה (ארכוב)' : 'שחזור'} של ${label} "${r.row.name}"`);
+    this.add({ kind: `${r.kind}.${op}` as AssistantAction['kind'], targetId: r.row.id }, `${op === 'remove' ? 'הסרת' : 'שחזור'} ${label} "${r.row.name}"`);
   }
 
   private entityUpdate(t: string, noun: string | undefined): Ask | void {
@@ -471,7 +471,7 @@ class Interpreter {
     }
     if (!cands.length) return { ask: 'לא מצאתי רכישה מתאימה בעונה הזו. ציין מספר רכישה.' };
     if (cands.length > 1) return { ask: `מצאתי כמה רכישות מתאימות (מספרים ${cands.slice(0, 6).map((p) => p.id).join(', ')}). איזו מהן?` };
-    this.add({ kind, targetId: cands[0].id }, `${kind === 'purchase.activate' ? 'הפעלת' : 'מחיקת'} רכישה מספר ${cands[0].id} מ${this.c.suppliers.find((x) => x.id === cands[0].supplierId)?.name ?? 'ספק'}`);
+    this.add({ kind, targetId: cands[0].id }, `${kind === 'purchase.activate' ? 'הפעלת' : 'הסרת'} רכישה מספר ${cands[0].id} מ${this.c.suppliers.find((x) => x.id === cands[0].supplierId)?.name ?? 'ספק'}`);
   }
 
   // ---------- payments / checks / season ----------
