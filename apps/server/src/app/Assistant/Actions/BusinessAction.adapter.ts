@@ -94,7 +94,7 @@ export class BusinessActionAdapter implements AssistantActionAdapter {
       const p = ensureOwned(await m.findOne(PurchaseEntity, { where: { id, userId: ctx.ownerId }, relations: { supplier: true } }), 'הרכישה לא נמצאה');
       if (action.kind === 'purchase.remove') await service.remove(id);
       else await service.activate(id);
-      return result(action.kind === 'purchase.remove' ? 'מחיקת רכישה' : 'הפעלת רכישה', { id, seasonId: p.seasonId, supplier: p.supplier.name, inventoryAndDebtUnchanged: true }, PURCHASE_REFRESH);
+      return result(action.kind === 'purchase.remove' ? 'מחיקת רכישה לצמיתות, לא ניתן לשחזר' : 'הפעלת רכישה', { id, seasonId: p.seasonId, supplier: p.supplier.name, inventoryAndDebtUnchanged: true }, PURCHASE_REFRESH);
     }
 
     if (action.kind === 'payment.customer' || action.kind === 'payment.supplier') {
@@ -124,7 +124,9 @@ export class BusinessActionAdapter implements AssistantActionAdapter {
     const service = ClosingService.inTransaction(m), proposal = await service.proposal(input.seasonId);
     const selected = new Set(input.boxIds);
     const saved = await service.approve(input);
-    return result('סגירת מלאי עונה', { season: proposal.seasonName, nextSeason: proposal.nextSeasonName,
+    const keptCount = proposal.items.filter(item => selected.has(item.boxId) && item.action === 'keep').length;
+    const createsNext = keptCount > 0 && !proposal.nextSeasonExists;
+    return result((createsNext ? `סגירת מלאי עונה, תיווצר עונה חדשה לא פעילה "${proposal.nextSeasonName}"` : 'סגירת מלאי עונה') + '. הפעולה לכל קרטון נקבעת לפי כללי האפליקציה ולא ניתן לבטל', { season: proposal.seasonName, nextSeason: proposal.nextSeasonName, nextSeasonExists: proposal.nextSeasonExists, createsNextSeason: createsNext,
       items: proposal.items.filter(item => selected.has(item.boxId)), ...saved }, ['seasons', ...PURCHASE_REFRESH, 'products']);
   }
 }
