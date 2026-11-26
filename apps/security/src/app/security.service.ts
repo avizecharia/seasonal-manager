@@ -278,7 +278,7 @@ export class SecurityService {
         [bucket],
       )) as { n: number }[];
       if ((counted[0]?.n ?? 1) > INLINE_DRAIN_PER_MINUTE) return;
-      await this.drainResetDeliveries(3, Math.max(1000, windowMs - 1000));
+      await this.drainResetDeliveries(3, Math.max(1000, windowMs - 1000), 'after');
     } catch {
       /* the answer never depends on delivery; the drain endpoint and the scheduler report failures */
     }
@@ -374,7 +374,7 @@ export class SecurityService {
    * Expired requests and old audit rows are purged in bounded batches before the breaker
    * check, so cleanup never depends on provider health.
    */
-  async drainResetDeliveries(maxBatch = 10, budgetMs = 20_000): Promise<{ sent: number; processed: number }> {
+  async drainResetDeliveries(maxBatch = 10, budgetMs = 20_000, retention: 'before' | 'after' = 'before'): Promise<{ sent: number; processed: number }> {
     const mailer = this.mailer;
     const baseUrl = appBaseUrl();
     if (!mailer || !baseUrl) return { sent: 0, processed: 0 };
@@ -382,15 +382,28 @@ export class SecurityService {
     // Retention runs independently of provider status: a prolonged outage must not let expired
     // requests or old audit rows pile up. (If no scheduler ever invokes the drain, the queue
     // caps are the only bound - 999-row offset probe / 3 per email - and nothing is ever sent.)
-    try {
-      await this.purgeExpiredRequests(deadline);
-      await this.purgeOldTokenAudit(deadline);
-    } catch {
-      // The database itself is unreachable or saturated (e.g. pool acquisition timed out):
-      // no claim would succeed either. Every purge step is idempotent, so the next invocation
-      // simply retries the full retention pass.
-      return { sent: 0, processed: 0 };
-    }
+    // The scheduled/internal drain purges first (unchanged). The inline request path purges AFTER
+    // its delivery attempt instead, inside the same deadline: on a cross-region database the
+    // purges cost many round trips that would otherwise come out of the send budget.
+    const runRetention = async (): Promise<boolean> => {
+      try {
+        await this.purgeExpiredRequests(deadline);
+        await this.purgeOldTokenAudit(deadline);
+        return true;
+      } catch {
+        // The database itself is unreachable or saturated (e.g. pool acquisition timed out):
+        // no claim would succeed either. Every purge step is idempotent, so the next invocation
+        // simply retries the full retention pass.
+        return false;
+      }
+    };
+    if (retention === 'before' && !(await runRetention())) return { sent: 0, processed: 0 };
+    const result = await this.deliverClaimed(maxBatch, deadline, mailer, baseUrl);
+    if (retention === 'after') await runRetention();
+    return result;
+  }
+
+  private async deliverClaimed(maxBatch: number, deadline: number, mailer: PasswordResetMailer, baseUrl: string): Promise<{ sent: number; processed: number }> {
     if (await this.mailerBlockedUntil() > Date.now()) return { sent: 0, processed: 0 };
     if (mailer.unavailable()) return { sent: 0, processed: 0 };
     let sent = 0;
@@ -442,15 +455,15 @@ export class SecurityService {
     deadline: number,
   ): Promise<boolean> {
     const { id } = claimed;
+    const t0 = Date.now();
     // Phase 1, one short transaction: per-account serialization (the user row lock also
     // serializes against password change/reset, which update the same row), then every
     // decision, including retiring the exact previous attempt's token before minting its
     // replacement. The provider wait NEVER happens inside this transaction.
     const phase1 = await this.withDeadlockRetry(() =>
       this.txBounded(deadline, async (m) => {
-        // Cheap pre-check only; ownership is proven by the guarded transition AFTER the user lock.
-        const fence = (await m.query(`SELECT "id" FROM "password_reset_request" WHERE "id" = $1 AND "claimId" = $2`, [id, claimId])) as { id: number }[];
-        if (!fence[0]) return null; // reclaimed or cancelled: this worker owns nothing anymore
+        // No separate pre-check round trip: every branch below is fenced on claimId itself, and
+        // ownership is proven by the guarded transition AFTER the user lock.
         if (claimed.sendState === 'accepted') {
           // Crash between provider acceptance and bookkeeping: finish bookkeeping only (tokens
           // before queue). Work from the CURRENT state, not the claim snapshot: retention may
@@ -503,16 +516,20 @@ export class SecurityService {
         }
         const attempts = claimed.attempts + 1;
         const token = newResetToken();
-        const inserted = (await m.query(
-          `INSERT INTO "password_reset" ("userId", "tokenHash", "expiresAt", "deliveryAttempts", "requestId") VALUES ($1, $2, $3, $4, $5) RETURNING "id"`,
-          [user.id, hashToken(token), now + RESET_TOKEN_MINUTES * 60_000, attempts, id],
-        )) as { id: number }[];
         const backoff = RETRY_BACKOFF_MS[Math.min(attempts - 1, RETRY_BACKOFF_MS.length - 1)]!;
-        await m.query(
-          `UPDATE "password_reset_request" SET "activeTokenId" = $1, "sendState" = 'prepared', "attempts" = $2, "nextAttemptAt" = $3 WHERE "id" = $4 AND "claimId" = $5`,
-          [inserted[0]!.id, attempts, now + backoff, id, claimId],
-        );
-        return { email: user.email, token, tokenId: inserted[0]!.id };
+        // Token INSERT and the queue transition in ONE statement (one round trip, same order:
+        // token row first, then the fenced queue UPDATE; the transaction was already holding the
+        // user and queue-row locks).
+        const linked = (await m.query(
+          `WITH ins AS (
+             INSERT INTO "password_reset" ("userId", "tokenHash", "expiresAt", "deliveryAttempts", "requestId") VALUES ($1, $2, $3, $4, $5) RETURNING "id"
+           ), upd AS (
+             UPDATE "password_reset_request" SET "activeTokenId" = (SELECT "id" FROM ins), "sendState" = 'prepared', "attempts" = $4, "nextAttemptAt" = $6 WHERE "id" = $5 AND "claimId" = $7 RETURNING "id"
+           )
+           SELECT "id" FROM ins`,
+          [user.id, hashToken(token), now + RESET_TOKEN_MINUTES * 60_000, attempts, id, now + backoff, claimId],
+        )) as { id: number }[];
+        return { email: user.email, token, tokenId: linked[0]!.id };
       }),
     ).catch((e) => (e instanceof RollbackOwnershipLost ? ('expired' as const) : Promise.reject(e)));
     if (phase1 === 'expired') return false; // no budget, or ownership lost/cancelled
@@ -535,6 +552,8 @@ export class SecurityService {
     // Phase 2: the provider wait, bounded by the remaining drain budget.
     const remaining = deadline - Date.now();
     if (remaining <= SEND_HEADROOM_MS) {
+      // Structured, non-secret (no address, no token): tells an operator why nothing was sent.
+      console.warn(JSON.stringify({ evt: 'reset_send_skipped_budget', remainingMs: remaining, headroomMs: SEND_HEADROOM_MS, elapsedInItemMs: Date.now() - t0, requestId: id }));
       // No budget left to await the provider: release the claim for the next drain unchanged.
       await this.txBounded(deadline, async (m) => {
         await m.query(`UPDATE "password_reset_request" SET "claimedAt" = NULL WHERE "id" = $1 AND "claimId" = $2 AND "sendState" = 'prepared'`, [id, claimId]);
@@ -542,9 +561,12 @@ export class SecurityService {
       return false;
     }
     try {
+      const sendStart = Date.now();
       await mailer.sendPasswordReset(prepared.email, resetUrl.toString(), Math.min(remaining - SEND_HEADROOM_MS / 2, 10_000));
+      console.log(JSON.stringify({ evt: 'reset_send_accepted', remainingBeforeSendMs: remaining, sendMs: Date.now() - sendStart, elapsedInItemMs: Date.now() - t0, requestId: id }));
       await this.recordMailerOk();
     } catch (sendError) {
+      console.warn(JSON.stringify({ evt: 'reset_send_failed', kind: sendError instanceof MailSendError ? sendError.kind : 'other', remainingBeforeSendMs: remaining, elapsedInItemMs: Date.now() - t0, requestId: id }));
       if (sendError instanceof MailSendError && sendError.kind !== 'transient' && sendError.sendIssued) {
         // A send request left this process and the provider answered 401/403/429: documented as
         // an error, but not a proof of non-delivery. Fail closed: the row takes the UNCERTAIN path
@@ -638,35 +660,62 @@ export class SecurityService {
    */
   private async txBounded<T>(deadline: number, work: (m: EntityManager) => Promise<T>): Promise<{ ok: T } | 'expired'> {
     if (deadline - Date.now() <= MIN_PHASE_MS) return 'expired';
+    // BEGIN and the first timeout arming travel in ONE round trip (simple-query protocol, the
+    // value is an integer this process computed, never user input). Later statements re-arm
+    // only when the remaining budget has shrunk past the armed slack (see below), so the
+    // aggregate deadline is never overrun: every arming is at most the true remaining budget.
+    const qr = this.users.manager.connection.createQueryRunner();
+    let began = false;
+    let broken: Error | undefined;
     try {
-      return await this.users.manager.transaction(async (m) => {
-        const bounded = new Proxy(m, {
-          get(target, prop, receiver) {
-            if (prop === 'query') {
-              return async (sql: string, params?: unknown[]) => {
-                const remaining = deadline - Date.now();
-                if (remaining <= MIN_PHASE_MS) throw new DeadlineExceeded();
-                await target.query(`SELECT set_config('statement_timeout', $1, true), set_config('lock_timeout', $1, true)`, [String(remaining)]);
-                return target.query(sql, params);
-              };
-            }
-            // Hard boundary: ONLY raw query() goes through the deadline wrapper. Repository or
-            // query-builder access would issue unarmed statements, so it fails loudly here
-            // instead of silently bypassing the aggregate deadline in some future change.
-            if (typeof prop === 'string' && prop !== 'query' && ['getRepository', 'createQueryBuilder', 'save', 'insert', 'update', 'delete', 'remove', 'softDelete', 'restore', 'upsert', 'find', 'findOne', 'findOneBy', 'count', 'exists', 'increment', 'decrement', 'queryRunner'].includes(prop)) {
-              throw new Error(`txBounded: EntityManager.${prop} bypasses the deadline wrapper; use raw query()`);
-            }
-            const v = Reflect.get(target, prop, receiver);
-            return typeof v === 'function' ? v.bind(target) : v;
-          },
-        });
-        return { ok: await work(bounded as EntityManager) };
+      await qr.connect();
+      const first = Math.floor(deadline - Date.now());
+      if (first <= MIN_PHASE_MS) return 'expired';
+      // Armed value leaves MIN_PHASE_MS of slack when there is room, so a later statement that
+      // reuses it still ends before the deadline; with little budget left it is armed exactly.
+      let armedFor = first > 2 * MIN_PHASE_MS ? first - MIN_PHASE_MS : first;
+      began = true;
+      await qr.query(`BEGIN; SELECT set_config('statement_timeout', '${armedFor}', true), set_config('lock_timeout', '${armedFor}', true)`);
+      const bounded = new Proxy(qr.manager, {
+        get(target, prop, receiver) {
+          if (prop === 'query') {
+            return async (sql: string, params?: unknown[]) => {
+              const remaining = deadline - Date.now();
+              if (remaining <= MIN_PHASE_MS) throw new DeadlineExceeded();
+              // statement_timeout counts from each statement's start, so the armed value is safe
+              // exactly while it does not exceed the remaining budget; otherwise re-arm.
+              if (armedFor > remaining) {
+                const v = Math.floor(remaining > 2 * MIN_PHASE_MS ? remaining - MIN_PHASE_MS : remaining);
+                await target.query(`SELECT set_config('statement_timeout', $1, true), set_config('lock_timeout', $1, true)`, [String(v)]);
+                armedFor = v;
+              }
+              return target.query(sql, params);
+            };
+          }
+          // Hard boundary: ONLY raw query() goes through the deadline wrapper. Repository or
+          // query-builder access would issue unarmed statements, so it fails loudly here
+          // instead of silently bypassing the aggregate deadline in some future change.
+          if (typeof prop === 'string' && prop !== 'query' && ['getRepository', 'createQueryBuilder', 'save', 'insert', 'update', 'delete', 'remove', 'softDelete', 'restore', 'upsert', 'find', 'findOne', 'findOneBy', 'count', 'exists', 'increment', 'decrement', 'queryRunner'].includes(prop)) {
+            throw new Error(`txBounded: EntityManager.${prop} bypasses the deadline wrapper; use raw query()`);
+          }
+          const v = Reflect.get(target, prop, receiver);
+          return typeof v === 'function' ? v.bind(target) : v;
+        },
       });
+      const out = await work(bounded as EntityManager);
+      await qr.query('COMMIT');
+      began = false;
+      return { ok: out };
     } catch (e) {
+      // A failed ROLLBACK leaves the session in an unknown transaction state (possibly with open
+      // locks): the connection is destroyed instead of being returned to the pool.
+      if (began) await qr.query('ROLLBACK').catch((re: unknown) => { broken = re instanceof Error ? re : new Error('rollback failed'); });
       if (e instanceof DeadlineExceeded) return 'expired';
       const code = (e as { code?: string })?.code;
       if (code === '57014' || code === '55P03') return 'expired'; // statement/lock timeout fired mid-phase
       throw e;
+    } finally {
+      await (broken ? (qr as unknown as { releasePostgresConnection: (e: Error) => Promise<void> }).releasePostgresConnection(broken) : qr.release()).catch(() => undefined);
     }
   }
 
