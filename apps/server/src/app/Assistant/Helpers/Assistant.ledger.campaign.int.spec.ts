@@ -17,6 +17,15 @@ const url=process.env.DATABASE_URL;
   expect(r).toMatchObject({ok:false,reason:'minute'});
   expect(await ledger.reserve(4141,T+60_000,cap)).toMatchObject({ok:true});
  });
+ it('the spent v6 round (3 rows, one failed) never blocks v7 by calls; its tokens still count, and old rows cannot be reset',async()=>{
+  const V6='general_action_synthetic_v6_20261126';
+  await ds.query(`INSERT INTO assistant_token_ledger("atMs",reserved,actual,state,campaign_id) VALUES($1,4141,976,'done',$4),($2,4143,1055,'done',$4),($3,4203,NULL,'failed',$4)`,[T-150_000,T-75_000,T-5_000,V6]);
+  expect(await ledger.reserve(4141,T,cap)).toMatchObject({ok:false,reason:'minute'});
+  const ids:number[]=[];
+  for(let i=0;i<3;i++){const r:any=await ledger.reserve([4141,4167,4293][i],T+70_000+i*70_000,cap);expect(r.ok).toBe(true);ids.push(r.id);}
+  expect(await ledger.reserve(4141,T+70_000+3*70_000,cap)).toMatchObject({ok:false,reason:'calls'});
+  const n=await ds.query(`SELECT count(*)::int n FROM assistant_token_ledger WHERE campaign_id=$1`,[V6]);expect(n[0].n).toBe(3);
+ });
  it('day sum counts other campaigns and null-campaign rows',async()=>{
   await ds.query(`INSERT INTO assistant_token_ledger("atMs",reserved,actual,state,campaign_id) VALUES($1,99000,99000,'done',NULL)`,[T-3_600_000]);
   expect(await ledger.reserve(4141,T,cap)).toMatchObject({ok:false,reason:'day'});
