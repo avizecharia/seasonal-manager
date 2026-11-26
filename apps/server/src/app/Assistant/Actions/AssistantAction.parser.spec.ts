@@ -429,4 +429,47 @@ describe('record type is read from the clause, names are masked, ambiguity fails
     const c = await g('הוסף לקוח בשם ארכיון');
     expect(c.actions.map((a: any) => [a.kind, a.input.name])).toEqual([['customer.create', 'ארכיון']]);
   });
+  it('a pending question does not absorb a new independent request, but still takes bare answers', async () => {
+    const d = ds({ SupplierEntity: [{ id: 2, userId: 1, name: 'ספק דמה' }] });
+    const p = new AssistantActionParser(d);
+    const ask: any = await p.interpret('הוסף לקוח', 5, 1, 1);
+    expect(ask.status).toBe('clarification');
+    const pend = ask.pending as string;
+    const g = async (t: string) => (await p.interpret(t, 5, 1, 1, undefined, pend)) as any;
+    expect((await g('דני כהן')).actions.map((a: any) => [a.kind, a.input.name])).toEqual([['customer.create', 'דני כהן']]);
+    expect((await g('בשם דני כהן')).actions.map((a: any) => [a.kind, a.input.name])).toEqual([['customer.create', 'דני כהן']]);
+    expect((await g('לקוח דמה')).actions.map((a: any) => [a.kind, a.input.name])).toEqual([['customer.create', 'לקוח דמה']]);
+    expect((await g('ספק דמה')).actions.map((a: any) => [a.kind, a.input.name])).toEqual([['customer.create', 'ספק דמה']]);
+    expect((await g('צור ספק חדש בשם UIQA ספק Green')).actions.map((a: any) => [a.kind, a.input.name])).toEqual([['supplier.create', 'UIQA ספק Green']]);
+    const refused = await g('העבר את המוצר X לארכיון');
+    expect(refused.actions).toBeUndefined();
+    expect(refused.pending).toBeUndefined();
+    expect(String(refused.reply)).toMatch(/ארכוב/);
+    const again: any = await g('הוסף ספק');
+    expect(again.status).toBe('clarification');
+    expect(again.pending).toContain('הוסף ספק');
+    expect(again.pending).not.toContain('הוסף לקוח');
+    expect((await g('מחק לי')).actions).toBeUndefined();
+  });
+  it('archive requests that contain חדש or a create word are still refused, but a name after בשם may contain an archive word', async () => {
+    const d = ds({ ProductEntity: [{ id: 14, userId: 1, categoryId: 9, supplierId: 10, name: 'UIQA Kiwi' }], CustomerEntity: [{ id: 3, userId: 1, name: 'דנה' }] });
+    const g = async (t: string) => (await new AssistantActionParser(d).interpret(t, 5, 1, 1)) as any;
+    for (const t of ['ארכב את המוצר החדש UIQA Kiwi', 'העבר את הלקוח החדש דנה לארכיון', 'העבר את הלקוח החדש לארכיון', 'הוסף ותארכב את המוצר UIQA Kiwi']) {
+      const r = await g(t);
+      expect(r.actions).toBeUndefined();
+      expect(r.pending).toBeUndefined();
+    }
+    expect((await g('הוסף לקוח בשם ארכיון')).actions.map((a: any) => [a.kind, a.input.name])).toEqual([['customer.create', 'ארכיון']]);
+    expect((await g('צור לקוח חדש בשם ארכיון ישן טלפון 0501234567')).actions.map((a: any) => [a.kind, a.input.name])).toEqual([['customer.create', 'ארכיון ישן']]);
+  });
+  it('the בשם name span only hides an archive word for a create request', async () => {
+    const d = ds({ CustomerEntity: [{ id: 3, userId: 1, name: 'דנה' }] });
+    const g = async (t: string) => (await new AssistantActionParser(d).interpret(t, 5, 1, 1)) as any;
+    for (const t of ['ארכב את הלקוח בשם דנה', 'העבר לארכיון את הלקוח בשם דנה', 'הסר את הלקוח בשם דנה לארכיון', 'ארכב את הלקוח בשם דנה והוסף לקוח בשם דני']) {
+      const r = await g(t);
+      expect(r.actions).toBeUndefined();
+      expect(r.pending).toBeUndefined();
+    }
+    expect((await g('הוסף לקוח בשם ארכיון')).actions.map((a: any) => a.kind)).toEqual(['customer.create']);
+  });
 });
