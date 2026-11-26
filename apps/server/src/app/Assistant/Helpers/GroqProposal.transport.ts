@@ -1,5 +1,5 @@
 import {providerTokenUsage,ProviderTokenUsage} from './GroqProvider.usage';
-import {parseProviderError,providerErrorFields,ProviderErrorDiagnostic} from './GroqProvider.diagnostic';
+import {parseProviderError,providerErrorFields,ProviderErrorDiagnostic,responseShape} from './GroqProvider.diagnostic';
 import {
   ProposalDiagnosticError,
   ProposalFailureCode,
@@ -147,31 +147,33 @@ export class GroqProposalTransport implements ProposalInterpretTransport {
         throw new ProposalTransportError(response.status===401||response.status===403?'provider_auth_failed':'provider_failed',undefined,response.status,diagnostic);
       }
     }finally{clearTimeout(deadline);signal.removeEventListener('abort',onAbort);abort.abort();}
+    // Every unusable-but-HTTP-success exit below carries content-free derived facts (finish enum, lengths, booleans).
+    const bad=(code:ProposalFailureCode,envelope?:unknown,bodyJson=true,contentParses:boolean|null=null)=>{const e=new ProposalTransportError(code);e.shape=responseShape(envelope,bodyJson,contentParses);return e;};
     let envelope: any;
     try {
       envelope = JSON.parse(text);
     } catch {
-      throw new ProposalTransportError("invalid_response");
+      throw bad("invalid_response",undefined,false);
     }
     if (
       !Array.isArray(envelope?.choices) ||
       envelope.choices.length !== 1 ||
       typeof envelope.choices[0]?.message?.content !== "string"
     )
-      throw new ProposalTransportError("invalid_response");
+      throw bad("invalid_response",envelope);
     if (envelope.choices[0].message.tool_calls?.length)
-      throw new ProposalTransportError("response_tool_calls");
+      throw bad("response_tool_calls",envelope);
     if (envelope.choices[0].finish_reason !== "stop")
-      throw new ProposalTransportError("response_incomplete");
+      throw bad("response_incomplete",envelope);
     const usage=providerTokenUsage(envelope);if(usage){try{this.usageSink?.(usage);}catch{/* Accounting observer cannot change decoder/transport behavior. */}}
     let raw: unknown;
     try {
       raw = JSON.parse(envelope.choices[0].message.content);
     } catch {
-      throw new ProposalTransportError("invalid_candidate_json");
+      throw bad("invalid_candidate_json",envelope,true,false);
     }
     const parsed = this.decode(raw);
-    if (!parsed) throw new ProposalTransportError("invalid_candidate");
+    if (!parsed) throw bad("invalid_candidate",envelope,true,true);
     return parsed;
   }
 }
