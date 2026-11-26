@@ -25,10 +25,10 @@ const MAIL_TIMEOUT_MS = 8000;
 export const RESET_SUBJECT = 'איפוס סיסמה - ניהול עסק';
 
 export const resetTextBody = (resetUrl: string): string =>
-  `שלום,\n\nהתקבלה בקשה לאיפוס הסיסמה בחשבונך.\nלאיפוס הסיסמה פתח את הקישור הבא (תקף ל-30 דקות):\n${resetUrl}\n\nאם לא ביקשת איפוס, אפשר להתעלם מהמייל - הסיסמה לא תשתנה.`;
+  `שלום,\nהתקבלה בקשה לאיפוס הסיסמה בחשבונך.\nלאיפוס הסיסמה פתח את הקישור הבא, שתקף ל־30 דקות מרגע יצירתו ולשימוש חד־פעמי:\n${resetUrl}\nאם ביקשת כמה פעמים, השתמש בהודעה האחרונה.\nאם לא ביקשת איפוס, אפשר להתעלם מהמייל. הסיסמה לא תשתנה.`;
 
 export const resetHtmlBody = (resetUrl: string): string =>
-  `<div dir="rtl" lang="he"><p>שלום,</p><p>התקבלה בקשה לאיפוס הסיסמה בחשבונך.</p><p><a href="${resetUrl}">לאיפוס הסיסמה לחץ כאן</a> (הקישור תקף ל-30 דקות).</p><p>אם לא ביקשת איפוס, אפשר להתעלם מהמייל - הסיסמה לא תשתנה.</p></div>`;
+  `<div dir="rtl" lang="he"><p>שלום,<br>התקבלה בקשה לאיפוס הסיסמה בחשבונך.<br>לאיפוס הסיסמה פתח את הקישור הבא, שתקף ל־30 דקות מרגע יצירתו ולשימוש חד־פעמי:<br><a href="${resetUrl}">${resetUrl}</a><br>אם ביקשת כמה פעמים, השתמש בהודעה האחרונה.<br>אם לא ביקשת איפוס, אפשר להתעלם מהמייל. הסיסמה לא תשתנה.</p></div>`;
 
 /** Returns null when mail is not configured; the auth controller then answers a global 503. */
 export function createBrevoMailer(env: NodeJS.ProcessEnv = process.env): PasswordResetMailer | null {

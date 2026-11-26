@@ -56,6 +56,8 @@ by product code, and the test file change is the whole difference.
 - After a failed or uncertain send, the earlier token stays live during backoff until the retry retires it and
   mints a replacement. Never state that a link expired "from send" or "from receipt".
 - If the user requests resets several times, only the most recent message's link should be used.
+- The email wording now says the link is valid 30 minutes from creation, single use, and to use the latest message after
+  repeated requests. The user approved this exact text on 2026-11-26; `reset-email-wording.spec.ts` asserts it.
 
 ## No-send controls (every path that can send)
 
