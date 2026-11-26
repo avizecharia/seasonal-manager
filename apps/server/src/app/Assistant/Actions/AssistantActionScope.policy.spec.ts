@@ -175,6 +175,13 @@ describe('SyntheticActionScopePolicy - conversation scope', () => {
     manager.scope = { ...baseScope(), conversations: [CONV] };
     await assertOk();
   });
+
+  it('denies a fresh or explicitly listed conversation owned by another user', async () => {
+    manager.conv = { ...baseConv(), userId: 1, createdAt: NOW - 1000 };
+    await deny(assertOk, 'conversation');
+    manager.scope = { ...baseScope(), conversations: [CONV] };
+    await deny(assertOk, 'conversation');
+  });
 });
 
 describe('SyntheticActionScopePolicy - afterCommit', () => {

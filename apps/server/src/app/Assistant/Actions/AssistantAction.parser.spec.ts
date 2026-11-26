@@ -1,6 +1,7 @@
 import type { DataSource } from 'typeorm';
 import { approveClosingSchema, createCustomerSchema, createPaymentSchema, createProductSchema, createPurchaseSchema, createSaleSchema, createSupplierPaymentSchema, JOI_OPTIONS } from '@seasonal-manager/shared-types';
 import { AssistantActionParser } from './AssistantAction.parser';
+import { localCatalogCandidate } from './AssistantAction.local-candidate';
 
 const D = Date.UTC(2026, 10, 21);
 function ds(over: Record<string, unknown[]> = {}): DataSource {
@@ -250,3 +251,42 @@ it('comma packing or price alone cannot become the missing carton quantity',asyn
   it.each(['31/02/2027','29/02/2027','31/04/2027'])('does not normalize invalid correction date %s',async(date)=>{const previous:any={kind:'payment.customer',input:{seasonId:5,customerId:2,method:'cash',amount:50,paidAt:D}};const out=await run('תשנה לצק לתאריך '+date,5,[previous]);expect(out.status).toBe('clarification');expect(out.actions).toEqual([previous]);});
   it('uses the Jerusalem year when an explicit day/month omits its year',async()=>{const clock=jest.spyOn(Date,'now').mockReturnValue(Date.parse('2026-12-31T22:30:00Z'));try{const previous:any={kind:'payment.customer',input:{seasonId:5,customerId:2,method:'cash',amount:50,paidAt:D}};const out=await run('תשנה לצק לתאריך 1/1',5,[previous]);expect(out.actions?.[0].input?.dueDate).toBe(Date.UTC(2027,0,1));}finally{clock.mockRestore();}});
  });
+
+describe('remove summaries stay neutral (the review card decides delete vs archive)', () => {
+  it('customer, supplier and purchase removal never claim archiving', async () => {
+    for (const t of ['מחק את הלקוח דוד לוי', 'מחק את הספק אברהם', 'מחק רכישה מספר 16']) {
+      const r: any = await run(t);
+      const s = JSON.stringify(r);
+      expect(r.actions).toBeDefined();
+      expect(s).not.toMatch(/ארכוב|ארכיון|מחיקת/);
+      expect(s).toMatch(/הסרת/);
+    }
+  });
+});
+
+describe('new names keep the user letter case and reach the local candidate evidence check', () => {
+  const reads: any = { listCustomers: async () => [], listSuppliers: async () => [], listProducts: async () => [], listSeasons: async () => [{ id: 5, name: 'ארבעת המינים 2026' }] };
+  const cand = async (t: string) => { const r: any = await run(t); return { r, c: r.actions ? await localCatalogCandidate(r.actions, t, 1, reads) : null }; };
+  it.each([
+    ['הוסף לקוח בשם UIQA לקוח חדש', 'customer.create', 'UIQA לקוח חדש'],
+    ['צור לקוח בשם "UIQA לקוח חדש"', 'customer.create', 'UIQA לקוח חדש'],
+    ['הוסף ספק בשם UIQA ספק חדש', 'supplier.create', 'UIQA ספק חדש'],
+    ['הוסף לקוח בשם Moshe Cohen', 'customer.create', 'Moshe Cohen'],
+    ['הוסף לקוח בשם דוד כהן', 'customer.create', 'דוד כהן'],
+    ['הוסף ספק בשם אברהם לוי', 'supplier.create', 'אברהם לוי'],
+  ])('%s keeps the exact name and passes the evidence check', async (t, kind, name) => {
+    const { r, c } = await cand(t);
+    expect(r.actions?.[0]).toMatchObject({ kind, input: { name } });
+    expect(c).not.toBeNull();
+    expect(c?.[0].fields.find((f) => f.path === 'name')).toMatchObject({ value: name, evidence: name });
+  });
+  it('a supplier create still stops the name at a real field keyword', async () => {
+    const { r } = await cand('הוסף ספק בשם Acme טלפון 0501234567');
+    expect(r.actions?.[0].input).toMatchObject({ name: 'Acme', phone: '0501234567' });
+  });
+  it('business kinds are still refused by the local candidate boundary', async () => {
+    const t = 'מחק רכישה מספר 16';
+    const r: any = await run(t);
+    expect(r.actions ? await localCatalogCandidate(r.actions, t, 1, reads) : null).toBeNull();
+  });
+});

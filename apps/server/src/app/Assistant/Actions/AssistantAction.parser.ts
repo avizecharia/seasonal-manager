@@ -104,8 +104,8 @@ const fmtDate = (ms: number) => { const d = new Date(ms); return `${d.getUTCDate
 const ils = (n: number) => `${n.toLocaleString('he-IL')} ש"ח`;
 
 /** Name text after "בשם" or after the noun, up to the next field keyword. */
-function extractNewName(t: string, noun: RegExp): string | undefined {
-  const stop = /\s+(?:טלפון|נייד|מייל|אימייל|דוא"ל|סוג|מחיר|עלות|ספק|אצל|קטגוריה|דרגה|סף|שמספרו|עם|בטלפון|במייל|בעל|\d)/;
+function extractNewName(t: string, noun: RegExp, nameMayContainSupplierWord = false): string | undefined {
+  const stop = nameMayContainSupplierWord ? /\s+(?:טלפון|נייד|מייל|אימייל|דוא"ל|סוג|מחיר|עלות|אצל|קטגוריה|דרגה|סף|שמספרו|עם|בטלפון|במייל|בעל|\d)/ : /\s+(?:טלפון|נייד|מייל|אימייל|דוא"ל|סוג|מחיר|עלות|ספק|אצל|קטגוריה|דרגה|סף|שמספרו|עם|בטלפון|במייל|בעל|\d)/;
   let rest: string | undefined;
   const q = t.match(/בשם\s+"([^"]{2,100})"/) ?? t.match(/"([^"]{2,100})"/);
   if (q) return q[1].trim();
@@ -131,9 +131,18 @@ class Interpreter {
   private lines: string[] = [];
   private pending: Pending[] = [];
   private refN = 0;
+  private original = '';
   constructor(private readonly c: Catalog) {}
 
+  /** norm() lowercases; a new name must keep the user's own letter case so the exact-evidence check against the original message still matches. */
+  private casedName(name: string): string {
+    const src = this.original.normalize('NFKC').replace(/[\u0591-\u05C7]/g, '').replace(/[״“”"׳‘’`]/g, '"').replace(/\s+/g, ' ');
+    const i = src.toLowerCase().indexOf(name);
+    return i >= 0 && src.slice(i, i + name.length).toLowerCase() === name ? src.slice(i, i + name.length) : name;
+  }
+
   run(text: string): Out {
+    this.original = text;
     const clauses = norm(text).split(/\s*;\s*|\s+(?:ואז|ואחר כך|ובנוסף|וגם)\s+|\s+ו(?=(?:הוסף|תוסיף|צור|תיצור|פתח|תפתח|רשום|תרשום|שלם|עדכן|תעדכן|מחק|תמחק|סגור|תסגור))/).filter(Boolean);
     if (!clauses.length) return { status: 'clarification', reply: 'לא קיבלתי הודעה. מה תרצה שאציע?' };
     for (const clause of clauses) {
@@ -207,7 +216,8 @@ class Interpreter {
   private entityCreate(t: string, noun: string): Ask | void {
     if (noun === 'product') return this.productCreate(t);
     const nameRe = noun === 'customer' ? /לקוח/ : /ספק/;
-    const name = extractNewName(t, nameRe);
+    const rawName = extractNewName(t, nameRe, noun === 'supplier');
+    const name = rawName && this.casedName(rawName);
     if (!name) return { ask: `מה שם ה${noun === 'customer' ? 'לקוח' : 'ספק'} החדש?` };
     if (name.length > 100) return { ask: 'השם ארוך מדי. מה השם המדויק?' };
     const rows = noun === 'customer' ? this.c.customers : this.c.suppliers;
@@ -226,7 +236,8 @@ class Interpreter {
 
   private productCreate(t: string): Ask | void {
     const s = this.needSeason(); if (s) return s;
-    const name = extractNewName(t, /מוצר|סחורה/);
+    const rawName = extractNewName(t, /מוצר|סחורה/);
+    const name = rawName && this.casedName(rawName);
     if (!name) return { ask: 'מה שם המוצר החדש?' };
     if (this.c.products.some((p) => norm(p.name) === norm(name))) return { ask: `כבר קיים מוצר בשם "${name}". לעדכן אותו במקום?` };
     const rest = t.replace(name.toLowerCase(), ' ');
@@ -270,7 +281,7 @@ class Interpreter {
     const r = this.target(t, noun, op === 'restore' ? { onlyArchived: true } : {});
     if (isAsk(r)) return r;
     const label = { customer: 'לקוח', supplier: 'ספק', product: 'מוצר' }[r.kind];
-    this.add({ kind: `${r.kind}.${op}` as AssistantAction['kind'], targetId: r.row.id }, `${op === 'remove' ? 'הסרה (ארכוב)' : 'שחזור'} של ${label} "${r.row.name}"`);
+    this.add({ kind: `${r.kind}.${op}` as AssistantAction['kind'], targetId: r.row.id }, `${op === 'remove' ? 'הסרת' : 'שחזור'} ${label} "${r.row.name}"`);
   }
 
   private entityUpdate(t: string, noun: string | undefined): Ask | void {
@@ -471,7 +482,7 @@ class Interpreter {
     }
     if (!cands.length) return { ask: 'לא מצאתי רכישה מתאימה בעונה הזו. ציין מספר רכישה.' };
     if (cands.length > 1) return { ask: `מצאתי כמה רכישות מתאימות (מספרים ${cands.slice(0, 6).map((p) => p.id).join(', ')}). איזו מהן?` };
-    this.add({ kind, targetId: cands[0].id }, `${kind === 'purchase.activate' ? 'הפעלת' : 'מחיקת'} רכישה מספר ${cands[0].id} מ${this.c.suppliers.find((x) => x.id === cands[0].supplierId)?.name ?? 'ספק'}`);
+    this.add({ kind, targetId: cands[0].id }, `${kind === 'purchase.activate' ? 'הפעלת' : 'הסרת'} רכישה מספר ${cands[0].id} מ${this.c.suppliers.find((x) => x.id === cands[0].supplierId)?.name ?? 'ספק'}`);
   }
 
   // ---------- payments / checks / season ----------
