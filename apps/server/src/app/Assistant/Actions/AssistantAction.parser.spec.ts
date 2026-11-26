@@ -2,6 +2,7 @@ import type { DataSource } from 'typeorm';
 import { approveClosingSchema, createCustomerSchema, createPaymentSchema, createProductSchema, createPurchaseSchema, createSaleSchema, createSupplierPaymentSchema, JOI_OPTIONS } from '@seasonal-manager/shared-types';
 import { AssistantActionParser } from './AssistantAction.parser';
 import { localCatalogCandidate } from './AssistantAction.local-candidate';
+import { mutationVerbPattern } from './AssistantAction.consumption';
 
 const D = Date.UTC(2026, 10, 21);
 function ds(over: Record<string, unknown[]> = {}): DataSource {
@@ -288,5 +289,144 @@ describe('new names keep the user letter case and reach the local candidate evid
     const t = 'מחק רכישה מספר 16';
     const r: any = await run(t);
     expect(r.actions ? await localCatalogCandidate(r.actions, t, 1, reads) : null).toBeNull();
+  });
+});
+
+describe('noun choice uses the first mentioned record type', () => {
+  const sups = [{ id: 10, userId: 1, name: 'UIQA ספק Fresh Farm' }];
+  const reads: any = { listCustomers: async () => [], listSuppliers: async () => [{ id: 10, name: 'UIQA ספק Fresh Farm' }], listProducts: async () => [], listSeasons: async () => [{ id: 5, name: 'ארבעת המינים 2026' }] };
+  const go = async (t: string) => { const r: any = await new AssistantActionParser(ds({ SupplierEntity: sups })).interpret(t, 5, 1, 1); return { r, c: r.actions ? await localCatalogCandidate(r.actions, t, 1, reads) : null }; };
+  it('product create naming a supplier whose name contains the word supplier stays a product create', async () => {
+    const t = 'צור מוצר חדש UIQA Kiwi אצל UIQA ספק Fresh Farm מחיר 20 עלות 8';
+    const { r, c } = await go(t);
+    expect(r.actions.map((a: any) => a.kind)).toEqual(['product.create']);
+    expect(r.actions[0].input).toMatchObject({ name: 'UIQA Kiwi', supplierId: 10, basePrice: 20, purchaseCost: 8 });
+    expect(c).not.toBeNull();
+  });
+  it('supplier create and customer create still win when they are mentioned first', async () => {
+    expect((await go('צור ספק חדש בשם UIQA ספק Green Farm')).r.actions[0].kind).toBe('supplier.create');
+    expect((await go('צור לקוח חדש בשם UIQA ספק לקוח')).r.actions[0].kind).toBe('customer.create');
+  });
+  it('fails closed when the record type is not stated before a name that contains another type word', async () => {
+    const r: any = (await go('הוסף את UIQA ספק Green Farm כלקוח')).r;
+    expect(r.actions).toBeUndefined();
+    expect(String(r.reply ?? r.ask ?? JSON.stringify(r))).toMatch(/לא ברור|סוג/);
+  });
+});
+
+describe('record type is read from the clause, names are masked, ambiguity fails closed', () => {
+  const data = {
+    CustomerEntity: [{ id: 1, userId: 1, name: 'UIQA ספק Fresh Farm' }, { id: 2, userId: 1, name: 'דוד לוי' }],
+    SupplierEntity: [{ id: 10, userId: 1, name: 'מוצרי לקוח בע"מ' }, { id: 11, userId: 1, name: 'אברהם' }],
+  };
+  const go = async (t: string) => (await new AssistantActionParser(ds(data)).interpret(t, 5, 1, 1)) as any;
+  const closed = (r: any) => { expect(r.actions).toBeUndefined(); expect(r.pending).toBeUndefined(); expect(r.status).not.toBe('recognized'); expect(String(r.reply)).toMatch(/לא ברור|סוג/); };
+  it.each([
+    'הוסף את UIQA ספק כלקוח',
+    'הוסף UIQA לקוח VIP כספק',
+    'צור את UIQA לקוח ספק',
+  ])('short lead-in with two type words asks and keeps no pending state: %s', async (t) => closed(await go(t)));
+  it('quoted names and בשם names never choose the type', async () => {
+    expect((await go('צור לקוח "UIQA ספק חדש"')).actions[0].kind).toBe('customer.create');
+    expect((await go('צור לקוח חדש בשם UIQA מוצר ספק')).actions[0].kind).toBe('customer.create');
+    expect((await go('צור ספק חדש בשם UIQA לקוח VIP')).actions[0].kind).toBe('supplier.create');
+  });
+  it('existing records whose names hold another type word are targeted by the stated type', async () => {
+    const u = await go('עדכן את הלקוח UIQA ספק Fresh Farm טלפון 0501234567');
+    expect(u.actions.map((a: any) => [a.kind, a.targetId])).toEqual([['customer.update', 1]]);
+    const r = await go('מחק את הספק מוצרי לקוח בע"מ');
+    expect(r.actions.map((a: any) => [a.kind, a.targetId])).toEqual([['supplier.remove', 10]]);
+  });
+  it('prefixed and plural forms and deliberate two-type phrasings keep working', async () => {
+    expect((await go('הוסף מוצר חדש הדס אצל הספק אברהם מחיר 12')).actions[0].kind).toBe('product.create');
+    expect((await go('הוסף מוצר חדש הדס אצל אברהם מחיר 12')).actions[0].kind).toBe('product.create');
+    expect((await go('הוסף לקוח חדש בשם יוסי ברק ללקוחות')).actions[0].kind).toBe('customer.create');
+  });
+  it('existing cross-type names: update, remove and restore each target the stated type; unknown ones ask for quotes', async () => {
+    const d = ds({
+      CustomerEntity: [{ id: 1, userId: 1, name: 'UIQA ספק Fresh Farm' }, { id: 4, userId: 1, name: 'ארכיב ספק לקוח', archivedAt: 1 }],
+      SupplierEntity: [{ id: 10, userId: 1, name: 'מוצרי לקוח בע"מ' }],
+    });
+    const g = async (t: string) => (await new AssistantActionParser(d).interpret(t, 5, 1, 1)) as any;
+    expect((await g('עדכן את הלקוח UIQA ספק Fresh Farm טלפון 0501234567')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['customer.update', 1]]);
+    expect((await g('מחק את הלקוח UIQA ספק Fresh Farm')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['customer.remove', 1]]);
+    expect((await g('שחזר את הלקוח ארכיב ספק לקוח')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['customer.restore', 4]]);
+    expect((await g('עדכן את הספק מוצרי לקוח בע"מ טלפון 0501234567')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['supplier.update', 10]]);
+    const unknown = await g('מחק את הלקוח UIQA ספק Nobody');
+    closed(unknown);
+    expect((await g('מחק את הלקוח "UIQA ספק Nobody"')).status).not.toBe('recognized');
+  });
+  it('a marker word inside a name does not cut the lead or choose the type', async () => {
+    expect((await go('צור לקוח חדש בשם משה אצל לקוח')).actions[0].kind).toBe('customer.create');
+    expect((await go('צור מוצר חדש הדס אצל הספק אברהם מחיר 12')).actions[0].kind).toBe('product.create');
+  });
+  it('a message naming two types in the lead (known or unknown name) asks, with no actions and no pending', async () => {
+    const d = ds({ CustomerEntity: [{ id: 1, userId: 1, name: 'דוד לוי' }] });
+    for (const t of ['עדכן מחיר מוצר ללקוח דוד לוי', 'עדכן מחיר מוצר ללקוח אחר']) closed(await new AssistantActionParser(d).interpret(t, 5, 1, 1));
+  });
+  it('a name made only of a type word and a placeholder resolves to its own type or asks', async () => {
+    const d = ds({ CustomerEntity: [{ id: 1, userId: 1, name: 'לקוח דמה' }], SupplierEntity: [{ id: 2, userId: 1, name: 'ספק דמה' }] });
+    const g = async (t: string) => (await new AssistantActionParser(d).interpret(t, 5, 1, 1)) as any;
+    expect((await g('מחק את ספק דמה')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['supplier.remove', 2]]);
+    expect((await g('מחק את לקוח דמה')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['customer.remove', 1]]);
+    expect((await g('עדכן ספק דמה טלפון 0501234567')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['supplier.update', 2]]);
+    for (const t of ['מחק את ספק דמה', 'מחק את לקוח דמה', 'עדכן ספק דמה טלפון 0501234567']) expect((await g(t)).pending).toBeUndefined();
+  });
+  it('an ambiguity refusal does not leak into a later clarification, and a later clause cannot partly apply', async () => {
+    const p = new AssistantActionParser(ds());
+    closed(await p.interpret('הוסף את UIQA ספק כלקוח', 5, 1, 1));
+    const miss: any = await p.interpret('הוסף לקוח', 5, 1, 1);
+    expect(miss.status).toBe('clarification');
+    expect(miss.pending).toBeDefined();
+    closed(await new AssistantActionParser(ds()).interpret('צור לקוח חדש בשם דני; הוסף את UIQA ספק כלקוח', 5, 1, 1));
+  });
+  it('archive intent is never turned into a permanent-delete proposal and cancel verbs are not widened', async () => {
+    const d = ds({ ProductEntity: [{ id: 14, userId: 1, categoryId: 9, supplierId: 10, name: 'UIQA ענבים' }, { id: 15, userId: 1, categoryId: 9, supplierId: 10, name: 'UIQA תפוח' }] });
+    for (const t of ['ארכב את המוצר UIQA ענבים', 'ארכב את המוצר UIQA תפוח', 'תארכב את ההזמנה של דנה']) {
+      const r: any = await new AssistantActionParser(d).interpret(t, 5, 1, 1);
+      expect(r.actions).toBeUndefined();
+      expect(r.pending).toBeUndefined();
+    }
+    expect(mutationVerbPattern('order.cancel').test('ארכב את ההזמנה של דנה')).toBe(false);
+    expect(mutationVerbPattern('product.remove').test('ארכב את המוצר')).toBe(false);
+  });
+  it('marker inside a name keeps the exact name; ש prefix on a type word counts', async () => {
+    const r: any = await new AssistantActionParser(ds()).interpret('צור לקוח חדש בשם משה אצל לקוח', 5, 1, 1);
+    expect(r.actions[0].kind).toBe('customer.create');
+    expect(r.actions[0].input.name).toBe('משה');
+    closed(await new AssistantActionParser(ds()).interpret('הוסף את UIQA שלקוח כספק', 5, 1, 1));
+  });
+  it('the local boundary and the clarification pending state stay closed', async () => {
+    const t = 'מחק רכישה מספר 16';
+    const r: any = await go(t);
+    const reads: any = { listCustomers: async () => [], listSuppliers: async () => [], listProducts: async () => [], listSeasons: async () => [] };
+    expect(r.actions ? await localCatalogCandidate(r.actions, t, 1, reads) : null).toBeNull();
+    const amb: any = await go('הוסף את UIQA ספק כלקוח');
+    expect(amb.pending).toBeUndefined();
+    const next: any = await new AssistantActionParser(ds()).interpret('צור לקוח חדש בשם דני כהן', 5, 1, 1);
+    expect(next.actions[0].input.name).toBe('דני כהן');
+  });
+  it('the archive noun is also never a delete proposal; restore from archive and archive-named records still work', async () => {
+    const d = ds({
+      ProductEntity: [{ id: 14, userId: 1, categoryId: 9, supplierId: 10, name: 'UIQA ענבים' }, { id: 16, userId: 1, categoryId: 9, supplierId: 10, name: 'ארכיון ישן', archivedAt: 1 }, { id: 17, userId: 1, categoryId: 9, supplierId: 10, name: 'ארכיון חדש' }],
+    });
+    const g = async (t: string) => (await new AssistantActionParser(d).interpret(t, 5, 1, 1)) as any;
+    for (const t of ['העבר את המוצר UIQA ענבים לארכיון', 'שלח את המוצר UIQA ענבים לארכיון', 'הסר את המוצר UIQA ענבים לארכיון', 'מחק את המוצר UIQA ענבים מהארכיון']) {
+      const r = await g(t);
+      expect(r.actions).toBeUndefined();
+      expect(r.pending).toBeUndefined();
+    }
+    expect((await g('שחזר את המוצר ארכיון ישן מהארכיון')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['product.restore', 16]]);
+    expect((await g('החזר מהארכיון את המוצר ארכיון ישן')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['product.restore', 16]]);
+    expect((await g('מחק את המוצר ארכיון חדש')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['product.remove', 17]]);
+    const u = await g('עדכן את המוצר ארכיון חדש מחיר 20');
+    expect(u.actions.map((a: any) => [a.kind, a.targetId])).toEqual([['product.update', 17]]);
+  });
+  it('תחזיר מהארכיון restores, and a new record named with an archive word is created', async () => {
+    const d = ds({ CustomerEntity: [{ id: 3, userId: 1, name: 'דנה', archivedAt: 1 }] });
+    const g = async (t: string) => (await new AssistantActionParser(d).interpret(t, 5, 1, 1)) as any;
+    expect((await g('תחזיר מהארכיון את הלקוח דנה')).actions.map((a: any) => [a.kind, a.targetId])).toEqual([['customer.restore', 3]]);
+    const c = await g('הוסף לקוח בשם ארכיון');
+    expect(c.actions.map((a: any) => [a.kind, a.input.name])).toEqual([['customer.create', 'ארכיון']]);
   });
 });
