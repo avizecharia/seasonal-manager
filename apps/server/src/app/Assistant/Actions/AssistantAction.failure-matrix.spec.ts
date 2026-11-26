@@ -134,7 +134,7 @@ describe('composed success and refusal exits', () => {
     expect(out.status).toBe('clarification');
     expect(ledger.settle).toHaveBeenCalledWith(1, 3700); expect(ledger.fail).not.toHaveBeenCalled();
     expect(named('assistant_model_result')).toEqual([expect.objectContaining({ outcome: 'propose', kinds: ['order.cancel'], promptTokens: 3400, completionTokens: 300, totalTokens: 3700 })]);
-    expect(named('assistant_resolution_rejection')).toEqual([{ event: 'assistant_resolution_rejection', code: 'resolver_rejected' }]);
+    expect(named('assistant_resolution_rejection')).toEqual([{ event: 'assistant_resolution_rejection', code: 'resolver_rejected', sub: 'resolver_null' }]);
     expect(named('assistant_interpretation_failed')).toHaveLength(0);
   });
   it('model clarification answer: settled, logged as clarify, no failure line', async () => {

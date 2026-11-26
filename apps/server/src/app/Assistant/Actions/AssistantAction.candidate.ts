@@ -1,4 +1,4 @@
-import {consumedActionClause} from './AssistantAction.consumption';
+import {consumedActionClause,consumedActionClauseWhy} from './AssistantAction.consumption';
 import {alignedLineEvidence} from './AssistantAction.line-evidence';
 import {affirmativeActionText} from './AssistantAction.literals';
 import {actionClauses} from './AssistantAction.clauses';
@@ -146,8 +146,21 @@ export function actionModelCandidateDiagnostic(raw:unknown):ActionCandidateDiagn
 export type ActionCandidateResolver = (candidate: Readonly<ActionCandidate>, userText: string) => Promise<AssistantAction[] | null>;
 export interface ActionCandidateResolution { actions?: AssistantAction[]; clarification?: 'missing' | 'ambiguous' | 'unsupported' }
 export type ActionResolutionRejectionCode='invalid_envelope'|'no_action_clause'|'candidate_clause_count'|'clause_binding'|'clause_evidence'|'unconsumed_clause'|'target_evidence'|'field_evidence'|'numeric_evidence'|'string_evidence'|'clause_alignment'|'resolver_rejected'|'action_count';
-export async function resolveActionCandidates(raw: unknown, userText: string, resolve: ActionCandidateResolver, diagnostic?: (code: ActionResolutionRejectionCode) => void): Promise<ActionCandidateResolution> {
-  const reject=(clarification:'missing'|'ambiguous'|'unsupported',code:ActionResolutionRejectionCode):ActionCandidateResolution=>{try{diagnostic?.(code);}catch{/* Diagnostics cannot change safe rejection. */}return {clarification};};
+/** Closed, value-free refinement of a rejection code. `sub` is one of ACTION_REJECTION_SUBS, `path` a field path the parser already
+ * validated (or '$target'); neither can carry user text, a model value or evidence. */
+export const ACTION_REJECTION_SUBS=['target_literal','string_literal','numeric_whole','numeric_digits','numeric_span','clear_evidence','verb_count','residual_token','evidence_not_in_clause','create_phrase_missing','multiple_eligible','clause_owned','not_affirmative','line_misaligned','not_consumed','resolver_null','kind_mismatch'] as const;
+export type ActionRejectionSub=typeof ACTION_REJECTION_SUBS[number];
+export type ActionRejectionDetail={sub:ActionRejectionSub;path?:string};
+export const isClosedActionPath=(p:unknown):p is string=>typeof p==='string'&&(p==='$target'||Object.values(FIELDS).some(a=>a.includes(p))||LINE.test(p));
+export function safeRejectionDetail(d:unknown):ActionRejectionDetail|undefined{
+  if(!d||typeof d!=='object')return undefined;const o=d as Record<string,unknown>;
+  if(typeof o.sub!=='string'||!(ACTION_REJECTION_SUBS as readonly string[]).includes(o.sub))return undefined;
+  return {sub:o.sub as ActionRejectionSub,...(isClosedActionPath(o.path)?{path:o.path}:{})};
+}
+/** Diagnostics can never change the reply: any throw while building a detail degrades to a static fallback. */
+const whyOf=(c:Parameters<typeof consumedActionClauseWhy>[0],part:string):ActionRejectionDetail=>{try{return consumedActionClauseWhy(c,part)??{sub:'not_consumed'};}catch{return {sub:'not_consumed'};}};
+export async function resolveActionCandidates(raw: unknown, userText: string, resolve: ActionCandidateResolver, diagnostic?: (code: ActionResolutionRejectionCode, detail?: ActionRejectionDetail) => void): Promise<ActionCandidateResolution> {
+  const reject=(clarification:'missing'|'ambiguous'|'unsupported',code:ActionResolutionRejectionCode,detail?:ActionRejectionDetail):ActionCandidateResolution=>{try{diagnostic?.(code,detail);}catch{/* Diagnostics cannot change safe rejection. */}return {clarification};};
   const parsed = parseActionCandidates(raw);
   if (!parsed || typeof userText !== 'string' || userText.length > 800) return reject('unsupported','invalid_envelope');
   if (parsed.outcome === 'clarify') return { clarification: parsed.reason };
@@ -164,25 +177,44 @@ export async function resolveActionCandidates(raw: unknown, userText: string, re
     // Exact evidence alone can match a referenced name in another operation.
     // Require this candidate to consume that whole clause before assigning it.
     // Repeated indistinguishable operations still have multiple eligible clauses.
-    const eligible=clauses.map((part,index)=>({part,index})).filter(({part})=>(clauses.length===1||evidence.length>0&&evidence.every(e=>part.includes(e))&&(!c.kind.endsWith('.create')||new RegExp(`(?:הוסף|תוסיף|צור|תיצור|קניתי|create|add).{0,18}(?:${entity})|קניתי`,'iu').test(part)))&&consumedActionClause(c,part));
-    if(eligible.length!==1||owned.has(eligible[0].index))return reject('ambiguous','clause_binding');
-    if(!affirmativeActionText(eligible[0].part,c)||!alignedLineEvidence(c,eligible[0].part)||!consumedActionClause(c,eligible[0].part))return reject('ambiguous','clause_evidence');
+    const evidenceIn=(part:string)=>evidence.length>0&&evidence.every(e=>part.includes(e));
+    const createIn=(part:string)=>!c.kind.endsWith('.create')||new RegExp(`(?:הוסף|תוסיף|צור|תיצור|קניתי|create|add).{0,18}(?:${entity})|קניתי`,'iu').test(part);
+    const eligible=clauses.map((part,index)=>({part,index})).filter(({part})=>(clauses.length===1||evidenceIn(part)&&createIn(part))&&consumedActionClause(c,part));
+    if(eligible.length!==1||owned.has(eligible[0].index)){
+      // Why: every false exit of the binder maps to one closed sub-code (never a value).
+      let detail:ActionRejectionDetail={sub:'not_consumed'};
+      try{
+      if(eligible.length>1)detail={sub:'multiple_eligible'};
+      else if(eligible.length===1)detail={sub:'clause_owned'};
+      else{
+        const cands=clauses.filter(part=>clauses.length===1||evidenceIn(part)&&createIn(part));
+        if(!cands.length)detail={sub:clauses.some(evidenceIn)?'create_phrase_missing':'evidence_not_in_clause'};
+        else detail=whyOf(c,cands[0]);
+      }
+      }catch{detail={sub:'not_consumed'};}
+      return reject('ambiguous','clause_binding',detail);
+    }
+    if(!affirmativeActionText(eligible[0].part,c))return reject('ambiguous','clause_evidence',{sub:'not_affirmative'});
+    if(!alignedLineEvidence(c,eligible[0].part))return reject('ambiguous','clause_evidence',{sub:'line_misaligned'});
+    if(!consumedActionClause(c,eligible[0].part))return reject('ambiguous','clause_evidence',whyOf(c,eligible[0].part));
     owned.add(eligible[0].index);clauseFor.set(c,eligible[0].part);
   }
   if(owned.size!==clauses.length)return reject('unsupported','unconsumed_clause');
   const actions: AssistantAction[] = [];
   for (const candidate of parsed.candidates) {
-    if (candidate.target && (!userText.includes(candidate.target.evidence) || !candidate.target.evidence.includes(candidate.target.label))) return reject('ambiguous','target_evidence');
+    if (candidate.target && (!userText.includes(candidate.target.evidence) || !candidate.target.evidence.includes(candidate.target.label))) return reject('ambiguous','target_evidence',{sub:'target_literal',path:'$target'});
     for (const field of candidate.fields) {
-      if (!userText.includes(field.evidence)) return reject('ambiguous','field_evidence');
-      if (typeof field.value === 'number' && !wholeNumericEvidence(field.value,field.evidence,userText)) return reject('ambiguous','numeric_evidence');
+      if (!userText.includes(field.evidence)) return reject('ambiguous','field_evidence',{sub:'evidence_not_in_clause',path:field.path});
+      if (typeof field.value === 'number' && !wholeNumericEvidence(field.value,field.evidence,userText)) return reject('ambiguous','numeric_evidence',{sub:'numeric_whole',path:field.path});
       // An invented free-text value cannot acquire authority from model output.
       // Enums, dates, booleans and numbers need the resolver's domain-aware check.
-      if (typeof field.value === 'string' && !['type', 'status', 'method','mode'].includes(field.path) && !field.evidence.includes(field.value)) return reject('ambiguous','string_evidence');
+      if (typeof field.value === 'string' && !['type', 'status', 'method','mode'].includes(field.path) && !field.evidence.includes(field.value)) return reject('ambiguous','string_evidence',{sub:'string_literal',path:field.path});
     }
-    const source=clauseFor.get(candidate)??userText;if(!affirmativeActionText(source,candidate)||!alignedLineEvidence(candidate,source))return reject('ambiguous','clause_alignment');
+    const source=clauseFor.get(candidate)??userText;if(!affirmativeActionText(source,candidate))return reject('ambiguous','clause_alignment',{sub:'not_affirmative'});if(!alignedLineEvidence(candidate,source))return reject('ambiguous','clause_alignment',{sub:'line_misaligned'});
     const resolved = await resolve(candidate, source);
-    if (!resolved?.length || resolved.some(a => a.kind !== candidate.kind)||!consumedActionClause(candidate,source)) return reject('ambiguous','resolver_rejected');
+    if (!resolved?.length) return reject('ambiguous','resolver_rejected',{sub:'resolver_null'});
+    if (resolved.some(a => a.kind !== candidate.kind)) return reject('ambiguous','resolver_rejected',{sub:'kind_mismatch'});
+    if (!consumedActionClause(candidate,source)) return reject('ambiguous','resolver_rejected',whyOf(candidate,source));
     actions.push(...resolved);
     if (actions.length > 12) return reject('unsupported','action_count');
   }

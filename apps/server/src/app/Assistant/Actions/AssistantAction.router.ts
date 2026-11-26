@@ -1,7 +1,7 @@
 import {malformedActionReply} from './AssistantAction.malformed-reply';
 import {wholeLocalPayment} from './AssistantAction.local-payment';
 import {localCatalogCandidate} from './AssistantAction.local-candidate';
-import {resolveActionCandidates} from './AssistantAction.candidate';
+import {resolveActionCandidates,safeRejectionDetail} from './AssistantAction.candidate';
 import type {ServerActionCandidateResolver} from './AssistantAction.interpreter';
 import type {ActionResolverReads} from './AssistantAction.resolver';
 import {Logger} from '@nestjs/common';
@@ -33,7 +33,7 @@ export class AssistantActionRouter {
                 return catalog.resolve(candidate, text, context);
             return business.resolve(candidate, text, context);
         };
-        this.bridge = new ManagedActionChatBridge(managed,this.resolve,this.reads,code=>{try{Logger.warn({event:'assistant_resolution_rejection',code:safeLogCode(code)},'AssistantActions');}catch{/* never let logging alter the flow */}});
+        this.bridge = new ManagedActionChatBridge(managed,this.resolve,this.reads,(code,detail)=>{try{const d=safeRejectionDetail(detail);Logger.warn({event:'assistant_resolution_rejection',code:safeLogCode(code),...(d?{sub:d.sub,...(d.path?{path:d.path}:{})}:{})},'AssistantActions');}catch{/* never let logging alter the flow */}});
     }
     async interpret(text: string, season: number | undefined, owner: number, conversation: number, previous: AssistantAction[] = [], pending?: string) {
         // A short correction can be resolved against the server's pending proposal
