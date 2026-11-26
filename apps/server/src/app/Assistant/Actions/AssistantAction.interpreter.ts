@@ -9,7 +9,7 @@ import {serializeGroqProposalRequest} from '../Helpers/GroqProposal.transport';
 import {FINAL18_CAMPAIGN,FINAL18_MAX_CALLS,FINAL18_WINDOW_MS,FINAL18_ROSTER,Final18Reservation,payloadSha256} from '../Helpers/Assistant.final18-v11-qa';
 import type {CallCap} from '../Helpers/Assistant.ledger';
 import type {ProviderTokenUsage} from '../Helpers/GroqProvider.usage';
-import {safeLogCode,safeLogKind,safeLogCount} from '../Helpers/GroqProvider.diagnostic';
+import {safeLogCode,safeLogKind,safeLogCount,safeDecoderDiagnostic} from '../Helpers/GroqProvider.diagnostic';
 import {DAY_MS} from '../Helpers/Assistant.ledger';
 import type { TokenLedger } from '../Helpers/Assistant.ledger';
 import { MAX_COMPLETION_TOKENS, PROMPT_TOKEN_CAP, QA_MAX_WINDOW_MS, promptTokenBound } from '../Helpers/GroqAssistant.engine';
@@ -127,7 +127,7 @@ export class ManagedActionCandidateInterpreter {
     try {
       await this.validateLiveGrant(input);
       if (!allowed()) throw new ProposalDiagnosticError('interpretation_disabled');
-      const transport = new GroqProposalTransport(this.key, this.doFetch, allowed,raw=>{const parsed=legacyDiagnostic?parseStrictActionModelCandidates(raw):parseMechanicalActionModelCandidates(raw);if(!parsed){const diagnostic=legacyDiagnostic?strictActionWireDiagnostic(raw):mechanicalActionWireDiagnostic(raw);if(diagnostic){try{this.invalidDiagnostic?.(diagnostic);}catch{ /* diagnostic must not change fail-closed outcome */ }}}return parsed;},true,usage=>{measured=usage;},exactModel);
+      const transport = new GroqProposalTransport(this.key, this.doFetch, allowed,raw=>{const parsed=legacyDiagnostic?parseStrictActionModelCandidates(raw):parseMechanicalActionModelCandidates(raw);if(!parsed){const diagnostic=legacyDiagnostic?strictActionWireDiagnostic(raw):mechanicalActionWireDiagnostic(raw);if(diagnostic){try{const d=safeDecoderDiagnostic(diagnostic);if(d)Logger.warn({event:'assistant_model_invalid',...d},'AssistantActions');}catch{/* logging cannot change the fail-closed outcome */}try{this.invalidDiagnostic?.(diagnostic);}catch{ /* diagnostic must not change fail-closed outcome */ }}}return parsed;},true,usage=>{measured=usage;},exactModel);
       const raw = await Promise.race([
         transport.call(request, abort.signal),
         new Promise<never>((_, reject) => { timer = setTimeout(() => { abort.abort(); reject(new ProposalDiagnosticError('interpretation_timeout')); }, this.timeoutMs); }),
@@ -145,7 +145,9 @@ export class ManagedActionCandidateInterpreter {
       return candidate;
     } catch (error) {
       if(overshot()&&!overshootRecorded)await stopOvershoot();
-      if(overshootRecorded)throw new ProposalDiagnosticError('provider_usage_overshoot');
+      if(overshootRecorded){const o=new ProposalDiagnosticError('provider_usage_overshoot');if(measured)o.usage={promptTokens:safeLogCount(measured.promptTokens),completionTokens:safeLogCount(measured.completionTokens),totalTokens:safeLogCount(measured.totalTokens)};throw o;}
+      // Provider usage seen before the failure rides on the error (guarded numbers only); the ledger still keeps the FULL reservation below.
+      if(error instanceof ProposalDiagnosticError&&measured)error.usage={promptTokens:safeLogCount(measured.promptTokens),completionTokens:safeLogCount(measured.completionTokens),totalTokens:safeLogCount(measured.totalTokens)};
       const limited = error as { code?: string; retryAfterMs?: number };
       if (limited.code === 'provider_rate_limited' && Number.isFinite(limited.retryAfterMs))
         await this.ledger.block(reserved.id, this.now() + Math.min(600000, Math.max(1000, limited.retryAfterMs!)));

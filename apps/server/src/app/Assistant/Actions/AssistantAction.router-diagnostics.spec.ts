@@ -1,30 +1,12 @@
 import { Logger } from '@nestjs/common';
-import { GoodsType, OrderStatus, SaleMode } from '@seasonal-manager/shared-types';
 import { AssistantActionRouter } from './AssistantAction.router';
-import { CustomerEntity, ProductEntity, SaleEntity, SeasonEntity, SupplierEntity, BoxEntity, PurchaseEntity, PaymentEntity } from '../../entities/entities';
 
 // Offline repro of the hosted 22:28-22:31 run: a model-shaped envelope goes through the real
 // router, bridge and business resolver on an in-memory fake. No provider, no database, no network.
-const season = { id: 13, name: 'UIQA קטגוריה 2026', categoryId: 9, userId: 11 };
-const customer = { id: 17, name: 'UIQA לקוח', userId: 11, archivedAt: null };
-const supplier = { id: 10, name: 'UIQA ספק', userId: 11, archivedAt: null };
-const product = { id: 14, name: 'UIQA ענבים', supplierId: 10, categoryId: 9, basePrice: 12, userId: 11 };
-const box = { id: 5, productId: 14, seasonId: 13, userId: 11, itemCount: 10, product, goodsReceipt: { type: GoodsType.Regular } };
-// Real dev dummy data (read-only query 22:40): order 130 = on_spot active, order 132 = pre_order active and ALREADY PICKED UP, both customer 17.
-const spot = { id: 130, customerId: 17, customer, mode: SaleMode.OnSpot, seasonId: 13, userId: 11, transactionId: 't-spot', boxId: 5, box, status: OrderStatus.Active, pickedUp: false };
-const preOrder = { id: 132, customerId: 17, customer, mode: SaleMode.PreOrder, seasonId: 13, userId: 11, transactionId: 't-pre', boxId: 5, box, status: OrderStatus.Active, pickedUp: true };
-// Parity with the real dev dummy rows of owner 11 (read-only query 22:43): all customers, suppliers, products, seasons.
-const realCustomers = [{ id: 13, name: 'לקוח דמה', userId: 11, archivedAt: null }, customer, { id: 24, name: 'UIQA דנה Cohen', userId: 11, archivedAt: null }];
-const realSuppliers = [{ id: 8, name: 'ספק דמה', userId: 11, archivedAt: null }, supplier, { id: 18, name: 'UIQA ספק Fresh Farm', userId: 11, archivedAt: null }];
-const realProducts = [{ id: 9, name: 'ענב דמה', supplierId: 8, categoryId: 8, userId: 11 }, product, { id: 15, name: 'UIQA תפוזים', supplierId: 10, categoryId: 11, userId: 11 }, { id: 24, name: 'UIQA Kiwi', supplierId: 18, categoryId: 10, userId: 11 }];
-const other = { id: 17, name: 'UIQA דמה אחר', userId: 11, archivedAt: null };
-const openPre = { id: 140, customerId: 17, customer: other, mode: SaleMode.PreOrder, seasonId: 13, userId: 11, transactionId: 't-open', boxId: 5, box, status: OrderStatus.Active, pickedUp: false };
+import { season, customer, supplier, product, box, spot, preOrder, realCustomers, realSuppliers, realProducts, pl, pur, realPurchases, pay, realPayments, other, openPre, fakeDs } from './AssistantAction.dummy-fixture';
 function router(envelope: unknown, sales: unknown[] = [spot, preOrder]) {
-  const data = new Map<unknown, unknown[]>([[SeasonEntity, [{ id: 10, name: 'עונת דמה 2026', categoryId: 8, userId: 11 }, season, { id: 14, name: 'UIQA סגירה 2027', categoryId: 11, userId: 11 }, { id: 15, name: 'UIQA סגירה 2028', categoryId: 11, userId: 11 }]], [CustomerEntity, realCustomers], [SupplierEntity, realSuppliers], [ProductEntity, realProducts], [BoxEntity, [box]], [SaleEntity, sales], [PurchaseEntity, []], [PaymentEntity, []]]);
-  const m = { find: jest.fn(async (entity: unknown, opts?: { where?: { mode?: unknown } }) => (data.get(entity) ?? []).filter(r => opts?.where?.mode === undefined || (r as { mode?: unknown }).mode === undefined || (r as { mode?: unknown }).mode === opts.where.mode)), findOne: jest.fn(async () => null), query: jest.fn(async () => []), createQueryBuilder: jest.fn() };
-  const ds = { ...m, manager: m } as never;
   const managed = { prepare: async () => undefined, enabled: () => true, interpret: async () => envelope } as never;
-  return new AssistantActionRouter(ds, managed);
+  return new AssistantActionRouter(fakeDs(sales), managed);
 }
 const f = (path: string, value: string | number | boolean | null, evidence = String(value)) => ({ path, value, evidence });
 let warn: jest.SpyInstance;
@@ -91,6 +73,11 @@ describe('model-lane rejections are observable as static codes only', () => {
     const out = await router(env).interpret(text, 13, 11, 234);
     expect(events().filter(x => String(x.event).includes('rejection'))).toEqual([]);
     expect(out.status).toBe('recognized');
+    // Real draft purchase 27 (same supplier, product, 2 x 10, 60/box) is in the fixture: the create is a NEW action, never merged into or blocked by it.
+    const acts = (out as { actions?: { kind: string; targetId?: number }[] }).actions ?? [];
+    expect(acts).toHaveLength(1);
+    expect(acts[0].kind).toBe('purchase.create');
+    expect(acts[0].targetId).toBeUndefined();
   });
   it('the original purchase text lacks type and items-per-box, so a model envelope built from it is refused', async () => {
     const text = 'קניתי מהספק UIQA ספק 2 קרטונים UIQA ענבים במחיר 60 לקרטון, טיוטה';
