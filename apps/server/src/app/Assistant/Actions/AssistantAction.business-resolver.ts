@@ -1,4 +1,5 @@
 import {ambiguousPaymentCustomerSpan} from './AssistantAction.payment-party-ambiguity';
+import {sourceBoundParty,sourceBindWhy} from './AssistantAction.payment-party-source';
 import {mutationVerbPattern} from './AssistantAction.consumption';
 import {alignedLineEvidence} from './AssistantAction.line-evidence';
 import {literalEnumValue} from './AssistantAction.enum-evidence';
@@ -75,11 +76,14 @@ function evidence(c: Readonly<ActionCandidate>, text: string): boolean {
  * server-selected preflight/previous action box IDs can be reused exactly.
  * Core must revalidate all selections with locks in review/commit. */
 export type BusinessResolutionRejectionCode='preconditions'|'typed_field'|'season_not_unique'|'intent'|'payment_currency'|'payment_party'|'payment_method'|'payment_amount'|'payment_paid_date'|'payment_due_date'|'payment_schema';
+/** Closed value-free sub-reasons for payment_party. Booleans and counts only, never text. */
+export const PAYMENT_PARTY_SUBS=['lookup_none','create_pending','customer_span_ambiguous','value_missing','none_in_text','several_in_text','twin_records','value_not_subspan','evidence_not_subspan','occurrence_missing','direction_opposite','value_not_evidence','glued_letter','same_name_other_role'] as const;
+export type PaymentPartySub=typeof PAYMENT_PARTY_SUBS[number];
 export class BusinessActionCandidateResolver {
   private readonly m: EntityManager;
-  constructor(source: DataSource | EntityManager, private readonly rejectionDiagnostic?: (code:BusinessResolutionRejectionCode)=>void) { this.m = source instanceof DataSource ? source.manager : source; }
+  constructor(source: DataSource | EntityManager, private readonly rejectionDiagnostic?: (code:BusinessResolutionRejectionCode,sub?:PaymentPartySub)=>void) { this.m = source instanceof DataSource ? source.manager : source; }
 
-  private reject(code:BusinessResolutionRejectionCode):null {try{this.rejectionDiagnostic?.(code);}catch{/* Observers cannot change safe rejection. */}return null;}
+  private reject(code:BusinessResolutionRejectionCode,sub?:PaymentPartySub):null {try{this.rejectionDiagnostic?.(code,sub);}catch{/* Observers cannot change safe rejection. */}return null;}
 
   readonly resolve: ServerActionCandidateResolver = async (c, text, ctx) => {
     if (!parseActionCandidates({ outcome: 'propose', candidates: [c] }) || !KINDS.includes(c.kind) || !affirmativeActionText(text,c) || !evidence(c, text)||!alignedLineEvidence(c,text)||!fullExplicitNames(c,text) || !Number.isSafeInteger(ctx.ownerId) || ctx.ownerId < 1) return this.reject('preconditions');
@@ -123,29 +127,45 @@ export class BusinessActionCandidateResolver {
     if (pending.length !== 1 || rows.some(r => norm(r.name) === norm(String(pending[0].input?.['name'])))) return null;
     return { id: { $ref: pending[0].ref! }, name: String(pending[0].input?.['name']) };
   }
+  /** Only after the exact lookup failed, and only when no party is being created in this turn and the existing customer-span ambiguity check passes. */
+  private async sourceParty(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>, supplier: boolean, text: string, why: { sub?: PaymentPartySub }): Promise<{ id: number; name: string } | null> {
+    if ((ctx.resolvedActions ?? []).some(a => a.kind === (supplier ? 'supplier.create' : 'customer.create'))) { why.sub = 'create_pending'; return null; }
+    const rows = supplier ? await this.m.find(SupplierEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } }) : await this.m.find(CustomerEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } });
+    if (c.kind === 'payment.customer' && ambiguousPaymentCustomerSpan(text, rows.map(r => r.name), c)) { why.sub = 'customer_span_ambiguous'; return null; }
+    const f = field(c, supplier ? 'supplier' : 'customer');
+    const v = typeof f?.value === 'string' ? f.value : undefined;
+    const row = sourceBoundParty(text, rows, v, f?.evidence);
+    if (!row) why.sub = sourceBindWhy(text, rows, v, f?.evidence) ?? 'lookup_none';
+    return row ? { id: row.id, name: row.name } : null;
+  }
   private async payment(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>, season: SeasonEntity,text:string): Promise<AssistantAction | null> {
-    const supplier = c.kind === 'payment.supplier', party = await this.party(c, ctx, supplier,undefined,text);
+    const supplier = c.kind === 'payment.supplier';
+    let party = await this.party(c, ctx, supplier,undefined,text), sourceBound=false;
+    const why: { sub?: PaymentPartySub } = {};
+    if (!party) { const alt = await this.sourceParty(c, ctx, supplier, text, why); if (alt) { party = alt; sourceBound = true; } }
     // Refund/credit/return wording is not a plain payment: refuse so the user is asked (supplier returns/credits are a separate open action). Whole tokens only; the only prefix handled is one-to-two Hebrew attached letters on the token itself.
     const visibleText = literalMask(text);
     if (visibleText === null) return this.reject('intent');
     // The resolver receives the payment's own bound clause. The party's own evidence is removed first so a name cannot trigger the refund check.
-    const partyEvidence = field(c, supplier ? 'supplier' : 'customer')?.evidence;
+    // A source-bound party is guarded on its full canonical name as written by the user, not on the model's shortened evidence.
+    const partyEvidence = sourceBound ? party?.name : field(c, supplier ? 'supplier' : 'customer')?.evidence;
     if (paymentRefundToken(partyEvidence ? visibleText.split(partyEvidence).join(' ') : visibleText)) return this.reject('intent');
     if (party) {
       const occ = partyOccurrences(text, literalMask(text) ?? text, partyEvidence);
-      if (!occ.length || occ.some(o => oppositeDirection(o, supplier))) return this.reject('payment_party');
+      if (!occ.length) return this.reject('payment_party', 'occurrence_missing');
+      if (occ.some(o => oppositeDirection(o, supplier))) return this.reject('payment_party', 'direction_opposite');
       // SCRATCH reject-only rules (candidate, not adopted). (1) The model's party value must equal its own evidence: a value that drops letters the evidence keeps is a guess about the name. (2) A bare Hebrew letter glued to the name (no role word, no quote) can be a preposition or part of the name, so the server does not choose: ask. Explicit forms (מלקוח X, לספק X, quoted) still pass.
-      if (partyEvidence !== undefined && norm(String(field(c, supplier ? 'supplier' : 'customer')?.value ?? '')) !== norm(partyEvidence)) return this.reject('payment_party');
-      if (occ.some(o => o.glued)) return this.reject('payment_party');
+      if (!sourceBound && partyEvidence !== undefined && norm(String(field(c, supplier ? 'supplier' : 'customer')?.value ?? '')) !== norm(partyEvidence)) return this.reject('payment_party', 'value_not_evidence');
+      if (occ.some(o => o.glued)) return this.reject('payment_party', 'glued_letter');
       // Same name (existing row or created in this same turn) as both customer and supplier: every occurrence must carry the matching role word.
       const otherRows = supplier ? await this.m.find(CustomerEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } }) : await this.m.find(SupplierEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } });
       const otherCreate = supplier ? 'customer.create' : 'supplier.create';
       const sameName = otherRows.some(r => norm(r.name) === norm(party.name)) || (ctx.resolvedActions ?? []).some(a => a.kind === otherCreate && norm(String(a.input?.['name'])) === norm(party.name));
-      if (sameName && occ.some(o => o.role !== (supplier ? 'supplier' : 'customer'))) return this.reject('payment_party');
+      if (sameName && occ.some(o => o.role !== (supplier ? 'supplier' : 'customer'))) return this.reject('payment_party', 'same_name_other_role');
     }
     const method = literalEnumValue<PaymentMethod>(field(c, 'method'), METHODS,text), amount = numeric(c, 'amount'), paidAt = date(c, 'paidAt');
     if (!paymentAmountCurrencyEvidence(field(c,'amount'),text)) return this.reject('payment_currency');
-    if (!party || !method || amount === undefined || paidAt === undefined) return this.reject(!party?'payment_party':!method?'payment_method':amount===undefined?'payment_amount':'payment_paid_date');
+    if (!party || !method || amount === undefined || paidAt === undefined) return !party ? this.reject('payment_party', why.sub ?? 'lookup_none') : this.reject(!method?'payment_method':amount===undefined?'payment_amount':'payment_paid_date');
     const dueDate = date(c, 'dueDate');
     if (field(c, 'dueDate') && dueDate === undefined) return this.reject('payment_due_date');
     const input = valid(supplier ? createSupplierPaymentSchema : createPaymentSchema, { seasonId: season.id, [supplier ? 'supplierId' : 'customerId']: typeof party.id === 'number' ? party.id : 1, method, amount, paidAt, ...(dueDate === undefined ? {} : { dueDate }) });
