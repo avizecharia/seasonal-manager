@@ -47,7 +47,8 @@ describe('payment binding matrix (current behavior, labelled)', () => {
     expect(await run(T(DD), env({ customer: [f('customer', 'לקוח UIQA לקוח')], paidAt: [f('paidAt', DD)] }))).toEqual(refused('clause_binding'));
   });
   it('OTHER rejection codes differ, so they are excluded as the hosted cause', async () => {
-    expect(await run(T(DD), env({ customer: [f('customer', 'UIQA')], paidAt: [f('paidAt', DD)] }))).toEqual(refused('payment_party', 'resolver_rejected'));
+    // Changed by the payment source-binding stage: a model-shortened value ("UIQA", evidence "UIQA לקוח") with the full unique owned name in the text is now bound by the server (see payment-party-source.spec.ts).
+    expect(await run(T(DD), env({ customer: [f('customer', 'UIQA')], paidAt: [f('paidAt', DD)] }))).toEqual(OK);
     expect(await run(T(DD), env({ method: [f('method', 'מזומן', 'במזומן')], paidAt: [f('paidAt', DD)] }))).toEqual(refused('payment_method', 'resolver_rejected'));
     expect(await run(T(DD), env({ customer: [f('customer', 'UIQA לקוח', '"UIQA לקוח"')], paidAt: [f('paidAt', DD)] }))).toEqual(refused('field_evidence'));
   });
