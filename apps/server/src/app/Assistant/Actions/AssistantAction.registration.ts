@@ -118,7 +118,7 @@ export class RegisteredActionInterpreter extends ManagedActionCandidateInterpret
     const [row]=await m.query('SELECT * FROM assistant_action_model_scope WHERE owner=$1 AND conversation=$2 FOR UPDATE',[i.ownerId,i.conversationId]);
     const now=this.clock(),payload=JSON.stringify({message:i.text});
     if(!row||!row.enabled||!row.free||!row.zdr||now<Number(row.since_ms)||now>=Number(row.until_ms)||Number(row.until_ms)-Number(row.since_ms)>1200000||!Array.isArray(row.payloads)||row.payloads.length>100||!row.payloads.every((p:unknown)=>typeof p==='string'&&p.length<=2000)||!row.payloads.includes(payload))return null;
-    return {enabled:true,site:'seasonal-manager-dev',campaign:'general_action_candidates',freeVerified:true,zdrVerified:true,ownerId:i.ownerId,since:Number(row.since_ms),until:Number(row.until_ms),budgetSince:INTERPRET_EFFORT_SINCE,maxCalls:3,conversations:[i.conversationId],syntheticPayloads:[payload]} as ManagedActionScope;
+    return {enabled:true,site:'seasonal-manager-dev',campaign:'general_action_candidates',freeVerified:true,zdrVerified:true,ownerId:i.ownerId,since:Number(row.since_ms),until:Number(row.until_ms),budgetSince:INTERPRET_EFFORT_SINCE,maxCalls:1,conversations:[i.conversationId],syntheticPayloads:[payload]} as ManagedActionScope;
    });
    if(scope){this.scopes.set(inputKey(i),scope);}
   }catch{this.scopes.delete(inputKey(i));}

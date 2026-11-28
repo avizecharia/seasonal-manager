@@ -19,7 +19,7 @@ const propose = { outcome: 'propose', candidates: [{ kind: 'payment.customer', f
 ] }] };
 const text = 'Record payment from Synthetic Customer of 50 shekels';
 const now = INTERPRET_EFFORT_SINCE + 10000;
-const config = (): ManagedActionScope => ({ enabled: true, site: 'seasonal-manager-dev', campaign: 'general_action_candidates', freeVerified: true, zdrVerified: true, ownerId: 11, since: now - 1000, until: now + 20000, budgetSince: INTERPRET_EFFORT_SINCE, maxCalls: 2, conversations: [8], syntheticPayloads: [JSON.stringify({ message: text })] });
+const config = (): ManagedActionScope => ({ enabled: true, site: 'seasonal-manager-dev', campaign: 'general_action_candidates', freeVerified: true, zdrVerified: true, ownerId: 11, since: now - 1000, until: now + 20000, budgetSince: INTERPRET_EFFORT_SINCE, maxCalls: 1, conversations: [8], syntheticPayloads: [JSON.stringify({ message: text })] });
 const ledger = (): jest.Mocked<TokenLedger> => ({ reserve: jest.fn().mockResolvedValue({ ok: true, id: 1 }), settle: jest.fn().mockResolvedValue(undefined), fail: jest.fn().mockResolvedValue(undefined), block: jest.fn().mockResolvedValue(undefined) });
 const response = (candidate: unknown = propose) => ({ ok: true, status: 200, headers: { get: () => null }, body: new ReadableStream<Uint8Array>({start(c){c.enqueue(Buffer.from(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(strictModelFixture(candidate)) } }] })));c.close();}}), text: async () => JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(strictModelFixture(candidate)) } }] }) });
 
@@ -122,9 +122,15 @@ describe('managed generic candidate transport, mock calls only', () => {
     const interpreter = new ManagedActionCandidateInterpreter(l, config, () => 'mock-key', () => ({ SITE_NAME: 'seasonal-manager-dev' }), fetcher, () => now);
     expect(await interpreter.interpret({ ownerId: 11, conversationId: 8, text })).toEqual(propose);
     expect(fetcher).toHaveBeenCalledTimes(1); expect(l.settle).toHaveBeenCalledTimes(1);
-    expect(l.reserve.mock.calls[0][2]).toEqual({ sinceMs: INTERPRET_EFFORT_SINCE, maxCalls: 2, campaignId:'general_action_synthetic_v7_20261127' });
+    expect(l.reserve.mock.calls[0][2]).toEqual({ sinceMs: INTERPRET_EFFORT_SINCE, maxCalls: 1, campaignId:'general_action_synthetic_v8_20261128' });
     expect(fetcher.mock.calls[0][1]).toMatchObject({ redirect: 'error' });expect(JSON.parse(fetcher.mock.calls[0][1].body).response_format).toEqual(MECHANICAL_FORMAT);
     expect(JSON.parse(fetcher.mock.calls[0][1].body).messages[1].content).toBe(JSON.stringify({ message: text }));
+  });
+  it.each(['calls', 'minute', 'day', 'replay'] as const)('ledger refusal %s means zero network requests and no settle', async reason => {
+    const l = ledger(), fetcher = jest.fn(); l.reserve.mockResolvedValue({ ok: false, reason, retryAfterMs: 1000 } as never);
+    const interpreter = new ManagedActionCandidateInterpreter(l, config, () => 'mock-key', () => ({ SITE_NAME: 'seasonal-manager-dev' }), fetcher, () => now);
+    await expect(interpreter.interpret({ ownerId: 11, conversationId: 8, text })).rejects.toBeDefined();
+    expect(l.reserve).toHaveBeenCalledTimes(1); expect(fetcher).not.toHaveBeenCalled(); expect(l.settle).not.toHaveBeenCalled();
   });
   it.each(['owner', 'conversation', 'payload', 'gate', 'paid', 'expiry', 'budget', 'campaign'])('refuses invalid %s scope before any reserve/network', async mode => {
     const c = config(), l = ledger(), fetcher = jest.fn(); let env = { SITE_NAME: 'seasonal-manager-dev' } as NodeJS.ProcessEnv;
