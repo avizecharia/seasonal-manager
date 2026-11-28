@@ -12,7 +12,7 @@ import { DataSource } from 'typeorm';
 import { AssistantActionParser } from './AssistantAction.parser';
 import { ManagedActionCandidateInterpreter, ManagedActionChatBridge } from './AssistantAction.interpreter';
 import { AssistantActionResolver, createTypeOrmActionResolverReads } from './AssistantAction.resolver';
-import { BusinessActionCandidateResolver } from './AssistantAction.business-resolver';
+import { BusinessActionCandidateResolver, PAYMENT_PARTY_SUBS } from './AssistantAction.business-resolver';
 import type { AssistantAction } from './AssistantAction.contract';
 /** No scope/key is provisioned here. Server-owned qualification must supply a separate
  * interpreter through DI; request bodies and environment flags cannot arm this slot. */
@@ -22,12 +22,12 @@ export class AssistantActionRouter {
     private readonly bridge: ManagedActionChatBridge;
     private readonly resolve:ServerActionCandidateResolver;
     private readonly reads:ActionResolverReads;
-    private businessResolutionDiagnostic?: (code:import('./AssistantAction.business-resolver').BusinessResolutionRejectionCode)=>void;
+    private businessResolutionDiagnostic?: (code:import('./AssistantAction.business-resolver').BusinessResolutionRejectionCode,sub?:import('./AssistantAction.business-resolver').PaymentPartySub)=>void;
     constructor(ds: DataSource, private readonly managed: ManagedActionCandidateInterpreter) {
         this.local = new AssistantActionParser(ds);
         this.reads=createTypeOrmActionResolverReads(ds);
         const catalog = new AssistantActionResolver(this.reads);
-        const business = new BusinessActionCandidateResolver(ds,code=>{try{Logger.warn({event:'assistant_business_rejection',code:safeLogCode(code)},'AssistantActions');}catch{/* logging must never skip the diagnostic callback */}this.businessResolutionDiagnostic?.(code);});
+        const business = new BusinessActionCandidateResolver(ds,(code,sub)=>{try{const safeSub=sub&&(PAYMENT_PARTY_SUBS as readonly string[]).includes(sub)?sub:undefined;Logger.warn({event:'assistant_business_rejection',code:safeLogCode(code),...(safeSub?{sub:safeSub}:{})},'AssistantActions');}catch{/* logging must never skip the diagnostic callback */}this.businessResolutionDiagnostic?.(code,sub);});
         this.resolve=async (candidate, text, context) => {
             if (/^(customer|supplier|product)\./.test(candidate.kind))
                 return catalog.resolve(candidate, text, context);
