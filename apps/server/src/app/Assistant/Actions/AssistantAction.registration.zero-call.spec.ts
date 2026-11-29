@@ -24,7 +24,7 @@ const run=async(row:Record<string,unknown>|undefined,o:{owner?:number;text?:stri
 const closed={enabled:false,reserve:0,fetch:0};
 
 describe('model path stays closed unless the model-scope row passes (policy valid)',()=>{
-  it('uses a fresh campaign id for the bounded synthetic round (v8; v5, v6 and v7 are spent)',()=>{expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v8_20261128');});
+  it('uses a fresh campaign id for the bounded synthetic round (v9; v5, v6, v7 and v8 are spent)',()=>{expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v9_20261129');});
   it('no model-scope row',async()=>{expect(await run(undefined)).toEqual(closed);});
   it('row disabled',async()=>{expect(await run({...goodRow(),enabled:false})).toEqual(closed);});
   it('free flag off',async()=>{expect(await run({...goodRow(),free:false})).toEqual(closed);});
@@ -41,8 +41,8 @@ describe('model path stays closed unless the model-scope row passes (policy vali
   it('control: a valid row enables the path (so the closed cases are real refusals)',async()=>{
     const r=await run(goodRow());expect(r.enabled).toBe(true);
   });
-  it('cap is exactly one call and the registered scope asks for exactly the cap, under the v8 campaign id',async()=>{
-    expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(1);
+  it('cap is exactly two calls and the registered scope asks for exactly the cap, under the v9 campaign id',async()=>{
+    expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(2);
     const {interp,ledger,fetcher}=make(goodRow());ledger.reserve.mockResolvedValue({ok:false,reason:'calls',retryAfterMs:1});
     const input={ownerId:11,conversationId:5,text};await interp.prepare(input);expect(interp.enabled(input)).toBe(true);
     await interp.interpret(input).catch(()=>undefined);
