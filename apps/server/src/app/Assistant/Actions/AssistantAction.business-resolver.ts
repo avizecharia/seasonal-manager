@@ -42,6 +42,65 @@ const partyOccurrences=(text:string,mask:string,evidence:string|undefined):Party
   return out;};
 // Direction letters: the first letter after an optional ו (so מה, לה, מ, ל) before a supplier or customer; points the opposite way from the registered payment kind, so ask instead of guessing.
 const oppositeDirection=(o:PartyOccurrence,supplier:boolean):boolean=>{const d=(o.role?o.rolePrefix:o.prefix).replace(/^ו/u,'').charAt(0);return supplier?d==='מ':d==='ל';};
+/** True when a party role noun (customer/supplier, singular or plural, with the attached prefix letters the clause vocabulary accepts) directly follows an occurrence of the model's name in the text. Role nouns normally PRECEDE a name; one that follows may be the tail of a longer, unknown name, so an exact short row is not a safe binding. Closed form: no values leave this function. */
+const ROLE_NOUNS = new Set(['לקוח', 'לקוחות', 'ספק', 'ספקים', 'customer', 'customers', 'supplier', 'suppliers']);
+const ROLE_PREFIXES = ['ול', 'וב', 'ומ', 'וה', 'של', 'שה', 'ו', 'ב', 'ל', 'מ', 'כ', 'ש', 'ה'];
+export const roleNounFollowsName = (text: string, evidence: string): boolean => {
+  if (!evidence) return false;
+  const hay = text.normalize('NFC').toLowerCase(), ev = evidence.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
+  for (let at = hay.indexOf(ev); at >= 0; at = hay.indexOf(ev, at + 1)) {
+    const end = at + ev.length;
+    if (at > 0 && /[\p{L}\p{N}]/u.test(hay[at - 1]) || end < hay.length && /[\p{L}\p{N}]/u.test(hay[end])) continue;
+    const next = /^[\s,.;:!?"'\u05f3\u05f4]*([\p{L}]+)/u.exec(hay.slice(end))?.[1];
+    if (!next) continue;
+    if (ROLE_NOUNS.has(next) || ROLE_PREFIXES.some(p => next.startsWith(p) && ROLE_NOUNS.has(next.slice(p.length)))) return true;
+  }
+  return false;
+};
+
+/** Occurrence-bound closure. Every whole-word occurrence of the exact-matched name must be CLOSED by what the clause actually consumed at that position: end of text; the clause's single verb match starting right there (optionally ו-prefixed); an amount span starting there; a method/date span starting there (conservative: refused when the verb comes later, i.e. the span sits between name and verb); or a closed particle directly followed by such a span. A span counts only if its evidence occurs exactly once in the text (repeated identical field words: ambiguous attribution, ask) and no other field's evidence starts at the same place. Anything else is unresolved, so ask. Vocabulary membership elsewhere in the text never closes a name. Not a name-safety proof: a name whose own tail is the verb or a consumed field span is indistinguishable from grammar by text alone. */
+const CLOSE_PARTICLES = new Set(['ב','ל','מ','של','עבור','על','בתאריך','בסך','בסכום','for','on','in','by','via','with']);
+export const unclosedNameSpan = (text: string, name: string, kind: string, fields: { path: string; evidence: string }[]): boolean => {
+  const n = (x: string) => x.normalize('NFC').toLowerCase();
+  const hay = n(text), ev = n(name).trim().replace(/\s+/gu, ' ');
+  if (!ev) return true;
+  const verbs = [...hay.matchAll(mutationVerbPattern(kind, true))].map(m => m.index!);
+  if (verbs.length !== 1) return true;
+  const spans = fields.map(f => ({ path: f.path, e: n(f.evidence ?? '').trim() })).filter(f => f.e).map(f => {
+    const at: number[] = []; for (let i = hay.indexOf(f.e); i >= 0; i = hay.indexOf(f.e, i + 1)) at.push(i); return { ...f, at };
+  });
+  const isLetter = (ch?: string) => !!ch && /[\p{L}\p{N}]/u.test(ch);
+  // kind of closure starting exactly at index i ('verb' | 'amount' | 'field' | null)
+  const closes = (i: number): 'verb' | 'amount' | 'field' | null => {
+    for (const j of [i, i + 1]) {
+      if (j === i + 1 && !/^[ושבלמכ]-?/u.test(hay.slice(i))) continue;
+      const k = j === i + 1 && hay[i + 1] === '-' ? i + 2 : j;
+      if (verbs.includes(k) && (k === i || (hay[i] === 'ו' && k === i + 1))) return 'verb';
+      const hit = spans.filter(f => f.at.includes(k));
+      if (hit.length === 1 && hit[0].at.length === 1) return /^\d/u.test(hit[0].e) && hit[0].path === 'amount' ? 'amount' : 'field';
+      if (hit.length) return null;
+    }
+    return null;
+  };
+  const skip = /^[\s,.;:!?"'\u201d\u2019\u05f4\u05f3]*/u;
+  for (let at = hay.indexOf(ev); at >= 0; at = hay.indexOf(ev, at + 1)) {
+    const end = at + ev.length;
+    if (isLetter(hay[at - 1]) || isLetter(hay[end])) continue;
+    let i = end + (skip.exec(hay.slice(end))?.[0].length ?? 0);
+    if (i >= hay.length) continue;
+    let c = closes(i);
+    if (!c) {
+      const tok = /^[\p{L}\p{N}]+/u.exec(hay.slice(i))?.[0];
+      if (!tok || !CLOSE_PARTICLES.has(tok)) return true;
+      const j = i + tok.length + (skip.exec(hay.slice(i + tok.length))?.[0].length ?? 0);
+      c = closes(j);
+      if (!c || c === 'verb') return true; // a particle must lead into an amount/field span, never straight into the verb
+      i = j;
+    }
+    if (c === 'field' && verbs[0] > i) return true;
+  }
+  return false;
+};
 const norm = (s: string) => s.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
 const unique = <T>(rows: T[]) => rows.length === 1 ? rows[0] : null;
 const field = (c: Readonly<ActionCandidate>, path: string) => c.fields.find(f => f.path === path);
@@ -134,6 +193,21 @@ export class BusinessActionCandidateResolver {
     if (pending.length !== 1 || rows.some(r => norm(r.name) === norm(String(pending[0].input?.['name'])))) return null;
     return { id: { $ref: pending[0].ref! }, name: String(pending[0].input?.['name']) };
   }
+  private async shorterThanWrittenName(name: string, id: number, supplier: boolean, ctx: Readonly<ActionChatContext>, text: string): Promise<boolean> {
+    const rows = supplier ? await this.m.find(SupplierEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } }) : await this.m.find(CustomerEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } });
+    const hay = norm(text), short = norm(name);
+    return rows.some(r => {
+      if (r.id === id) return false;
+      const long = norm(r.name);
+      if (!long.startsWith(short + ' ')) return false;
+      for (let at = hay.indexOf(long); at >= 0; at = hay.indexOf(long, at + 1)) {
+        const before = hay[at - 1], after = hay[at + long.length];
+        const startOk = at === 0 || !/[\p{L}\p{N}]/u.test(before) || (/\p{L}/u.test(before) && (at === 1 || !/[\p{L}\p{N}]/u.test(hay[at - 2])));
+        if (startOk && (after === undefined || !/[\p{L}\p{N}]/u.test(after))) return true;
+      }
+      return false;
+    });
+  }
   /** Only after the exact lookup failed, and only when no party is being created in this turn and the existing customer-span ambiguity check passes. */
   private async sourceParty(c: Readonly<ActionCandidate>, ctx: Readonly<ActionChatContext>, supplier: boolean, text: string, why: { sub?: PaymentPartySub }): Promise<{ id: number; name: string } | null> {
     if ((ctx.resolvedActions ?? []).some(a => a.kind === (supplier ? 'supplier.create' : 'customer.create'))) { why.sub = 'create_pending'; return null; }
@@ -150,6 +224,10 @@ export class BusinessActionCandidateResolver {
     let party = await this.party(c, ctx, supplier,undefined,text), sourceBound=false;
     const why: { sub?: PaymentPartySub } = {};
     if (!party) { const alt = await this.sourceParty(c, ctx, supplier, text, why); if (alt) { party = alt; sourceBound = true; } }
+    // Exact lookup hit a SHORTER row name while the user's own words contain a longer active row name that starts with it (e.g. rows "X" and "X Y", text "X Y paid"): the model's shortened value is not a safe binding, so ask.
+    if (party && !sourceBound && typeof party.id === 'number' && await this.shorterThanWrittenName(party.name, party.id, supplier, ctx, text)) return this.reject('payment_party', 'customer_span_ambiguous');
+    // The kind's own role noun directly AFTER an exactly matched (model-supplied) name: the text may name a longer, unknown party, so the exact short row is not a safe binding.
+    if (party && !sourceBound && typeof party.id === 'number' && (roleNounFollowsName(text, unwrapQuotes(String(field(c, supplier ? 'supplier' : 'customer')?.evidence ?? '')).trim()) || unclosedNameSpan(text, party.name, c.kind, c.fields.filter(f => f.path !== (supplier ? 'supplier' : 'customer')).map(f => ({ path: f.path, evidence: String(f.evidence ?? '') }))))) return this.reject('payment_party', 'customer_span_ambiguous');
     // Refund/credit/return wording is not a plain payment: refuse so the user is asked (supplier returns/credits are a separate open action). Whole tokens only; the only prefix handled is one-to-two Hebrew attached letters on the token itself.
     const visibleText = literalMask(text);
     if (visibleText === null) return this.reject('intent');

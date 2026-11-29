@@ -1,0 +1,23 @@
+import { Logger } from '@nestjs/common';
+import { AssistantActionRouter } from './AssistantAction.router';
+import { fakeDs } from './AssistantAction.dummy-fixture';
+import { CustomerEntity, SupplierEntity } from '../../entities/entities';
+const f=(path:string,value:string|number|boolean|null,evidence=String(value))=>({path,value,evidence});
+let warn:jest.SpyInstance;beforeEach(()=>{warn=jest.spyOn(Logger,'warn').mockImplementation(()=>undefined);});afterEach(()=>warn.mockRestore());
+const row=(id:number,name:string)=>({id,name,userId:11,archivedAt:null});
+const ds=(custs:any[],supps:any[]=[])=>{const base:any=fakeDs();const orig=base.manager.find;const find=async(e:unknown,o?:unknown)=>e===CustomerEntity?custs:e===SupplierEntity?supps:orig(e,o);const m={...base.manager,find};return {...m,manager:m} as never;};
+const D=' 50 שקל במזומן בתאריך 2026-11-26';
+const run=async(d:any,text:string,kind:'payment.customer'|'payment.supplier',value:string)=>{const role=kind==='payment.customer'?'customer':'supplier';const c=[{kind,fields:[f(role,value),f('method','cash','במזומן'),f('amount',50,'50 שקל'),f('paidAt','2026-11-26')]}];const managed={prepare:async()=>undefined,enabled:()=>true,interpret:async()=>({outcome:'propose',candidates:c})} as never;const r:any=await new AssistantActionRouter(d,managed).interpret(text,13,11,233);const m=JSON.stringify(r).match(/"(?:customerId|supplierId)":(\d+)/);return {s:r.status,id:m?Number(m[1]):null};};
+describe('shortened model value must not bind to a shorter row when the user wrote a longer row name (in-memory fixture, not DB-backed)',()=>{
+ const both=[row(17,'UIQA לקוח'),row(18,'UIQA')];
+ it('customer: rows "UIQA" and "UIQA לקוח", text has the longer name, value "UIQA": asks',async()=>{expect(await run(ds(both),'UIQA לקוח שילם'+D,'payment.customer','UIQA')).toEqual({s:'clarification',id:null});});
+ it('customer: genuine short full name still binds',async()=>{expect(await run(ds(both),'UIQA שילם'+D,'payment.customer','UIQA')).toEqual({s:'recognized',id:18});});
+ it('customer: model gives the full name, text has it: binds the longer row',async()=>{expect(await run(ds(both),'UIQA לקוח שילם'+D,'payment.customer','UIQA לקוח')).toEqual({s:'recognized',id:17});});
+ it('customer: single row, shortened value, longer name written: unchanged (source-bound to the only row)',async()=>{expect(await run(ds([row(17,'UIQA לקוח')]),'UIQA לקוח שילם'+D,'payment.customer','UIQA')).toEqual({s:'recognized',id:17});});
+ it('customer: longer name only partly present ("UIQA לקוחות") is refused by the generalized role-noun guard',async()=>{expect(await run(ds(both),'UIQA לקוחות שילם'+D,'payment.customer','UIQA')).toEqual({s:'clarification',id:null});});
+ it('customer: another row starting with the name but not written by the user does not trigger',async()=>{expect(await run(ds([row(18,'UIQA'),row(19,'UIQA שני')]),'UIQA שילם'+D,'payment.customer','UIQA')).toEqual({s:'recognized',id:18});});
+ it('customer: role word before the short name: short text still binds, longer written name asks',async()=>{expect(await run(ds(both),'הלקוח UIQA שילם'+D,'payment.customer','UIQA')).toEqual({s:'recognized',id:18});expect(await run(ds(both),'הלקוח UIQA לקוח שילם'+D,'payment.customer','UIQA')).toEqual({s:'clarification',id:null});});
+ it('customer: absent fuller-name row (only the exact short row exists), text has role word after: unchanged, clarifies (now refused by the role-after-name guard)',async()=>{expect(await run(ds([row(18,'UIQA')]),'UIQA לקוח שילם'+D,'payment.customer','UIQA')).toEqual({s:'clarification',id:null});});
+ it('customer: no rows and only a decoy still ask',async()=>{expect((await run(ds([]),'UIQA לקוח שילם'+D,'payment.customer','UIQA')).s).toBe('clarification');expect((await run(ds([row(20,'UIQA ספק')]),'UIQA לקוח שילם'+D,'payment.customer','UIQA')).s).toBe('clarification');});
+ it('supplier: rows "Fresh" and "Fresh Farm", text names the longer one, value "Fresh": asks; short name alone still binds',async()=>{const d=ds([],[row(31,'Fresh Farm'),row(32,'Fresh')]);expect(await run(d,'שילמתי לספק Fresh Farm'+D,'payment.supplier','Fresh')).toEqual({s:'clarification',id:null});expect(await run(d,'שילמתי לספק Fresh'+D,'payment.supplier','Fresh')).toEqual({s:'recognized',id:32});expect(await run(d,'שילמתי לספק Fresh Farm'+D,'payment.supplier','Fresh Farm')).toEqual({s:'recognized',id:31});});
+});
