@@ -3,7 +3,7 @@ import {PostgresTokenLedger,TOKENS_PER_MINUTE_CAP} from './Assistant.ledger';
 import {GENERAL_ACTION_QUALIFICATION_ID,GENERAL_ACTION_QUALIFICATION_CAP} from '../Actions/AssistantAction.interpreter';
 const url=process.env.DATABASE_URL;
 /** Disposable schema: a new campaign still counts every earlier row, in any campaign, against the minute and day caps; 2nd call refused. */
-(url?describe:describe.skip)('v10 single-call campaign shares the global minute and day caps',()=>{
+(url?describe:describe.skip)('v11 single-call campaign shares the global minute and day caps',()=>{
  let ds:DataSource,ledger:PostgresTokenLedger;const T=1_800_000_000_000,cap={sinceMs:0,maxCalls:GENERAL_ACTION_QUALIFICATION_CAP,campaignId:GENERAL_ACTION_QUALIFICATION_ID};
  beforeAll(async()=>{const schema='ledgercampaign_'+Date.now()+'_'+process.pid;const boot=new DataSource({type:'postgres',url});await boot.initialize();await boot.query(`CREATE SCHEMA "${schema}"`);await boot.destroy();
   ds=new DataSource({type:'postgres',url,schema,extra:{options:`-c search_path=${schema}`}});await ds.initialize();
@@ -18,8 +18,8 @@ const url=process.env.DATABASE_URL;
   expect(r).toMatchObject({ok:false,reason:'minute'});
   expect(await ledger.reserve(4141,T+60_000,cap)).toMatchObject({ok:true});
  });
- it('the cap is one call under the v10 id',()=>{expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(1);expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v10_20261129');});
- it('spent v6, v7, v8 and v9 rounds (3, 3, 1 and 2 rows) are excluded from the v10 call count, still count tokens, and stay untouched',async()=>{
+ it('the cap is one call under the v11 id',()=>{expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(1);expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v11_20261129');});
+ it('spent v6, v7, v8 and v9 rounds (3, 3, 1 and 2 rows) are excluded from the v11 call count, still count tokens, and stay untouched',async()=>{
   const V6='general_action_synthetic_v6_20261126',V7='general_action_synthetic_v7_20261127',V8='general_action_synthetic_v8_20261128',V9='general_action_synthetic_v9_20261129';
   await ds.query(`INSERT INTO assistant_token_ledger("atMs",reserved,actual,state,campaign_id) VALUES($1,4141,976,'done',$4),($2,4143,1055,'done',$4),($3,4203,NULL,'failed',$4)`,[T-9_000_000,T-8_900_000,T-8_800_000,V6]);
   await ds.query(`INSERT INTO assistant_token_ledger("atMs",reserved,actual,state,campaign_id) VALUES($1,4156,NULL,'failed',$4),($2,4167,1106,'done',$4),($3,4167,1099,'done',$4)`,[T-150_000,T-75_000,T-30_000,V7]);
@@ -34,7 +34,7 @@ const url=process.env.DATABASE_URL;
   await ds.query(`INSERT INTO assistant_token_ledger("atMs",reserved,actual,state,campaign_id) VALUES($1,99000,99000,'done',NULL)`,[T-3_600_000]);
   expect(await ledger.reserve(4141,T,cap)).toMatchObject({ok:false,reason:'day'});
  });
- it('first v10 reserve is accepted; any second call is refused with calls whatever the first ended as (done, failed, blocked, or still reserved)',async()=>{
+ it('first v11 reserve is accepted; any second call is refused with calls whatever the first ended as (done, failed, blocked, or still reserved)',async()=>{
   for(const end of ['done','failed','blocked','reserved'] as const){
    await ds.query('TRUNCATE assistant_token_ledger');
    const r:any=await ledger.reserve(4141,T,cap);expect(r.ok).toBe(true);
