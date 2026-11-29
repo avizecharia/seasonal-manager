@@ -48,6 +48,13 @@ const field = (c: Readonly<ActionCandidate>, path: string) => c.fields.find(f =>
 const string = (c: Readonly<ActionCandidate>, path: string) => { const f = field(c, path); return typeof f?.value === 'string' ? f.value : undefined; };
 const numeric = (c: Readonly<ActionCandidate>, path: string) => { const f = field(c, path); return typeof f?.value === 'number' && Number.isFinite(f.value) ? f.value : undefined; };
 const valid = (schema: Schema, input: unknown) => { const r = schema.validate(input, { convert: false, allowUnknown: false, stripUnknown: false }); return r.error ? null : r.value as Record<string, unknown>; };
+/** Evidence may carry one pair of matching quote marks around the name exactly as the user wrote it (straight " or Hebrew gershayim); the comparison is on the name inside. Anything else stays strict. */
+export const unwrapQuotes = (e: string) => { const t = e.trim(); return t.length > 2 && ((t[0] === '"' && t.endsWith('"')) || (t[0] === '\u05f4' && t.endsWith('\u05f4'))) ? t.slice(1, -1) : e; };
+/** Value-free shape of a value/evidence mismatch that is still refused, for the closed-enum rejection log only. It never changes acceptance: the caller rejects either way. Only the enum label leaves this function. */
+export const valueEvidenceShape = (value: string, evidence: string): PaymentPartySub => {
+  const v = norm(value), e = norm(unwrapQuotes(evidence));
+  return v && e.includes(v) ? 'evidence_wider' : e && v.includes(e) ? 'evidence_narrower' : 'value_not_evidence';
+};
 const named = <T extends { name: string }>(rows: T[], name?: string) => name ? unique(rows.filter(r => norm(r.name) === norm(name))) : null;
 
 const METHODS = { cash: ['cash', 'מזומן'], check: ['check', 'צק', "צ'ק", 'צ׳ק', 'שיק'], bank_transfer: ['bank_transfer', 'העברה'], bit: ['bit', 'ביט'], card: ['card', 'אשראי'] };
@@ -77,7 +84,7 @@ function evidence(c: Readonly<ActionCandidate>, text: string): boolean {
  * Core must revalidate all selections with locks in review/commit. */
 export type BusinessResolutionRejectionCode='preconditions'|'typed_field'|'season_not_unique'|'intent'|'payment_currency'|'payment_party'|'payment_method'|'payment_amount'|'payment_paid_date'|'payment_due_date'|'payment_schema';
 /** Closed value-free sub-reasons for payment_party. Booleans and counts only, never text. */
-export const PAYMENT_PARTY_SUBS=['lookup_none','create_pending','customer_span_ambiguous','value_missing','none_in_text','several_in_text','twin_records','value_not_subspan','evidence_not_subspan','occurrence_missing','direction_opposite','value_not_evidence','glued_letter','same_name_other_role'] as const;
+export const PAYMENT_PARTY_SUBS=['lookup_none','create_pending','customer_span_ambiguous','value_missing','none_in_text','several_in_text','twin_records','value_not_subspan','evidence_not_subspan','occurrence_missing','direction_opposite','value_not_evidence','evidence_wider','evidence_narrower','glued_letter','same_name_other_role'] as const;
 export type PaymentPartySub=typeof PAYMENT_PARTY_SUBS[number];
 export class BusinessActionCandidateResolver {
   private readonly m: EntityManager;
@@ -155,7 +162,7 @@ export class BusinessActionCandidateResolver {
       if (!occ.length) return this.reject('payment_party', 'occurrence_missing');
       if (occ.some(o => oppositeDirection(o, supplier))) return this.reject('payment_party', 'direction_opposite');
       // SCRATCH reject-only rules (candidate, not adopted). (1) The model's party value must equal its own evidence: a value that drops letters the evidence keeps is a guess about the name. (2) A bare Hebrew letter glued to the name (no role word, no quote) can be a preposition or part of the name, so the server does not choose: ask. Explicit forms (מלקוח X, לספק X, quoted) still pass.
-      if (!sourceBound && partyEvidence !== undefined && norm(String(field(c, supplier ? 'supplier' : 'customer')?.value ?? '')) !== norm(partyEvidence)) return this.reject('payment_party', 'value_not_evidence');
+      if (!sourceBound && partyEvidence !== undefined && norm(String(field(c, supplier ? 'supplier' : 'customer')?.value ?? '')) !== norm(unwrapQuotes(partyEvidence))) return this.reject('payment_party', valueEvidenceShape(String(field(c, supplier ? 'supplier' : 'customer')?.value ?? ''), partyEvidence));
       if (occ.some(o => o.glued)) return this.reject('payment_party', 'glued_letter');
       // Same name (existing row or created in this same turn) as both customer and supplier: every occurrence must carry the matching role word.
       const otherRows = supplier ? await this.m.find(CustomerEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } }) : await this.m.find(SupplierEntity, { where: { userId: ctx.ownerId, archivedAt: IsNull() } });

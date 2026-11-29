@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Logger } from '@nestjs/common';
 import { AssistantActionRouter } from './AssistantAction.router';
-import { PAYMENT_PARTY_SUBS } from './AssistantAction.business-resolver';
+import { PAYMENT_PARTY_SUBS, valueEvidenceShape } from './AssistantAction.business-resolver';
 import { sourceBindWhy } from './AssistantAction.payment-party-source';
 import { season, product, box, realProducts, realPurchases, realPayments, spot, preOrder } from './AssistantAction.dummy-fixture';
 import { BoxEntity, CustomerEntity, PaymentEntity, ProductEntity, PurchaseEntity, SaleEntity, SeasonEntity, SupplierEntity } from '../../entities/entities';
@@ -67,5 +67,25 @@ describe('source scan: every payment_party exit in the resolver carries a sub', 
     for (const c of calls) expect(c[1]).toBeTruthy();
     for (const m of src.matchAll(/reject\('payment_party', '([a-z_]+)'\)/g)) expect(PAYMENT_PARTY_SUBS as readonly string[]).toContain(m[1]);
     for (const m of src.matchAll(/why\.sub = '([a-z_]+)'/g)) expect(PAYMENT_PARTY_SUBS as readonly string[]).toContain(m[1]);
+  });
+});
+describe('value_not_evidence shape diagnostic (value-free; the refusal itself is unchanged)', () => {
+  const T3 = '"UIQA לקוח" שילם 50 שקל במזומן בתאריך 2026-11-26';
+  const rows = [C(17, 'UIQA לקוח'), C(24, 'UIQA דנה Cohen')];
+  const one = async (text: string, v: string, e: string) => { const r = await subs(text, env(v, e), rows); return { status: r.status, subs: r.logs.map((l: any) => l.sub) }; };
+  it('quote-wrapped evidence of the exact owned name is accepted with no rejection log', async () => expect(await one(T3, 'UIQA לקוח', '"UIQA לקוח"')).toEqual({ status: 'recognized', subs: [] }));
+  it('evidence wider than the value (extra content after the quote) is labeled and still refused', async () => expect(await one(T3, 'UIQA לקוח', 'UIQA לקוח" שילם')).toEqual({ status: 'clarification', subs: ['evidence_wider'] }));
+  it('evidence equal to the value is accepted as before', async () => expect(await one(T3, 'UIQA לקוח', 'UIQA לקוח')).toEqual({ status: 'recognized', subs: [] }));
+  it('shape labels from the pure comparison (no raw text returned)', () => {
+    expect(valueEvidenceShape('UIQA לקוח', 'UIQA')).toBe('evidence_narrower');
+    expect(valueEvidenceShape('UIQA לקוח', 'במזומן')).toBe('value_not_evidence');
+    expect(valueEvidenceShape('UIQA לקוח', 'x UIQA לקוח')).toBe('evidence_wider');
+    expect(valueEvidenceShape('UIQA לקוח', '"x UIQA לקוח"')).toBe('evidence_wider');
+    expect(valueEvidenceShape('', '')).toBe('value_not_evidence');
+  });
+  it('closed list: exactly the two new labels, no quote label', () => {
+    for (const s of ['evidence_wider', 'evidence_narrower']) expect(PAYMENT_PARTY_SUBS as readonly string[]).toContain(s);
+    expect(PAYMENT_PARTY_SUBS as readonly string[]).not.toContain('evidence_quote_wrapped');
+    for (const s of PAYMENT_PARTY_SUBS) expect(s).toMatch(/^[a-z_]+$/);
   });
 });
