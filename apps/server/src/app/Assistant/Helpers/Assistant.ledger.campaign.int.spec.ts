@@ -4,7 +4,7 @@ import {GENERAL_ACTION_QUALIFICATION_ID,GENERAL_ACTION_QUALIFICATION_CAP} from '
 const url=process.env.DATABASE_URL;
 /** Disposable schema: a new campaign still counts every earlier row, in any campaign, against the minute and day caps; 2nd call refused. */
 (url?describe:describe.skip)('v11 single-call campaign shares the global minute and day caps',()=>{
- let ds:DataSource,ledger:PostgresTokenLedger;const T=1_800_000_000_000,cap={sinceMs:0,maxCalls:GENERAL_ACTION_QUALIFICATION_CAP,campaignId:GENERAL_ACTION_QUALIFICATION_ID};
+ let ds:DataSource,ledger:PostgresTokenLedger;const T=1_800_000_000_000,cap={sinceMs:0,maxCalls:1,campaignId:GENERAL_ACTION_QUALIFICATION_ID};
  beforeAll(async()=>{const schema='ledgercampaign_'+Date.now()+'_'+process.pid;const boot=new DataSource({type:'postgres',url});await boot.initialize();await boot.query(`CREATE SCHEMA "${schema}"`);await boot.destroy();
   ds=new DataSource({type:'postgres',url,schema,extra:{options:`-c search_path=${schema}`}});await ds.initialize();
   expect((await ds.query('SHOW search_path'))[0].search_path).toBe(schema);
@@ -18,7 +18,7 @@ const url=process.env.DATABASE_URL;
   expect(r).toMatchObject({ok:false,reason:'minute'});
   expect(await ledger.reserve(4141,T+60_000,cap)).toMatchObject({ok:true});
  });
- it('the cap is one call under the v11 id',()=>{expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(1);expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v13_20261130');});
+ it('the campaign cap is 15 under the v14 id (ledger tests below pin maxCalls to 1 explicitly)',()=>{expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(15);expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v14_20261201');});
  it('spent v6, v7, v8 and v9 rounds (3, 3, 1 and 2 rows) are excluded from the v11 call count, still count tokens, and stay untouched',async()=>{
   const V6='general_action_synthetic_v6_20261126',V7='general_action_synthetic_v7_20261127',V8='general_action_synthetic_v8_20261128',V9='general_action_synthetic_v9_20261129';
   await ds.query(`INSERT INTO assistant_token_ledger("atMs",reserved,actual,state,campaign_id) VALUES($1,4141,976,'done',$4),($2,4143,1055,'done',$4),($3,4203,NULL,'failed',$4)`,[T-9_000_000,T-8_900_000,T-8_800_000,V6]);
