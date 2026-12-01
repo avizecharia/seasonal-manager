@@ -24,7 +24,7 @@ const run=async(row:Record<string,unknown>|undefined,o:{owner?:number;text?:stri
 const closed={enabled:false,reserve:0,fetch:0};
 
 describe('model path stays closed unless the model-scope row passes (policy valid)',()=>{
-  it('uses a fresh campaign id for the bounded synthetic round (v14; v5 to v13 are spent)',()=>{expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v14_20261201');});
+  it('uses a fresh campaign id for the bounded synthetic round (v14; v5 to v13 are spent)',()=>{expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v15_20261201');});
   it('no model-scope row',async()=>{expect(await run(undefined)).toEqual(closed);});
   it('row disabled',async()=>{expect(await run({...goodRow(),enabled:false})).toEqual(closed);});
   it('free flag off',async()=>{expect(await run({...goodRow(),free:false})).toEqual(closed);});
