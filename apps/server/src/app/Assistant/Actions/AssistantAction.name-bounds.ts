@@ -23,7 +23,7 @@ export function fullExplicitNames(candidate:Readonly<ActionCandidate>,text:strin
   let spans:string[]=[];
   if(path==='name'&&noun[entity]){
    if(candidate.kind.endsWith('.create')){
-    const pattern=new RegExp(`(?:צור|הוסף|תוסיף|create|add)\\s+(?:${noun[entity]})\\s+(?:(?:חדש|חדשה)\\s+)?(?:בשם\\s+)?`,'giu');spans=after(text,pattern);
+    const pattern=new RegExp(`(?:צור|תיצור|ליצור|הוסף|תוסיף|להוסיף|create|add)\\s+(?:(?:לי|בבקשה)\\s+)*(?:${noun[entity]})\\s+(?:(?:חדש|חדשה)\\s+)?(?:בשם\\s+)?`,'giu');spans=after(text,pattern);
    }else spans=after(text,/(?:השם\s+החדש\s+(?:הוא\s+)?|לשם\s+|שם\s+ל[-־]?\s*)/gu);
   }else if(path==='supplier')spans=after(text,/(?:מספק\s+|לספק\s+|אצל\s+)(?:בשם\s+)?/gu,pay);
   else if(path==='customer')spans=after(text,/(?:עבור\s+לקוח\s+(?:בשם\s+)?|[מל]לקוח\s+בשם\s+)/gu,pay);

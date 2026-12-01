@@ -178,7 +178,7 @@ export async function resolveActionCandidates(raw: unknown, userText: string, re
     // Require this candidate to consume that whole clause before assigning it.
     // Repeated indistinguishable operations still have multiple eligible clauses.
     const evidenceIn=(part:string)=>evidence.length>0&&evidence.every(e=>part.includes(e));
-    const createIn=(part:string)=>!c.kind.endsWith('.create')||new RegExp(`(?:הוסף|תוסיף|צור|תיצור|קניתי|create|add).{0,18}(?:${entity})|קניתי`,'iu').test(part);
+    const createIn=(part:string)=>!c.kind.endsWith('.create')||new RegExp(`(?:הוסף|תוסיף|הוסיף|צור|תיצור|קניתי|create|add).{0,22}(?:${entity})|קניתי`,'iu').test(part);
     const eligible=clauses.map((part,index)=>({part,index})).filter(({part})=>(clauses.length===1||evidenceIn(part)&&createIn(part))&&consumedActionClause(c,part));
     if(eligible.length!==1||owned.has(eligible[0].index)){
       // Why: every false exit of the binder maps to one closed sub-code (never a value).
