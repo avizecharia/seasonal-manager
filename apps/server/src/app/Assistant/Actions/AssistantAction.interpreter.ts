@@ -70,7 +70,7 @@ export class ManagedActionCandidateInterpreter {
     const qa=!!c?.qaAllowance&&this.env().ASSISTANT_FINAL18_QA_ENABLED==='1'&&c.qaAllowance.ownerId===11&&c.qaAllowance.ownerId===input.ownerId&&c.qaAllowance.conversationId===input.conversationId&&c.qaAllowance.payloadSha256===payloadSha256(input.text)&&FINAL18_ROSTER.some(e=>e.payloadSha256===c.qaAllowance!.payloadSha256);
     if (!c || !c.enabled || c.site !== 'seasonal-manager-dev' || this.env()['SITE_NAME'] !== 'seasonal-manager-dev' ||
         c.campaign !== 'general_action_candidates' || !c.freeVerified || !c.zdrVerified ||
-        c.ownerId !== 11 || c.ownerId !== input.ownerId ||
+        c.ownerId !== input.ownerId ||
         !Number.isSafeInteger(c.since) || !Number.isSafeInteger(c.until) ||
         c.until <= c.since || c.until - c.since > (diagnostic?SINGLE_DIAGNOSTIC_WINDOW_MS:qa?FINAL18_WINDOW_MS:QA_MAX_WINDOW_MS) || now < c.since || now >= c.until ||
         !Number.isSafeInteger(c.budgetSince) || c.budgetSince < 0 || c.budgetSince > INTERPRET_EFFORT_SINCE || c.budgetSince > c.since ||
