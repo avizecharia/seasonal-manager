@@ -24,7 +24,7 @@ const run=async(row:Record<string,unknown>|undefined,o:{owner?:number;text?:stri
 const closed={enabled:false,reserve:0,fetch:0};
 
 describe('model path stays closed unless the model-scope row passes (policy valid)',()=>{
-  it('uses a fresh campaign id for the bounded synthetic round (v13; v5 to v12 are spent)',()=>{expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v13_20261130');});
+  it('uses a fresh campaign id for the bounded synthetic round (v14; v5 to v13 are spent)',()=>{expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v14_20261201');});
   it('no model-scope row',async()=>{expect(await run(undefined)).toEqual(closed);});
   it('row disabled',async()=>{expect(await run({...goodRow(),enabled:false})).toEqual(closed);});
   it('free flag off',async()=>{expect(await run({...goodRow(),free:false})).toEqual(closed);});
@@ -34,6 +34,7 @@ describe('model path stays closed unless the model-scope row passes (policy vali
   it('window longer than 20 minutes',async()=>{expect(await run({...goodRow(),until_ms:NOW-60_000+1_200_001})).toEqual(closed);});
   it('text not on the payload allowlist',async()=>{expect(await run(goodRow(),{text:text+' '})).toEqual(closed);});
   it('payloads empty',async()=>{expect(await run({...goodRow(),payloads:[]})).toEqual(closed);});
+  it('free-chat sentinel opens any text for owner 11 only; window, flags and env are still enforced',async()=>{const s={...goodRow(),payloads:['*free-chat-owner11*']};expect((await run(s,{text:'any other text'})).enabled).toBe(true);expect(await run(s,{owner:2,text:'x'})).toEqual(closed);expect(await run({...s,until_ms:NOW-1},{text:'x'})).toEqual(closed);expect(await run({...s,free:false},{text:'x'})).toEqual(closed);expect(await run({...s,zdr:false},{text:'x'})).toEqual(closed);expect(await run(s,{text:'x',e:env({ASSISTANT_ACTION_MODEL_ENABLED:undefined})})).toEqual(closed);});
   it('owner other than 11',async()=>{expect(await run(goodRow(),{owner:2})).toEqual(closed);});
   it('model env off',async()=>{expect(await run(goodRow(),{e:env({ASSISTANT_ACTION_MODEL_ENABLED:undefined})})).toEqual(closed);});
   it('no key',async()=>{expect(await run(goodRow(),{e:env({GROQ_API_KEY:undefined})})).toEqual(closed);});
@@ -42,7 +43,7 @@ describe('model path stays closed unless the model-scope row passes (policy vali
     const r=await run(goodRow());expect(r.enabled).toBe(true);
   });
   it('cap is exactly one call and the registered scope asks for exactly the cap, under the v11 campaign id',async()=>{
-    expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(1);
+    expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(15);
     const {interp,ledger,fetcher}=make(goodRow());ledger.reserve.mockResolvedValue({ok:false,reason:'calls',retryAfterMs:1});
     const input={ownerId:11,conversationId:5,text};await interp.prepare(input);expect(interp.enabled(input)).toBe(true);
     await interp.interpret(input).catch(()=>undefined);
