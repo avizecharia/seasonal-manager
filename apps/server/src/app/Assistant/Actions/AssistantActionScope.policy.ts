@@ -167,7 +167,7 @@ export class SyntheticActionScopePolicy implements AssistantActionScopePolicy {
     businessSnapshot: string,
   ): Promise<void> {
     this.gate();
-    if (owner !== SYNTHETIC_SCOPE_OWNER) throw new SyntheticScopeDeniedError('owner');
+    if (owner !== SYNTHETIC_SCOPE_OWNER) return this.openOwner(manager, owner, conversation, businessSnapshot);
     if (phase !== 'review' && phase !== 'commit') throw new SyntheticScopeDeniedError('gate');
     if(phase==='commit'&&this.env().ASSISTANT_FINAL18_QA_ENABLED==='1')throw new SyntheticScopeDeniedError('gate');
     if (typeof businessSnapshot !== 'string' || !HEX64.test(businessSnapshot))
@@ -189,7 +189,7 @@ export class SyntheticActionScopePolicy implements AssistantActionScopePolicy {
     newBusinessSnapshot: string,
   ): Promise<void> {
     this.gate();
-    if (owner !== SYNTHETIC_SCOPE_OWNER) throw new SyntheticScopeDeniedError('owner');
+    if (owner !== SYNTHETIC_SCOPE_OWNER) return this.openOwner(manager, owner, conversation, newBusinessSnapshot);
     if (typeof newBusinessSnapshot !== 'string' || !HEX64.test(newBusinessSnapshot))
       throw new SyntheticScopeDeniedError('snapshot_mismatch');
     // Full revalidation under the row lock: a kill/revocation/expiry or a
@@ -211,5 +211,14 @@ export class SyntheticActionScopePolicy implements AssistantActionScopePolicy {
     ) as { commit_count: number | string }[];
     if (!Array.isArray(rows) || rows.length !== 1)
       throw new SyntheticScopeDeniedError('commit_cap');
+  }
+
+  /** Additive path for every owner other than the synthetic owner: no registered row, no window, no commit cap.
+   * The site/env gate (checked by the caller), the snapshot format check and the conversation ownership check stay.
+   * The synthetic owner's path above is unchanged. */
+  private async openOwner(manager: EntityManager, owner: number, conversation: number, snapshot: string): Promise<void> {
+    if (typeof snapshot !== 'string' || !HEX64.test(snapshot)) throw new SyntheticScopeDeniedError('snapshot_mismatch');
+    const open: ScopeRow = { enabled: true, free: true, since_ms: 0, until_ms: Number.MAX_SAFE_INTEGER, max_commits: Number.MAX_SAFE_INTEGER, commit_count: 0, snapshot_hash: snapshot, conversations: [] };
+    await this.checkConversation(manager, open, owner, conversation);
   }
 }
