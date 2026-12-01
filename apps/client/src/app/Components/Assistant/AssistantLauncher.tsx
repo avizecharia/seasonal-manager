@@ -155,6 +155,13 @@ export function AssistantLauncher({
     }
   };
   const disabled = chat.status !== null && !chat.status.enabled;
+  const autoLane = useRef(false);
+  useEffect(() => {
+    if (!open || chat.view === 'list') { autoLane.current = false; return; }
+    if (!actionEnabled || !disabled || actionConversation !== null || autoLane.current) return;
+    autoLane.current = true;
+    void createActionConversation().then((c) => setActionConversation(c.id)).catch(() => setProposalError('לא הצלחנו לפתוח שיחה'));
+  }, [open, chat.view, actionEnabled, disabled, actionConversation]);
 
   useEffect(() => {
     if (!open) return;
@@ -246,7 +253,7 @@ export function AssistantLauncher({
               </button>
             </span>
           </header>
-          {proposalId === null && customerId === null && !laneOpen && disabled && (
+          {proposalId === null && customerId === null && !laneOpen && disabled && !actionEnabled && (
             <p className="assistant-banner" role="status">
               {DISABLED_NOTICE}
             </p>
