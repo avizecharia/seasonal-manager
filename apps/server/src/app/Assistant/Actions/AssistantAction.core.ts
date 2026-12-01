@@ -19,7 +19,7 @@ export interface AssistantActionPolicy {
     afterCommit(manager: EntityManager, owner: number, conversation: number, newBusinessSnapshot: string): Promise<void>;
 }
 export class AssistantActionCore {
-    constructor(private readonly ds: DataSource, private readonly adapters: AssistantActionAdapter[], private readonly enabled = () => process.env.SITE_NAME === 'seasonal-manager-dev' && process.env.ASSISTANT_ACTIONS_ENABLED === '1' && (currentUserId() === 11 || realActionOwner() === currentUserId()), private readonly sourceGuard?: AssistantSourceGuard, private readonly policy?: AssistantActionPolicy) { }
+    constructor(private readonly ds: DataSource, private readonly adapters: AssistantActionAdapter[], private readonly enabled = () => process.env.SITE_NAME === 'seasonal-manager-dev' && process.env.ASSISTANT_ACTIONS_ENABLED === '1', private readonly sourceGuard?: AssistantSourceGuard, private readonly policy?: AssistantActionPolicy) { }
     status() { return { enabled: this.enabled(), mode: realActionOwner()===currentUserId()?'owner_text_only':'synthetic_dev_only' }; }
     async availability(){const s=this.status();if(s.mode!=='owner_text_only'||!s.enabled)return s;try{await this.ds.transaction(m=>new RealActionScopePolicy().grant(m,currentUserId()));return s;}catch{return {...s,enabled:false};}}
     private reviewId(id: string) { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
