@@ -3,7 +3,7 @@ import {FINAL18_CAMPAIGN,FINAL18_MAX_CALLS,Final18Reservation,payloadSha256,fina
 import {ProposalDiagnosticError} from '../Helpers/Assistant.proposal-diagnostics';
 import {RealActionScopePolicy,realActionOwner} from './AssistantAction.real-policy';
 import {DataSource} from 'typeorm';
-import {ManagedActionCandidateInterpreter,ManagedActionInput,ManagedActionScope} from './AssistantAction.interpreter';
+import {ManagedActionCandidateInterpreter,ManagedActionInput,ManagedActionScope,GENERAL_ACTION_QUALIFICATION_CAP} from './AssistantAction.interpreter';
 import {PostgresTokenLedger} from '../Helpers/Assistant.ledger';
 import {assistantBusinessSnapshot} from './AssistantAction.core';
 import {SyntheticActionScopePolicy} from './AssistantActionScope.policy';
@@ -21,6 +21,7 @@ export const ACTION_MODEL_SCOPE_DDL=`CREATE TABLE assistant_action_model_scope(
  CHECK(until_ms>since_ms AND until_ms-since_ms<=1200000))`;
 export const DEV_QWEN_ACTION_PROFILE='qwen3.8-27b-full26-low700-v1';
 export const REAL_QWEN_ACTION_PROFILE=DEV_QWEN_ACTION_PROFILE;
+export const FREE_CHAT_SENTINEL='*free-chat-owner11*';
 const inputKey=(i:ManagedActionInput)=>JSON.stringify([i.ownerId,i.conversationId,i.text]);
 export class RegisteredActionInterpreter extends ManagedActionCandidateInterpreter{
  private readonly scopes:Map<string,ManagedActionScope>;
@@ -117,8 +118,8 @@ export class RegisteredActionInterpreter extends ManagedActionCandidateInterpret
 
     const [row]=await m.query('SELECT * FROM assistant_action_model_scope WHERE owner=$1 AND conversation=$2 FOR UPDATE',[i.ownerId,i.conversationId]);
     const now=this.clock(),payload=JSON.stringify({message:i.text});
-    if(!row||!row.enabled||!row.free||!row.zdr||now<Number(row.since_ms)||now>=Number(row.until_ms)||Number(row.until_ms)-Number(row.since_ms)>1200000||!Array.isArray(row.payloads)||row.payloads.length>100||!row.payloads.every((p:unknown)=>typeof p==='string'&&p.length<=2000)||!row.payloads.includes(payload))return null;
-    return {enabled:true,site:'seasonal-manager-dev',campaign:'general_action_candidates',freeVerified:true,zdrVerified:true,ownerId:i.ownerId,since:Number(row.since_ms),until:Number(row.until_ms),budgetSince:INTERPRET_EFFORT_SINCE,maxCalls:1,conversations:[i.conversationId],syntheticPayloads:[payload]} as ManagedActionScope;
+    if(!row||!row.enabled||!row.free||!row.zdr||now<Number(row.since_ms)||now>=Number(row.until_ms)||Number(row.until_ms)-Number(row.since_ms)>1200000||!Array.isArray(row.payloads)||row.payloads.length>100||!row.payloads.every((p:unknown)=>typeof p==='string'&&p.length<=2000)||!(i.ownerId===11&&row.payloads.includes(FREE_CHAT_SENTINEL)||row.payloads.includes(payload)))return null;
+    return {enabled:true,site:'seasonal-manager-dev',campaign:'general_action_candidates',freeVerified:true,zdrVerified:true,ownerId:i.ownerId,since:Number(row.since_ms),until:Number(row.until_ms),budgetSince:INTERPRET_EFFORT_SINCE,maxCalls:GENERAL_ACTION_QUALIFICATION_CAP,conversations:[i.conversationId],syntheticPayloads:[payload]} as ManagedActionScope;
    });
    if(scope){this.scopes.set(inputKey(i),scope);}
   }catch{this.scopes.delete(inputKey(i));}
