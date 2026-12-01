@@ -93,7 +93,15 @@ export class RegisteredActionInterpreter extends ManagedActionCandidateInterpret
     this.realScopes.set(inputKey(i),{enabled:true,site:'seasonal-manager-dev',campaign:'general_action_candidates',freeVerified:true,zdrVerified:true,ownerId:i.ownerId,since:Number(row.since_ms),until:row.until_ms===null?Number.MAX_SAFE_INTEGER:Number(row.until_ms),budgetSince:INTERPRET_EFFORT_SINCE,maxCalls:20,conversations:[i.conversationId],syntheticPayloads:[JSON.stringify({message:i.text})]});
    }catch{this.realScopes.delete(inputKey(i));}return;
   }
-  if(env.SITE_NAME!=='seasonal-manager-dev'||env.ASSISTANT_ACTION_MODEL_ENABLED!=='1'||env.ASSISTANT_ACTIONS_ENABLED!=='1'||!env.GROQ_API_KEY||i.ownerId!==11)return;
+  if(env.SITE_NAME!=='seasonal-manager-dev'||env.ASSISTANT_ACTION_MODEL_ENABLED!=='1'||env.ASSISTANT_ACTIONS_ENABLED!=='1'||!env.GROQ_API_KEY)return;
+  if(i.ownerId!==11){
+   // Additive path for every owner other than 11: no per-owner scope row or window; the window is synthesized per call.
+   // The synthetic owner's path below is unchanged. Special lanes (diagnostic, QA) stay owner-11 only.
+   if(env.ASSISTANT_SINGLE_DIAGNOSTIC_ENABLED==='1'||env.ASSISTANT_FINAL18_QA_ENABLED==='1')return;
+   const now=this.clock();
+   this.scopes.set(inputKey(i),{enabled:true,site:'seasonal-manager-dev',campaign:'general_action_candidates',freeVerified:true,zdrVerified:true,ownerId:i.ownerId,since:now-30000,until:now+1140000,budgetSince:INTERPRET_EFFORT_SINCE,maxCalls:GENERAL_ACTION_QUALIFICATION_CAP,conversations:[i.conversationId],syntheticPayloads:[JSON.stringify({message:i.text})]} as ManagedActionScope);
+   return;
+  }
   try{
    const scope=await this.ds.transaction(async m=>{
     await m.query('SELECT pg_advisory_xact_lock(7311002,$1)',[i.ownerId]);
