@@ -18,7 +18,7 @@ const url=process.env.DATABASE_URL;
   expect(r).toMatchObject({ok:false,reason:'minute'});
   expect(await ledger.reserve(4141,T+60_000,cap)).toMatchObject({ok:true});
  });
- it('the campaign cap is 15 under the v14 id (ledger tests below pin maxCalls to 1 explicitly)',()=>{expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(15);expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v14_20261201');});
+ it('the campaign cap is 15 under the v14 id (ledger tests below pin maxCalls to 1 explicitly)',()=>{expect(GENERAL_ACTION_QUALIFICATION_CAP).toBe(15);expect(GENERAL_ACTION_QUALIFICATION_ID).toBe('general_action_synthetic_v15_20261201');});
  it('spent v6, v7, v8 and v9 rounds (3, 3, 1 and 2 rows) are excluded from the v11 call count, still count tokens, and stay untouched',async()=>{
   const V6='general_action_synthetic_v6_20261126',V7='general_action_synthetic_v7_20261127',V8='general_action_synthetic_v8_20261128',V9='general_action_synthetic_v9_20261129';
   await ds.query(`INSERT INTO assistant_token_ledger("atMs",reserved,actual,state,campaign_id) VALUES($1,4141,976,'done',$4),($2,4143,1055,'done',$4),($3,4203,NULL,'failed',$4)`,[T-9_000_000,T-8_900_000,T-8_800_000,V6]);
