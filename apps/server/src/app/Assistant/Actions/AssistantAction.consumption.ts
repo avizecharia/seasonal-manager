@@ -4,7 +4,7 @@ import type {ActionCandidate} from './AssistantAction.candidate';
 import {explicitCatalogClears} from './AssistantAction.clear-evidence';
 import {wholeNumericEvidence} from './AssistantAction.numeric-evidence';
 const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-const verbs=(kind:string)=>kind.endsWith('.create')?'צור|תיצור|הוסף|תוסיף|קניתי|הזמן|רשום|מכרתי|create|add|record'
+const verbs=(kind:string)=>kind.endsWith('.create')?'צור|תיצור|ליצור|הוסף|תוסיף|להוסיף|קניתי|הזמן|רשום|מכרתי|create|add|record'
  :kind.endsWith('.update')?'ערוך|תערוך|עדכן|תעדכן|שנה|תשנה|שינוי|edit|update|change'
  :kind.endsWith('.remove')||kind.endsWith('.cancel')?'מחק|תמחק|בטל|תבטל|הסר|תסיר|delete|remove|cancel'
  :kind.endsWith('.restore')?'שחזר|תשחזר|restore'
@@ -69,6 +69,7 @@ function consumedImpl(c:Readonly<ActionCandidate>,text:string,no:(sub:BindingSub
  const predicate=mutationVerbPattern(c.kind,true);const actions=[...remaining.matchAll(predicate)];if(actions.length!==1&&!(actions.length===0&&clearIntent))return no('verb_count');remaining=remaining.replace(predicate,' ');
  const entity=c.kind.split('.')[0];const vocabulary=['את של עם עבור בשם אצל על ידי כל חדש חדשה זה זו אני רוצה ב ל מ from for named of to a an the all whole',nouns[entity]??'',...ACTION_POLITENESS_WORDS];
  if(c.kind==='sale.create'||c.kind.startsWith('order.')||c.kind==='payment.customer')vocabulary.push(nouns.customer);
+ if(c.kind==='customer.create'||c.kind==='supplier.create')vocabulary.push('האם תוכל תוכלי יכול יכולה אפשר לי');
  if(c.kind.startsWith('purchase.')||c.kind==='payment.supplier')vocabulary.push(nouns.supplier);
  if(c.kind==='check.redeem')vocabulary.push(nouns.customer,nouns.supplier,'סמן סימון');
  if(c.kind.endsWith('.pickup'))vocabulary.push('סמן סימון');
