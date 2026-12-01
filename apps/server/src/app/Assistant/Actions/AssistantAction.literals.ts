@@ -24,7 +24,8 @@ const negativeEnumAttributes:Record<string,readonly string[]>={
  */
 export function affirmativeActionText(text:string,candidate?:Readonly<ActionCandidate>):boolean{
  let visible=literalMask(text);if(visible===null)return false;
- if(/^(?:האם|מה|למה|מתי|מדוע|איך|כיצד|whether|did you|why|when|what|how)(?=\s)/iu.test(visible.trimStart())||/\?\s*$/u.test(visible))return false;
+ const politeCreate=!!candidate&&(candidate.kind==='customer.create'||candidate.kind==='supplier.create')&&/^(?:האם\s+)?(?:תוכל|תוכלי|אפשר|יכול|יכולה)(?=\s)/u.test(visible.trimStart())&&!/(?:^|\s)(?:לא|אל|בלי|ללא)(?=\s|$)/u.test(visible);
+ if(!politeCreate&&(/^(?:האם|מה|למה|מתי|מדוע|איך|כיצד|whether|did you|why|when|what|how)(?=\s)/iu.test(visible.trimStart())||/\?\s*$/u.test(visible)))return false;
  if(candidate?.fields.some(f=>f.path==='carryOver'&&f.value===false))visible=visible.replace(/(?:^|\s)לא\s+עובר(?:ת|ים|ות)?(?=\s|$)/gu,' ');
  for(const [path,aliases] of Object.entries(negativeEnumAttributes)){
   if(!candidate?.fields.some(f=>f.path===path))continue;
