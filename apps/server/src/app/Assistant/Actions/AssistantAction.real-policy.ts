@@ -33,7 +33,7 @@ export class RegisteredActionScopePolicy implements AssistantActionScopePolicy{
  private readonly synthetic=new SyntheticActionScopePolicy(this.env,this.now);
  private readonly real=new RealActionScopePolicy(this.env,this.now);
  constructor(private readonly env:()=>NodeJS.ProcessEnv=()=>process.env,private readonly now:()=>number=Date.now){}
- private policy(owner:number){return owner===11?this.synthetic:this.real;}
+ private policy(owner:number){return realActionOwner(this.env())===owner?this.real:this.synthetic;}
  assert(m:EntityManager,o:number,c:number,p:'review'|'commit',s:string){return this.policy(o).assert(m,o,c,p,s);}
  afterCommit(m:EntityManager,o:number,c:number,s:string){return this.policy(o).afterCommit(m,o,c,s);}
 }
