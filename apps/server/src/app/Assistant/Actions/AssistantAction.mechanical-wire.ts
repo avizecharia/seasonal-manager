@@ -3,7 +3,7 @@ import {ACTION_WIRE_KIND_CODES,ACTION_WIRE_PATH_CODES,ActionModelEnvelope,Action
 import {ACTION_INPUT_REQUIREMENTS} from './AssistantAction.requirements';
 import {COMPACT_CLARIFY_TOKENS,parseStrictActionModelCandidates,strictActionWireDiagnostic,strictActionWireExample} from './AssistantAction.strict-wire';
 import {DEFAULT_MODEL,MAX_COMPLETION_TOKENS} from '../Helpers/GroqAssistant.engine';
-export const MECHANICAL_PROMPT_TOKEN_CAP=5000;
+export const MECHANICAL_PROMPT_TOKEN_CAP=6000;
 export const MECHANICAL_KINDS=Object.keys(ACTION_INPUT_REQUIREMENTS) as (keyof typeof ACTION_INPUT_REQUIREMENTS)[];
 if(JSON.stringify([...MECHANICAL_KINDS].sort())!==JSON.stringify(Object.values(ACTION_WIRE_KIND_CODES).sort()))throw Error('mechanical_kind_set_mismatch');
 const legend=[...new Set(Object.values(ACTION_WIRE_PATH_CODES))];
