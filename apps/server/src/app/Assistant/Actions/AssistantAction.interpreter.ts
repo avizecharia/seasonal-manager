@@ -1,7 +1,7 @@
 import {Logger} from '@nestjs/common';
 import {existingReferenceRecovery} from './AssistantAction.existing-reference-recovery';
 import type {ActionResolverReads} from './AssistantAction.resolver';
-import {mechanicalActionModelRequest,parseMechanicalActionModelCandidates,mechanicalActionWireDiagnostic,MECHANICAL_PROMPT_TOKEN_CAP} from './AssistantAction.mechanical-wire';
+import {mechanicalActionModelRequest,parseMechanicalActionModelCandidates,mechanicalActionWireDiagnostic,MECHANICAL_PROMPT_TOKEN_CAP,rememberActionAnswer,actionAnswerOf} from './AssistantAction.mechanical-wire';
 import {createHash} from 'crypto';
 import {SingleDiagnosticReservation,SINGLE_DIAGNOSTIC_ID,SINGLE_DIAGNOSTIC_TOKENS,SINGLE_DIAGNOSTIC_WINDOW_MS,SINGLE_DIAGNOSTIC_PAYLOAD_SHA256,SINGLE_DIAGNOSTIC_REQUEST_SHA256} from '../Helpers/Assistant.single-diagnostic';
 import {strictActionModelRequest,parseStrictActionModelCandidates,strictActionWireDiagnostic} from './AssistantAction.strict-wire';
@@ -136,6 +136,7 @@ export class ManagedActionCandidateInterpreter {
       if (!allowed()) throw new ProposalDiagnosticError('interpretation_disabled');
       const candidate = parseActionModelCandidates(raw);
       if (!candidate) throw new ProposalDiagnosticError('invalid_interpretation');
+      const modelAnswer=actionAnswerOf(raw as object);if(modelAnswer&&candidate.outcome==='clarify')rememberActionAnswer(candidate,modelAnswer);
       if(overshot()){await stopOvershoot();throw new ProposalDiagnosticError('provider_usage_overshoot');}
       await this.ledger.settle(reserved.id, measured?.totalTokens??reservationTokens);
       try{const u=measured;Logger.warn({event:'assistant_model_result',outcome:candidate.outcome==='clarify'?'clarify':'propose',reason:candidate.outcome==='clarify'?safeLogCode(candidate.reason):null,reasonCode:candidate.outcome==='clarify'?safeLogCode(candidate.reasonCode??'not_provided'):null,kinds:candidate.outcome==='propose'?candidate.candidates.map(c=>safeLogKind(c.kind)):[],promptTokens:safeLogCount(u?.promptTokens),completionTokens:safeLogCount(u?.completionTokens),totalTokens:safeLogCount(u?.totalTokens)},'AssistantActions');}catch{/* Observability cannot alter safe interpretation. */}
@@ -181,7 +182,7 @@ export class ManagedActionChatBridge {
     const input = { ownerId, conversationId, text };
     if (!this.interpreter.enabled(input)) return { status: 'unsupported', reply: 'פענוח AI לפעולות כלליות אינו פעיל כרגע.' };
     const raw = await this.interpreter.interpret(input);
-    if(raw.outcome==='clarify')return {status:'clarification',reply:actionClarificationReply('model',raw.reason),pendingText:text};
+    if(raw.outcome==='clarify'){const modelAnswer=actionAnswerOf(raw);return {status:'clarification',reply:modelAnswer?'לא הוכנה פעולה ולא נשמר דבר. '+modelAnswer:actionClarificationReply('model',raw.reason),pendingText:text};}
     const context: ActionChatContext = { currentSeasonId, ownerId, conversationId, previousActions, pendingText };
     const resolveEnvelope=async (envelope:unknown,recoveredReferences?:ActionChatContext['recoveredReferences'])=>{
     const accumulated: AssistantAction[] = [];
