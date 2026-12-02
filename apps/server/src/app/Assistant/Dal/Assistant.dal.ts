@@ -52,7 +52,7 @@ export class AssistantDal {
   async deleteConversation(id: number) {
     return this.ds.transaction(async m=>{
       await proposalScopeLock(m,currentUserId(),id);
-      const conversation=await m.findOne(AssistantConversationEntity,{where:{id,userId:currentUserId(),kind:In(['assistant','order_proposal','customer_proposal'])},lock:{mode:'pessimistic_write'}});
+      const conversation=await m.findOne(AssistantConversationEntity,{where:{id,userId:currentUserId(),kind:In(['assistant','order_proposal','customer_proposal','supplier_proposal','purchase_proposal'])},lock:{mode:'pessimistic_write'}});
       if(!conversation)return false;
       await m.query("UPDATE assistant_confirmation SET expires=0,manifest='{}'::jsonb WHERE owner=$1 AND conversation=$2 AND receipt IS NULL",[currentUserId(),id]);
       const res=await m.delete(AssistantConversationEntity,{id,userId:currentUserId()});return (res.affected??0)>0;
