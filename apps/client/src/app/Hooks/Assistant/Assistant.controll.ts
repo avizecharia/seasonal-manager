@@ -138,7 +138,12 @@ export function useAssistant(open: boolean, currentSeasonId?: number) {
   }, [loadList]);
 
   const remove = useCallback(async (id: number) => {
-    await deleteConversation(id);
+    try {
+      await deleteConversation(id);
+    } catch (e) {
+      if (mountedRef.current) setListError(messageOf(e, 'מחיקת השיחה נכשלה'));
+      return;
+    }
     await loadList();
   }, [loadList]);
 
