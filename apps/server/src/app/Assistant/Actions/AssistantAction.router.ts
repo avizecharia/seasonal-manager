@@ -19,6 +19,28 @@ import type { AssistantAction } from './AssistantAction.contract';
 export const MANAGED_ACTION_INTERPRETER = 'MANAGED_ACTION_INTERPRETER';
 const GREET_HELP='שלום! כאן אפשר לבקש פעולות בנתוני העסק, ואני מכין אותן לאישור שלך לפני שמירה. למשל: צור לקוח בשם דנה כהן, הוסף ספק בשם ישראל, או רשום תשלום של 200 שקל במזומן מלקוח דנה כהן. כתוב מה לעשות ועל מי, ואני אבדוק.';
 const ACTION_HINT=/לקוח|ספק|מוצר|עונה|הזמנ|רכיש|מכיר|מכרתי|קניתי|תשלום|שילמ|שולם|חוב|צק|שיק|צ׳ק|מזומן|ביט|העברה|קרטונ|ארגז|יחיד|שקל|₪|[0-9]|הוסי|תוסיף|צור|תיצור|ליצור|מחק|עדכ|שנה|בטל|שחזר|סגור|פתח|הפעל|רשום|תרשום|מלאי|יתרה|כמה|סיכום|מחיר|הצג|תראה|רווח|כסף|create|add|delete|update|pay|order|customer|supplier|product|season/i;
+const GREETING=/^(?:היי|הי|שלום|אהלן|הלו|בוקר טוב|ערב טוב|צהריים טובים|מה נשמע|מה שלומך|hello|hi|hey)(?=$|[\s!.,?])/iu;
+const THANKS=/^(?:תודה|תודה רבה|מעולה|סבבה|אחלה|יופי|ביי|להתראות|thanks|thank you|bye)(?=$|[\s!.,?])/iu;
+const CAPABILITIES=/(?:מה\s+(?:אתה|את)?\s*(?:יכול|יכולה|יודע|עושה)|מה\s+אפשר|עזרה|help)/iu;
+const CONFIRM_Q=/(?:מה|למה|איך)\s.*(?:אישור|לאשר|מאשר|כרטיס)/u;
+const CAN_DO='אפשר לבקש ממני פעולות בנתוני העסק: ליצור לקוח, ספק או מוצר, לרשום תשלום, לעדכן פרטים, למחוק או לשחזר, לסגור עונה ועוד. כל בקשה מוצגת קודם בכרטיס בדיקה, ורק אחרי שתלחץ "מאשר את כל השינויים" היא נשמרת. למשל: צור לקוח בשם דנה כהן.';
+const HOW_TO=(t:string)=>/תשלום|שילמ|שולם/u.test(t)?'תשלום: כתוב למשל "רשום תשלום של 200 שקל במזומן מלקוח דנה כהן". יוצג כרטיס בדיקה, ורק אחרי "מאשר את כל השינויים" זה נשמר.'
+ :/מחק|למחוק|מחיקה|להסיר|הסרה/u.test(t)?'מחיקה: כתוב למשל "מחק את הלקוח דנה כהן". יוצג כרטיס בדיקה, ורק אחרי "מאשר את כל השינויים" זה נשמר.'
+ :/עדכ|לשנות|שינוי|עריכ|לערוך/u.test(t)?'עדכון: כתוב למשל "עדכן את הטלפון של הלקוח דנה כהן ל-0501234567". יוצג כרטיס בדיקה לפני שמירה.'
+ :/ספק/u.test(t)?'ספק חדש: כתוב למשל "צור ספק חדש בשם ישראל". אפשר להוסיף טלפון או מייל באותה הודעה.'
+ :/לקוח/u.test(t)?'לקוח חדש: כתוב למשל "צור לקוח בשם דנה כהן". אפשר להוסיף טלפון או מייל באותה הודעה.'
+ :CAN_DO;
+/** Local, model-free answers for small talk and how-to questions: no data is read and no provider is called. Returns null when the text should go on to normal interpretation. */
+export function localGeneralReply(text:string):string|null{
+ const t=text.trim(),noAction=!ACTION_HINT.test(t);
+ if(CAPABILITIES.test(t))return CAN_DO;
+ if(/^איך\s/u.test(t))return HOW_TO(t);
+ if(CONFIRM_Q.test(t))return 'לפני כל שמירה יוצג כרטיס עם כל מה שישתנה. שום דבר לא נשמר עד שתלחץ "מאשר את כל השינויים", ואפשר ללחוץ "לא מאשר" כדי לבטל.';
+ if(noAction&&THANKS.test(t))return 'בכיף! אם צריך משהו נוסף, כתוב לי מה לעשות ועל מי.';
+ if(noAction&&GREETING.test(t))return GREET_HELP;
+ if(noAction)return 'כאן אני מטפל בפעולות בנתוני העסק ולא עונה על שאלות כלליות. '+CAN_DO;
+ return null;
+}
 export class AssistantActionRouter {
     private readonly local: AssistantActionParser;
     private readonly bridge: ManagedActionChatBridge;
@@ -47,7 +69,8 @@ export class AssistantActionRouter {
                 return { ...contextual, transport: 'none' as const };
         }
         // Small talk or a question with no action wording never needs the model: answer locally, with examples, and spare the shared rate limit.
-        if(!previous.length&&!pending&&text.length<=120&&!ACTION_HINT.test(text))return {status:'clarification' as const,reply:GREET_HELP,transport:'none' as const};
+        const faq=previous.length||pending||text.length>120?null:localGeneralReply(text);
+        if(faq)return {status:'clarification' as const,reply:faq,transport:'none' as const};
         await this.managed.prepare({text,ownerId:owner,conversationId:conversation});
         // Choose before interpretation. Missing/ambiguous managed output never falls through
         // to another parser that could execute only an understood subset.
