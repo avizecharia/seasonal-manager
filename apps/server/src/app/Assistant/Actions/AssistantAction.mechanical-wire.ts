@@ -50,8 +50,8 @@ export function parseMechanicalActionModelCandidates(raw:unknown){return decode(
 export function mechanicalActionWireDiagnostic(raw:unknown){return decode(raw).diagnostic;}
 /** Offline fixture encoder only. No runtime salvage path. */
 export function mechanicalActionWireExample(envelope:ActionModelEnvelope):unknown{
- if(envelope.outcome==='clarify')return strictActionWireExample(envelope);
- return {a:envelope.candidates.map(c=>({k:c.kind,f:[...(c.target?[{p:'$target',v:c.target.label,e:c.target.evidence}]:[]),...c.fields.map(f=>({p:f.path,v:f.value,e:f.evidence}))]})),c:'ok'};
+ if(envelope.outcome==='clarify')return {...(strictActionWireExample(envelope) as object),t:''};
+ return {a:envelope.candidates.map(c=>({k:c.kind,f:[...(c.target?[{p:'$target',v:c.target.label,e:c.target.evidence}]:[]),...c.fields.map(f=>({p:f.path,v:f.value,e:f.evidence}))]})),c:'ok',t:''};
 }
 export function mechanicalActionModelRequest(text:string){
  if(typeof text!=='string'||!text.trim()||text.length>800)throw Error('invalid_message');
