@@ -18,7 +18,7 @@ import type { AssistantAction } from './AssistantAction.contract';
  * interpreter through DI; request bodies and environment flags cannot arm this slot. */
 export const MANAGED_ACTION_INTERPRETER = 'MANAGED_ACTION_INTERPRETER';
 const GREET_HELP='שלום! כאן אפשר לבקש פעולות בנתוני העסק, ואני מכין אותן לאישור שלך לפני שמירה. למשל: צור לקוח בשם דנה כהן, הוסף ספק בשם ישראל, או רשום תשלום של 200 שקל במזומן מלקוח דנה כהן. כתוב מה לעשות ועל מי, ואני אבדוק.';
-const ACTION_HINT=/לקוח|ספק|מוצר|עונה|הזמנ|רכיש|מכיר|מכרתי|קניתי|תשלום|שילמ|שולם|חוב|צק|שיק|צ׳ק|מזומן|ביט|העברה|קרטונ|ארגז|יחיד|שקל|₪|[0-9]|הוסי|תוסיף|צור|תיצור|ליצור|מחק|עדכ|שנה|בטל|שחזר|סגור|פתח|הפעל|רשום|תרשום|מלאי|יתרה|כמה|סיכום|מחיר|הצג|תראה|רווח|כסף|create|add|delete|update|pay|order|customer|supplier|product|season/i;
+const PURE_GREETING=/^(?:היי|הי|שלום|אהלן|הלו|בוקר טוב|ערב טוב|hello|hi|hey)[\s!.]*$/iu;
 export class AssistantActionRouter {
     private readonly local: AssistantActionParser;
     private readonly bridge: ManagedActionChatBridge;
@@ -47,7 +47,7 @@ export class AssistantActionRouter {
                 return { ...contextual, transport: 'none' as const };
         }
         // Small talk or a question with no action wording never needs the model: answer locally, with examples, and spare the shared rate limit.
-        if(!previous.length&&!pending&&text.length<=120&&!ACTION_HINT.test(text))return {status:'clarification' as const,reply:GREET_HELP,transport:'none' as const};
+        if(!previous.length&&!pending&&PURE_GREETING.test(text.trim()))return {status:'clarification' as const,reply:GREET_HELP,transport:'none' as const};
         await this.managed.prepare({text,ownerId:owner,conversationId:conversation});
         // Choose before interpretation. Missing/ambiguous managed output never falls through
         // to another parser that could execute only an understood subset.
